@@ -76,10 +76,20 @@ async function renderOriginalDocToPdf(blob,filename){
   if(!renderAsync)throw new Error('Modul pembaca template DOCX tidak tersedia.');
   await renderAsync(blob,host,host,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,renderHeaders:true,renderFooters:true,renderFootnotes:true});
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const pdfModule=await import('https://esm.sh/html2pdf.js@0.10.3');
-  const html2pdf=pdfModule.default||pdfModule;
-  if(typeof html2pdf!=='function')throw new Error('Modul PDF tidak tersedia.');
-  const worker=html2pdf().set({margin:0,filename,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollY:0,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(host);
+  if(typeof window.html2pdf!=='function'){
+   if(!window.__html2pdfLoader){
+    window.__html2pdfLoader=new Promise((resolve,reject)=>{
+     const script=document.createElement('script');
+     script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.3/html2pdf.bundle.min.js';
+     script.onload=()=>typeof window.html2pdf==='function'?resolve():reject(new Error('Library PDF berhasil dimuat tetapi fungsi html2pdf tidak tersedia.'));
+     script.onerror=()=>reject(new Error('Library PDF gagal dimuat. Periksa koneksi internet lalu coba lagi.'));
+     document.head.appendChild(script);
+    });
+   }
+   await window.__html2pdfLoader;
+  }
+  if(typeof window.html2pdf!=='function')throw new Error('Fungsi pembuat PDF tidak tersedia.');
+  const worker=window.html2pdf().set({margin:0,filename,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollY:0,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(host);
   await worker.save();
  }finally{host.remove()}
 }
