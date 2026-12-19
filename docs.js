@@ -47,8 +47,8 @@ function fillPermohonanFixed(doc,d){
  need(mitraTable,'tabel tanda tangan Mitra halaman kedua');
  const mitraCell=Array.from(mitraTable.getElementsByTagNameNS(W,'tc')).find(tc=>Array.from(tc.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Mitra,'));
  need(mitraCell,'kolom Mitra halaman kedua');
- const mitraSign=Array.from(mitraCell.getElementsByTagNameNS(W,'p')).find(q=>/^\\.{5,}$/.test(txt(q).trim()));
- put(mitraSign,/\\.{5,}/,nama.toUpperCase(),'nama pada tanda tangan Mitra');
+ const mitraSign=Array.from(mitraCell.getElementsByTagNameNS(W,'p')).find(q=>/^\s*\.{5,}\s*$/.test(txt(q).trim()));
+ put(mitraSign, /\.{5,}/,nama.toUpperCase(),'nama pada tanda tangan Mitra');
  const inserted=ts(mitraSign).find(t=>t.textContent.includes(nama.toUpperCase()));
  if(inserted){const run=inserted.parentNode;let rp=run.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'w:rPr');run.insertBefore(rp,run.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}
  // Tanggal tidak diisi karena template terbaru tidak menyediakan titik/kolom tanggal.
