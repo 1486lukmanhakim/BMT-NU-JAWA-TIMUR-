@@ -52,85 +52,40 @@ function showOutputs(items){
  list.querySelectorAll('[data-doc]').forEach(btn=>btn.onclick=async()=>{const item=items[Number(btn.dataset.doc)],status=list.querySelector('[data-error="'+btn.dataset.doc+'"]');if(btn.disabled)return;btn.disabled=true;btn.classList.add('is-loading');const old=btn.innerHTML;btn.innerHTML='<span class="mini-spinner"></span> Menyiapkan…';status.textContent='Sedang membuat dokumen…';status.className='download-status';try{await makeDoc(item.type,item.data,item.no,btn.dataset.format);status.textContent='Dokumen berhasil dibuat dan unduhan dimulai.';status.className='download-status success'}catch(e){status.textContent='Gagal mengunduh: '+(e.message||String(e));status.className='download-status error'}finally{btn.disabled=false;btn.classList.remove('is-loading');btn.innerHTML=old}});
 }
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500)}
-let docxMergerPromise=null;
-function loadDocxMerger(){
- if(window.DocxMerger)return Promise.resolve(window.DocxMerger);
- if(docxMergerPromise)return docxMergerPromise;
- docxMergerPromise=new Promise((resolve,reject)=>{
-  const script=document.createElement('script');
-  script.src='https://cdn.jsdelivr.net/npm/docx-merger@1.2.2/dist/docx-merger.min.js';
-  script.async=true;
-  script.onload=()=>window.DocxMerger?resolve(window.DocxMerger):reject(new Error('Pustaka penggabung DOCX tidak menyediakan fungsi yang diperlukan.'));
-  script.onerror=()=>reject(new Error('Pustaka penggabung DOCX gagal dimuat. Periksa koneksi internet lalu coba lagi.'));
-  document.head.appendChild(script);
- });
- return docxMergerPromise;
-}
 async function combinedDocx(items){
  if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
- const Merger=await loadDocxMerger(),files=[];
+ const documents=[];
  for(const item of items){
-  const {zip,xmlDoc,file}=await openOriginalTemplate(item.type);
-  if(item.type==='permohonan')fillPermohonanFixed(xmlDoc,item.data);else fillFixed(xmlDoc,item.type,item.data);
-  zip.file('word/document.xml',new XMLSerializer().serializeToString(xmlDoc));
-  const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
-  if(blob.size<5000)throw new Error('Dokumen '+file+' tidak valid setelah diisi.');
+  const blob=await blobFromOriginalTemplate(item.type,item.data);
   const bytes=new Uint8Array(await blob.arrayBuffer());
-  let binary='',chunk=0x8000;
-  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+chunk,bytes.length)));
-  files.push(binary);
+  let binary='';
+  const chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+chunk,bytes.length)));
+  documents.push({name:item.type+'.docx',data:btoa(binary)});
  }
- const merger=new Merger({},files);
- const merged=await new Promise((resolve,reject)=>{
-  try{merger.save('blob',data=>data?resolve(data):reject(new Error('Mesin penggabung tidak menghasilkan file DOCX.')))}
-  catch(e){reject(e)}
- });
- const docxMime='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
- const blob=new Blob([merged],{type:docxMime});
+ const response=await fetch('/api/merge_docx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({documents})});
+ if(!response.ok){
+  let message='Server gagal menggabungkan dokumen (HTTP '+response.status+').';
+  try{const detail=await response.json();if(detail.error)message=detail.error}catch(e){}
+  throw new Error(message);
+ }
+ const blob=await response.blob();
  if(blob.size<5000)throw new Error('Hasil penggabungan terlalu kecil dan tidak valid.');
  const check=await JSZip.loadAsync(blob);
- const doc=check.file('word/document.xml'),types=check.file('[Content_Types].xml');
- if(!doc||!types)throw new Error('Struktur paket DOCX hasil penggabungan tidak lengkap.');
- const xml=await doc.async('string'),contentTypes=await types.async('string');
- if(!xml.includes('<w:body')||!xml.includes('<w:sectPr')||!contentTypes.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'))throw new Error('Hasil penggabungan bukan dokumen Word DOCX yang valid.');
- // Rapikan relasi internal yang ditinggalkan mesin merger tanpa file pasangannya.
-const normalizePart=p=>{const a=[];for(const x of (p.startsWith('/')?p.slice(1):p).split('/')){if(!x||x==='.')continue;if(x==='..')a.pop();else a.push(x)}return a.join('/')};
- for(const relPath of Object.keys(check.files).filter(n=>n.endsWith('.rels')&&!check.files[n].dir)){
-  const relFile=check.file(relPath),relXml=await relFile.async('string');
-  const relDoc=new DOMParser().parseFromString(relXml,'application/xml');
-  const ownerDir=relPath.includes('/_rels/')?relPath.split('/_rels/')[0]:'';
-  const relNodes=Array.from(relDoc.getElementsByTagNameNS('http://schemas.openxmlformats.org/package/2006/relationships','Relationship'));
-  for(const rel of relNodes){
+ if(!check.file('word/document.xml')||!check.file('[Content_Types].xml'))throw new Error('Server tidak menghasilkan paket DOCX yang lengkap.');
+ if(check.files['word/_rels/document.xml.rels']){
+  const relDoc=new DOMParser().parseFromString(await check.file('word/_rels/document.xml.rels').async('string'),'application/xml');
+  const ns='http://schemas.openxmlformats.org/package/2006/relationships';
+  for(const rel of Array.from(relDoc.getElementsByTagNameNS(ns,'Relationship'))){
    if(rel.getAttribute('TargetMode')==='External')continue;
    const target=rel.getAttribute('Target')||'';
-   const part=normalizePart(target.startsWith('/')?target:ownerDir+'/'+target);
-   if(!check.file(part)){
-    const rid=rel.getAttribute('Id');
-    const documentXml=await check.file('word/document.xml').async('string');
-    if(['r:id','r:embed','r:link'].some(attr=>documentXml.includes(attr+'="'+rid+'"')))throw new Error('Komponen dokumen '+part+' tidak ditemukan dan masih dipakai oleh isi surat.');
-    rel.remove();
-   }
-  }
-  check.file(relPath,new XMLSerializer().serializeToString(relDoc));
- }
- const ctDoc=new DOMParser().parseFromString(contentTypes,'application/xml');
- for(const node of Array.from(ctDoc.getElementsByTagNameNS('http://schemas.openxmlformats.org/package/2006/content-types','Override'))){
-  const part=normalizePart(node.getAttribute('PartName')||'');
-  if(part&&!check.file(part))node.remove();
- }
- check.file('[Content_Types].xml',new XMLSerializer().serializeToString(ctDoc));
- // Validasi akhir: tidak boleh ada relasi internal yang menunjuk file yang hilang.
- for(const relPath of Object.keys(check.files).filter(n=>n.endsWith('.rels')&&!check.files[n].dir)){
-  const relDoc=new DOMParser().parseFromString(await check.file(relPath).async('string'),'application/xml');
-  const ownerDir=relPath.includes('/_rels/')?relPath.split('/_rels/')[0]:'';
-  for(const rel of Array.from(relDoc.getElementsByTagNameNS('http://schemas.openxmlformats.org/package/2006/relationships','Relationship'))){
-   if(rel.getAttribute('TargetMode')==='External')continue;
-   const target=rel.getAttribute('Target')||'';
-   const part=normalizePart(target.startsWith('/')?target:ownerDir+'/'+target);
-   if(!check.file(part))throw new Error('Paket DOCX masih memiliki komponen yang hilang: '+part);
+   const path=target.startsWith('/')?target.slice(1):'word/'+target;
+   const parts=[];
+   for(const part of path.split('/')){if(!part||part==='.')continue;if(part==='..')parts.pop();else parts.push(part)}
+   if(!check.file(parts.join('/')))throw new Error('DOCX hasil server masih kehilangan komponen: '+parts.join('/'));
   }
  }
- return await check.generateAsync({type:'blob',mimeType:docxMime});
+ return new Blob([blob],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
 const TEMPLATE_BASE='https://raw.githubusercontent.com/1486lukmanhakim/BMT-NU-JAWA-TIMUR-/main/templates/';
 const TEMPLATE_FILES={permohonan:'permohonan_pembiayaan.docx',tabarruk:'tabarruk.docx',atas:'mitra_diatas_25_juta.docx',bawah:'mitra_dibawah_25_juta.docx',consent:'consent.docx',consent_pasangan:'consent.docx'};
