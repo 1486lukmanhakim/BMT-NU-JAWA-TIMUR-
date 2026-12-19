@@ -52,8 +52,47 @@ function showOutputs(items){
  list.querySelectorAll('[data-doc]').forEach(btn=>btn.onclick=async()=>{const item=items[Number(btn.dataset.doc)],status=list.querySelector('[data-error="'+btn.dataset.doc+'"]');if(btn.disabled)return;btn.disabled=true;btn.classList.add('is-loading');const old=btn.innerHTML;btn.innerHTML='<span class="mini-spinner"></span> Menyiapkan…';status.textContent='Sedang membuat dokumen…';status.className='download-status';try{await makeDoc(item.type,item.data,item.no,btn.dataset.format);status.textContent='Dokumen berhasil dibuat dan unduhan dimulai.';status.className='download-status success'}catch(e){status.textContent='Gagal mengunduh: '+(e.message||String(e));status.className='download-status error'}finally{btn.disabled=false;btn.classList.remove('is-loading');btn.innerHTML=old}});
 }
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500)}
+let docxMergerPromise=null;
+function loadDocxMerger(){
+ if(window.DocxMerger)return Promise.resolve(window.DocxMerger);
+ if(docxMergerPromise)return docxMergerPromise;
+ docxMergerPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='https://cdn.jsdelivr.net/npm/docx-merger@1.2.2/dist/docx-merger.min.js';
+  script.async=true;
+  script.onload=()=>window.DocxMerger?resolve(window.DocxMerger):reject(new Error('Pustaka penggabung DOCX tidak menyediakan fungsi yang diperlukan.'));
+  script.onerror=()=>reject(new Error('Pustaka penggabung DOCX gagal dimuat. Periksa koneksi internet lalu coba lagi.'));
+  document.head.appendChild(script);
+ });
+ return docxMergerPromise;
+}
 async function combinedDocx(items){
- throw new Error('Fitur penggabungan sedang diperbaiki agar file DOCX dapat dibuka dengan benar. Untuk sementara, gunakan tombol unduh masing-masing surat.');
+ if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
+ const Merger=await loadDocxMerger(),files=[];
+ for(const item of items){
+  const {zip,xmlDoc,file}=await openOriginalTemplate(item.type);
+  if(item.type==='permohonan')fillPermohonanFixed(xmlDoc,item.data);else fillFixed(xmlDoc,item.type,item.data);
+  zip.file('word/document.xml',new XMLSerializer().serializeToString(xmlDoc));
+  const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  if(blob.size<5000)throw new Error('Dokumen '+file+' tidak valid setelah diisi.');
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  let binary='',chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+chunk,bytes.length)));
+  files.push(binary);
+ }
+ const merger=new Merger({},files);
+ const merged=await new Promise((resolve,reject)=>{
+  try{merger.save('blob',data=>data?resolve(data):reject(new Error('Mesin penggabung tidak menghasilkan file DOCX.')))}
+  catch(e){reject(e)}
+ });
+ const blob=merged instanceof Blob?merged:new Blob([merged],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+ if(blob.size<5000)throw new Error('Hasil penggabungan terlalu kecil dan tidak valid.');
+ const check=await JSZip.loadAsync(blob);
+ const doc=check.file('word/document.xml');
+ if(!doc)throw new Error('Struktur DOCX hasil penggabungan tidak lengkap.');
+ const xml=await doc.async('string');
+ if(!xml.includes('<w:body')||!xml.includes('<w:sectPr'))throw new Error('Struktur isi atau pengaturan halaman DOCX tidak lengkap.');
+ return blob;
 }
 const TEMPLATE_BASE='https://raw.githubusercontent.com/1486lukmanhakim/BMT-NU-JAWA-TIMUR-/main/templates/';
 const TEMPLATE_FILES={permohonan:'permohonan_pembiayaan.docx',tabarruk:'tabarruk.docx',atas:'mitra_diatas_25_juta.docx',bawah:'mitra_dibawah_25_juta.docx',consent:'consent.docx',consent_pasangan:'consent.docx'};
