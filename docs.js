@@ -23,7 +23,7 @@ function fillFixed(doc,type,d){
   let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,String(d.nama_cabang||'').toUpperCase(),'cabang pembiayaan');boldValue(f,d.nama_cabang);dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang');
   date();
   let sig=ps.filter(p=>dots.test(txt(p).trim())),mem=sig.filter(p=>!inBox(p)),spouse=sig.filter(inBox);need(mem.length,'nama penandatangan');
-  const signDotted=(p,v,label)=>{const value=String(v??'').trim().toUpperCase();if(!value)return;dotted(p,/(?<=\()[….]+(?=\))/,value,label,10)};
+  const signDotted=(p,v,label)=>{const value=String(v??'').trim().toUpperCase();if(!value)return;need(p&&at(p,/(?<=\()[….]+(?=\))/,value),label);boldValue(p,value)};
   mem.forEach(p=>signDotted(p,d.nama,'nama penandatangan'));if(type==='atas'){need(spouse.length,'nama suami/istri');spouse.forEach(p=>signDotted(p,d.pasangan,'nama suami/istri'))}
  }else if(type==='consent'||type==='consent_pasangan'){
   let r=find(/No\.Referensi/);put(r,/(?<=\/)\d+(?=\/)/,d.kode_cabang||'','kode cabang');put(r,/(?<=\/)[….]+\d{2}\.\d{4}\s*$/,dmy(d.tanggal),'tanggal referensi');
@@ -31,8 +31,9 @@ function fillFixed(doc,type,d){
  }else if(type==='tabarruk'){
   const boldValue=(p,value)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}}};
   const dotted=(p,re,value,label,maxSide=12)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);boldValue(p,v)};
-  dotted(find(/^Nama:/),/(?<=:\s*)\.{3,}/,d.nama,'nama');
-  dotted(find(/^Alamat:/),/(?<=:\s*)\.{3,}/,d.alamat,'alamat');
+  const plainField=(p,re,value,label)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;need(p&&at(p,re,v),label);boldValue(p,v)};
+  plainField(find(/^Nama:/),/(?<=:\s*)\.{3,}/,d.nama,'nama');
+  plainField(find(/^Alamat:/),/(?<=:\s*)\.{3,}/,d.alamat,'alamat');
   let p=find(/Demikian surat pernyataan/);
   dotted(p,/(?<=hari\s)\.{3,}/,d.hari,'hari');
   dotted(p,/(?<=tanggal\s)\.{3,}/,String(d.tanggal_hari||''),'tanggal');
@@ -40,7 +41,7 @@ function fillFixed(doc,type,d){
   dotted(p,/Dua Ribu Dua Puluh\s+\.{3,}/,String(d.tahun_terbilang||'').replace(/\s*Rupiah$/,''),'tahun');
   let manager=find(/MERI WAHYUNI/);if(d.pengelola_nama&&!/^\.+$/.test(d.pengelola_nama)){put(manager,/MERI WAHYUNI/,String(d.pengelola_nama).toUpperCase(),'nama pengelola');boldValue(manager,d.pengelola_nama)}
   let sigTable=Array.from(doc.getElementsByTagNameNS(W,'tbl')).find(t=>Array.from(t.getElementsByTagNameNS(W,'p')).some(q=>/MERI WAHYUNI/.test(txt(q)))),sigCells=sigTable&&Array.from(sigTable.getElementsByTagNameNS(W,'tc')),member=sigCells&&sigCells[1]&&Array.from(sigCells[1].getElementsByTagNameNS(W,'p')).find(q=>/[.…]{5,}/.test(txt(q)));if(!member){const mi=ps.indexOf(manager),after=ps.slice(mi>=0?mi+1:0);member=after.slice().reverse().find(q=>/\(\s*[.…]{5,}\s*\)/.test(txt(q)))||after.slice().reverse().find(q=>/[.…]{5,}/.test(txt(q)))}
-  dotted(member,/[.…]{5,}/,d.nama,'nama penandatangan');
+  plainField(member,/[.…]{5,}/,d.nama,'nama penandatangan');
   if(d.pengelola_nip&&!/^\.+$/.test(d.pengelola_nip)){const nip=find(/^NIP:/);put(nip,/(?<=NIP:\s)\S+/,d.pengelola_nip,'NIP');boldValue(nip,d.pengelola_nip)}
  }
 }
