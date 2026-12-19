@@ -33,15 +33,31 @@ function fillFixed(doc,type,d){
    let rPr=run.getElementsByTagNameNS(W,'rPr')[0];
    if(!rPr){rPr=doc.createElementNS(W,'w:rPr');run.insertBefore(rPr,run.firstChild)}
    const szNode=rPr.getElementsByTagNameNS(W,'sz')[0];
-   const baseSize=szNode?Number(szNode.getAttributeNS(W,'val')||szNode.getAttribute('w:val')||szNode.getAttribute('val')):22;
+   const rawSize=szNode&&(szNode.getAttributeNS(W,'val')||szNode.getAttribute('w:val')||szNode.getAttribute('val'));
+   const parsedSize=Number(rawSize);
+   const baseSize=Number.isFinite(parsedSize)&&parsedSize>0?parsedSize:22;
    let widthEmu=0;
    for(let n=p;n;n=n.parentNode){
     if(n.localName==='wsp'){
      const ext=n.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main','ext')[0];
-     if(ext)widthEmu=Number(ext.getAttribute('cx')||0);
+     if(ext){
+      widthEmu=Number(ext.getAttribute('cx')||0);
+      // Tambah tinggi text box agar bagian bawah nama tidak terpotong.
+      const heightEmu=Number(ext.getAttribute('cy')||0);
+      if(heightEmu>0)ext.setAttribute('cy',String(heightEmu+127000));
+     }
      break;
     }
    }
+   // Hindari line spacing "exact" dari template yang memangkas bagian bawah huruf.
+   let pPr=p.getElementsByTagNameNS(W,'pPr')[0];
+   if(!pPr){pPr=doc.createElementNS(W,'w:pPr');p.insertBefore(pPr,p.firstChild)}
+   let spacing=pPr.getElementsByTagNameNS(W,'spacing')[0];
+   if(!spacing){spacing=doc.createElementNS(W,'w:spacing');pPr.appendChild(spacing)}
+   spacing.setAttributeNS(W,'w:before','0');
+   spacing.setAttributeNS(W,'w:after','0');
+   spacing.setAttributeNS(W,'w:line','300');
+   spacing.setAttributeNS(W,'w:lineRule','auto');
    let target=baseSize;
    if(widthEmu>0){
     const availablePt=Math.max(30,widthEmu/12700-12);
