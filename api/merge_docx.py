@@ -62,6 +62,30 @@ def remove_one_tab_before_label(raw, label):
     return output.getvalue()
 
 
+def add_two_blank_paragraphs_before_tabarruk_signature(raw):
+    """Add two blank paragraphs before the Tabarruk signature table for merged output only."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    document = Document(io.BytesIO(raw))
+    signature_table = None
+    for table in document.tables:
+        table_text = " ".join(p.text for row in table.rows for cell in row.cells for p in cell.paragraphs)
+        if "MERI WAHYUNI" in table_text.upper():
+            signature_table = table
+            break
+
+    if signature_table is None:
+        raise ValueError("Bagian tanda tangan surat Tabarruk tidak ditemukan; jarak tanda tangan tidak diubah.")
+
+    for _ in range(2):
+        signature_table._tbl.addprevious(OxmlElement("w:p"))
+
+    output = io.BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
 class handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
@@ -91,8 +115,12 @@ class handler(BaseHTTPRequestHandler):
                 doc_name = str(item.get("name", "")).lower()
                 if doc_name in ("atas.docx", "bawah.docx"):
                     raw = remove_one_tab_before_label(raw, "Nomor Induk Anggota")
-                if len(docs) == len(documents) - 1:
+                # Align the colon position in both member and spouse consent statements.
+                if doc_name == "consent.docx":
                     raw = remove_one_tab_before_label(raw, "Tempat/tgl lahir")
+                # Add two blank lines before the Tabarruk signature block in the combined file only.
+                if doc_name == "tabarruk.docx":
+                    raw = add_two_blank_paragraphs_before_tabarruk_signature(raw)
                 docs.append(raw)
 
             master = Document(io.BytesIO(docs[0]))
