@@ -45,7 +45,7 @@ function fillPermohonanFixed(doc,d){
  const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
  putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
  putCentered(amount,/\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
- const purpose=find(/^\\.{20,}$/);putCentered(purpose,/\\.{20,}/,d.tujuan,'tujuan penggunaan',18);
+ const purpose=find(/^\.{20,}$/);putCentered(purpose,/\.{20,}/,d.tujuan,'tujuan penggunaan',18);
  const purposePr=purpose.getElementsByTagNameNS(W,'pPr')[0]||(()=>{const x=doc.createElementNS(W,'w:pPr');purpose.insertBefore(x,purpose.firstChild);return x})();
  let purposeJc=purposePr.getElementsByTagNameNS(W,'jc')[0];if(!purposeJc){purposeJc=doc.createElementNS(W,'w:jc');purposePr.appendChild(purposeJc)}purposeJc.setAttributeNS(W,'w:val','center');
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
