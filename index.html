@@ -166,6 +166,90 @@ function fillConsent(xmlDoc,d){
  setParagraphParts(p[16],[{text:d.nama_cabang+', '},{text:d.tanggal_lengkap,bold:true}]);
  setParagraphParts(p[25],[{text:'('+d.nama+')',bold:true,underline:true}]);
 }
+function fillPermohonan(xmlDoc,d){
+ const p=directParagraphs(xmlDoc);
+ const set=pidx=>{if(!p[pidx])throw new Error('Paragraf template permohonan tidak ditemukan: '+pidx);return p[pidx]};
+ const identity=(idx,label,value)=>setParagraphParts(set(idx),[{text:label+' : '},{text:String(value||'—'),bold:true}]);
+ const branchTable=Array.from(xmlDoc.getElementsByTagNameNS(WORD_NS,'tbl'))[0];
+ if(branchTable){const cells=Array.from(branchTable.getElementsByTagNameNS(WORD_NS,'tc'));if(cells[1]){const q=cells[1].getElementsByTagNameNS(WORD_NS,'p')[0];if(q)setParagraphParts(q,[{text:d.nama_cabang||'',bold:true}]);}}
+ setParagraphParts(set(3),[{text:'BMT NU JATIM Cabang '},{text:d.nama_cabang||'',bold:true}]);
+ setParagraphParts(set(4),[{text:'Di        '},{text:d.nama_cabang||'',bold:true}]);
+ identity(8,'No. KTP/SIM/KARTANU',d.ktp);
+ identity(9,'No. KTA KSPPS. BMT NU JATIM',d.no);
+ identity(10,'No. Rekening',d.rekening);
+ identity(11,'Nama',d.nama);
+ identity(12,'Alamat',d.alamat);
+ identity(13,'NO. HP./Telp',d.hp);
+ identity(14,'Pekerjaan',d.pekerjaan);
+ identity(15,'Bidang Usaha',d.bidangusaha);
+ setParagraphParts(set(16),[
+  {text:'Mengajukan Permohonan Pembiayaan dengan Akad '},
+  {text:d.akad||'........................',bold:true},
+  {text:' sebesar RP '},
+  {text:d.plafond||'',bold:true}
+ ]);
+ setParagraphParts(set(17),[
+  {text:'('},{text:d.terbilang||'',bold:true},{text:') selama '},
+  {text:String(d.tenor||''),bold:true},{text:' bulan'}
+ ]);
+ setParagraphParts(set(18),[{text:'yang akan digunakan untuk '},{text:d.tujuan||'',bold:true}]);
+ const pay=d.pembayaran==='cash'?'Cash Tempo':'Angsuran Bulanan';
+ setParagraphParts(set(21),[{text:'1.  Sistem Pembayaran : '},{text:d.pembayaran==='angsuran'?'☑':'☐'},{text:'  Angsuran Bulanan     '},{text:d.pembayaran==='cash'?'☑':'☐'},{text:'  Cash Tempo'}]);
+ const j=d.jenisjaminan||'tanah';
+ const coll=[
+  ['☐  Tanah / Bangunan : Jenis : ',d.jaminan_jenis,' Luas : ',d.jaminan_luas],
+  ['☐  Kendaraan Bermotor : Jenis : ',d.kendaraan_jenis,' Tahun : ',d.kendaraan_tahun],
+  ['    Merk : ',d.kendaraan_merk],
+  ['☐  Surat Keputusan : Tentang : ',d.jaminan_sk],
+  ['☐  Harta Tetap : Berupa : ',d.jaminan_harta]
+ ];
+ const selected=[j==='tanah',j==='kendaraan',j==='kendaraan',j==='sk',j==='hartatetap'];
+ coll.forEach((v,i)=>{
+  let parts=[];
+  if(i===0)parts=[{text:(selected[i]?'☑':'☐')+'  Tanah / Bangunan : Jenis : '},{text:d.jaminan_jenis||'',bold:true},{text:' Luas : '},{text:d.jaminan_luas||'',bold:true}];
+  if(i===1)parts=[{text:(selected[i]?'☑':'☐')+'  Kendaraan Bermotor : Jenis : '},{text:d.kendaraan_jenis||'',bold:true},{text:' Tahun : '},{text:d.kendaraan_tahun||'',bold:true}];
+  if(i===2)parts=[{text:'                                       Merk : '},{text:d.kendaraan_merk||'',bold:true}];
+  if(i===3)parts=[{text:(selected[i]?'☑':'☐')+'  Surat Keputusan : Tentang : '},{text:d.jaminan_sk||'',bold:true}];
+  if(i===4)parts=[{text:(selected[i]?'☑':'☐')+'  Harta Tetap : Berupa : '},{text:d.jaminan_harta||'',bold:true}];
+  setParagraphParts(set(23+i),parts);
+ });
+ const admin=[d.admin_ktp,d.admin_ksk,d.admin_nikah,d.admin_kta,d.admin_rekening,d.admin_siup,d.admin_tdp,d.admin_jaminan];
+ for(let i=0;i<8;i++){
+  const q=paragraphText(set(29+i));
+  setParagraphParts(set(29+i),[{text:q.replace(/^☐/,admin[i]?'☑':'☐')}]);
+ }
+ setParagraphParts(set(46),[{text:'('},{text:d.nama||'',bold:true,underline:true},{text:')'}]);
+ const goods=(d.barang||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,20).map(line=>{
+  const a=line.split(/[|;]/).map(x=>x.trim());
+  const qty=Number(String(a[1]||'').replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.'))||0;
+  const price=Number(String(a[2]||'').replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.'))||0;
+  return [a[0]||'',a[1]||'',a[2]?money(price):'',qty&&price?money(qty*price):''];
+ });
+ const tables=Array.from(xmlDoc.getElementsByTagNameNS(WORD_NS,'tbl'));
+ if(tables[1]){
+  const rows=Array.from(tables[1].getElementsByTagNameNS(WORD_NS,'tr'));
+  for(let r=1;r<rows.length;r++){
+   const cells=Array.from(rows[r].getElementsByTagNameNS(WORD_NS,'tc'));
+   const vals=goods[r-1]||['','','',''];
+   [String(r),vals[0],vals[1],vals[2],vals[3]].forEach((value,c)=>{
+    const q=cells[c]?.getElementsByTagNameNS(WORD_NS,'p')[0];
+    if(q)setParagraphParts(q,[{text:value,bold:!!value}]);
+   });
+  }
+ }
+ const min=d.untung_min||'........',max=d.untung_max||'........';
+ setParagraphParts(set(52),[{text:String(min),bold:true},{text:' % HINGGA '},{text:String(max),bold:true},{text:' %'}]);
+ [1,2,3].forEach(n=>{
+  const year=d['rat_tahun'+n]||'..............................';
+  const hadir=d['rat_hadir'+n]==='hadir';
+  const idx=53+n;
+  setParagraphParts(set(idx),[{text:n+'. Tahun Buku '},{text:year,bold:true},{text:'     '},{text:hadir?'☑':'☐'},{text:' Hadir     '},{text:hadir?'☐':'☑'},{text:' Tidak Hadir'}]);
+ });
+ if(tables[2]){
+  const cells=Array.from(tables[2].getElementsByTagNameNS(WORD_NS,'tc'));
+  if(cells[1]){const q=cells[1].getElementsByTagNameNS(WORD_NS,'p');const last=q[q.length-1];if(last)setParagraphParts(last,[{text:d.nama||'',bold:true,underline:true}]);}
+ }
+}
 async function blobFromOriginalTemplate(type,d){
  const {zip,xmlDoc,file}=await openOriginalTemplate(type);
  if(type==='tabarruk')fillTabarruk(xmlDoc,directParagraphs(xmlDoc)[5],d);
