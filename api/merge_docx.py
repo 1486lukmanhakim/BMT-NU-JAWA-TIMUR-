@@ -95,6 +95,55 @@ def add_two_blank_paragraphs_before_tabarruk_signature(raw):
     return output.getvalue()
 
 
+def fix_textbox_vertical_clipping(raw):
+    """Repair text-box clipping introduced by DOCX composition in the merged file."""
+    from lxml import etree
+
+    W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    WPS = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
+    A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+    xml_name = "word/document.xml"
+
+    source = io.BytesIO(raw)
+    output = io.BytesIO()
+    with zipfile.ZipFile(source, "r") as zin, zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            data = zin.read(info.filename)
+            if info.filename == xml_name:
+                root = etree.fromstring(data)
+                # Hanya text box yang terkena; atur overflow dan line spacing agar
+                # tinggi huruf tidak dipotong setelah dokumen digabung.
+                for shape in root.iter("{%s}wsp" % WPS):
+                    body_pr = shape.find("{%s}bodyPr" % A)
+                    if body_pr is not None:
+                        body_pr.set("vertOverflow", "overflow")
+                    ext = shape.find(".//{%s}ext" % A)
+                    if ext is not None:
+                        try:
+                            height = int(ext.get("cy", "0"))
+                            if height > 0:
+                                ext.set("cy", str(height + 127000))  # tambah 0,14 inci
+                        except (TypeError, ValueError):
+                            pass
+                    txbx = shape.find(".//{%s}txbxContent" % W)
+                    if txbx is not None:
+                        for paragraph in txbx.iter("{%s}p" % W):
+                            ppr = paragraph.find("{%s}pPr" % W)
+                            if ppr is None:
+                                ppr = etree.Element("{%s}pPr" % W)
+                                paragraph.insert(0, ppr)
+                            spacing = ppr.find("{%s}spacing" % W)
+                            if spacing is None:
+                                spacing = etree.SubElement(ppr, "{%s}spacing" % W)
+                            spacing.set("{%s}before" % W, "0")
+                            spacing.set("{%s}after" % W, "0")
+                            spacing.set("{%s}line" % W, "300")
+                            spacing.set("{%s}lineRule" % W, "auto")
+                data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+            zout.writestr(info, data)
+    return output.getvalue()
+
+
 class handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
@@ -140,7 +189,7 @@ class handler(BaseHTTPRequestHandler):
 
             output = io.BytesIO()
             composer.save(output)
-            result = output.getvalue()
+            result = fix_textbox_vertical_clipping(output.getvalue())
             with zipfile.ZipFile(io.BytesIO(result)) as z:
                 if z.testzip() is not None or "word/document.xml" not in z.namelist():
                     return self.fail(500, "Hasil penggabungan tidak lolos pemeriksaan DOCX.")
