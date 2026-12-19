@@ -68,14 +68,23 @@ async function blobFromOriginalTemplate(type,d){
 }
 async function renderOriginalDocToPdf(blob,filename){
  const host=document.createElement('div');
- host.style.cssText='position:fixed;left:0;top:0;width:210mm;min-height:297mm;background:#fff;visibility:visible;display:block;z-index:2147483647;';
+ host.setAttribute('aria-hidden','true');
+ host.style.cssText='position:fixed;left:-12000px;top:0;width:210mm;min-height:297mm;background:#fff;display:block;z-index:-1;overflow:visible;pointer-events:none;';
  document.body.appendChild(host);
  try{
   const previewModule=await import('https://esm.sh/docx-preview@0.3.6');
   const renderAsync=previewModule.renderAsync||previewModule.default?.renderAsync;
-  if(!renderAsync)throw new Error('Modul pembaca template DOCX tidak tersedia.');
-  await renderAsync(blob,host,host,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,renderHeaders:true,renderFooters:true,renderFootnotes:true});
+  if(typeof renderAsync!=='function')throw new Error('Modul pembaca template DOCX tidak tersedia.');
+  await renderAsync(blob,host,document.head,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,renderHeaders:true,renderFooters:true,renderFootnotes:true});
+  if(document.fonts?.ready)await document.fonts.ready;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const wrapper=host.querySelector('.docx-wrapper')||host;
+  const pages=wrapper.querySelectorAll('.docx');
+  if(!pages.length||!wrapper.innerText.trim())throw new Error('Dokumen belum berhasil dirender. Coba unduh DOCX terlebih dahulu atau muat ulang halaman.');
+  for(const page of pages){
+   const rect=page.getBoundingClientRect();
+   if(rect.width<100||rect.height<100)throw new Error('Halaman dokumen tidak memiliki ukuran yang benar sehingga PDF tidak dapat dibuat.');
+  }
   if(typeof window.html2pdf!=='function'){
    if(!window.__html2pdfLoader){
     window.__html2pdfLoader=new Promise((resolve,reject)=>{
@@ -89,8 +98,7 @@ async function renderOriginalDocToPdf(blob,filename){
    await window.__html2pdfLoader;
   }
   if(typeof window.html2pdf!=='function')throw new Error('Fungsi pembuat PDF tidak tersedia.');
-  const worker=window.html2pdf().set({margin:0,filename,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollY:0,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(host);
-  await worker.save();
+  await window.html2pdf().set({margin:0,filename,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(wrapper).save();
  }finally{host.remove()}
 }
 async function makeDoc(type,d,no,format){
