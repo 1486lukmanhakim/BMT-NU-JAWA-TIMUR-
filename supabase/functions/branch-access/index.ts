@@ -11,8 +11,8 @@ const syntheticEmail = (kode: string) => `cabang-${kode}@branch.bmt-nu-jatim.org
 async function sha256Hex(value: string) { const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)); return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join(""); }
 const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b5138"><title>Portal Cabang | BMT NU Jawa Timur</title><style>
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#e8f3ed,#f7f9f7);font-family:Inter,system-ui,Arial,sans-serif;color:#17372b;min-height:100vh}.wrap{max-width:960px;margin:auto;padding:32px 18px}.brand{display:flex;align-items:center;gap:12px;margin:4px 0 28px}.mark{width:48px;height:48px;border-radius:15px;background:#0b5138;color:white;display:grid;place-items:center;font-weight:900}.brand small{display:block;color:#688075}.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}.card{background:white;border:1px solid #e1eae4;border-radius:20px;padding:24px;box-shadow:0 12px 35px #174c3010}.eyebrow{font-size:11px;letter-spacing:1.6px;font-weight:800;color:#73887d}.title{font-size:27px;margin:8px 0}.muted{color:#718178;line-height:1.6;font-size:14px}.tabs{display:flex;gap:8px;margin:20px 0}.tab{background:#edf4ef;color:#315b47;padding:10px 14px;border-radius:10px;border:0;font-weight:700}.tab.active{background:#0b5138;color:white}label{display:block;font-size:13px;font-weight:700;margin:14px 0 7px}input{width:100%;padding:13px;border:1px solid #dbe6de;border-radius:10px;font-size:15px;outline-color:#0b8c5a}button.primary{width:100%;padding:13px;background:#0b5138;color:white;border:0;border-radius:11px;font-weight:800;font-size:14px;margin-top:18px;cursor:pointer}button:disabled{opacity:.55}.branch{display:flex;align-items:center;justify-content:space-between;border:1px solid #e6eee8;border-radius:12px;padding:12px 14px;margin-top:9px;cursor:pointer}.branch:hover{border-color:#70a78b;background:#f8fbf8}.branch b{font-size:14px}.branch small{color:#77877d}.branch button{border:0;background:#eaf3ed;color:#0b5138;border-radius:8px;padding:8px 10px;font-weight:700}.msg{font-size:13px;margin-top:12px;color:#a23b31;min-height:18px}.hide{display:none}.foot{font-size:12px;color:#809087;margin-top:20px;text-align:center}@media(max-width:700px){.grid{grid-template-columns:1fr}.wrap{padding:20px 14px}.card{padding:20px}.title{font-size:23px}}
-</style></head><body><main class="wrap"><div class="brand"><div class="mark">NU</div><div><b>BMT NU JAWA TIMUR</b><small>Portal akses cabang · Generator dokumen</small></div></div><div class="grid"><section class="card"><div class="eyebrow">AKSES CABANG</div><h1 class="title">Selamat datang</h1><p class="muted">Pilih cabang atau masukkan username cabang dan PIN untuk masuk ke dashboard.</p><div id="branches"></div><div class="tabs"><button class="tab active" id="tabLogin" onclick="show('login')">Login cabang</button><button class="tab" id="tabRegister" onclick="show('register')">Daftarkan cabang</button></div><div id="login"><label>Username / Nama Cabang</label><input id="loginName" placeholder="Contoh: Sukosari" autocomplete="username"><label>PIN</label><input id="loginPin" type="password" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="current-password"><button class="primary" onclick="login()">Masuk ke Dashboard</button></div><div id="register" class="hide"><label>Nama Cabang</label><input id="regName" placeholder="Contoh: Sukosari"><label>Kode Cabang</label><input id="regCode" inputmode="numeric" placeholder="Contoh: 33"><label>PIN (6–12 digit)</label><input id="regPin" type="password" inputmode="numeric" placeholder="Buat PIN"><label>Ulangi PIN</label><input id="regPin2" type="password" inputmode="numeric" placeholder="Ulangi PIN"><button class="primary" onclick="registerBranch()">Daftarkan Cabang</button><p class="muted">Nama dan kode cabang harus unik. Kode yang sudah terdaftar tidak dapat diklaim ulang.</p></div><div class="msg" id="message"></div></section><aside class="card"><div class="eyebrow">AKTIVASI CABANG TERDAFTAR</div><h2 class="title" style="font-size:21px">Aktivasi awal</h2><p class="muted">Untuk cabang yang sudah tercatat dalam sistem tetapi belum memiliki akun login, aktivasi memerlukan kode klaim satu kali dari pengelola.</p><label>Nama Cabang</label><input id="claimName" value="Sukosari"><label>Kode Cabang</label><input id="claimCode" value="33" inputmode="numeric"><label>Kode Aktivasi Sekali Pakai</label><input id="claimToken" type="password" placeholder="Masukkan kode aktivasi"><label>PIN Baru (6–12 digit)</label><input id="claimPin" type="password" inputmode="numeric" placeholder="Buat PIN cabang"><button class="primary" onclick="claimBranch()">Aktifkan Akun Cabang</button><div class="msg" id="claimMessage"></div><p class="muted">Kode cabang resmi yang sudah tercatat akan tetap terkunci dari pendaftaran umum.</p></aside></div><div class="foot">Akses cabang terpisah · Data setiap cabang dilindungi oleh pembatasan akses database.</div></main><script>
-const API=location.href.split('?')[0];const APP="https://bmt-nu-jawa-timur.vercel.app/";
+</style></head><body><main class="wrap"><div class="brand"><div class="mark">NU</div><div><b>BMT NU JAWA TIMUR</b><small>Portal akses cabang · Generator dokumen</small></div></div><div class="grid"><section class="card"><div class="eyebrow">AKSES CABANG</div><h1 class="title">Selamat datang</h1><p class="muted">Pilih cabang atau masukkan username cabang dan PIN untuk masuk ke dashboard.</p><div id="branches"></div><div class="tabs"><button class="tab active" id="tabLogin" onclick="show('login')">Login cabang</button><button class="tab" id="tabRegister" onclick="show('register')">Daftarkan cabang</button></div><div id="login"><label>Username / Nama Cabang</label><input id="loginName" placeholder="Contoh: Sukosari" autocomplete="username"><label>PIN</label><input id="loginPin" type="password" inputmode="numeric" placeholder="Masukkan PIN" autocomplete="current-password"><button class="primary" onclick="login()">Masuk ke Dashboard</button></div><div id="register" class="hide"><label>Nama Cabang</label><input id="regName" placeholder="Contoh: Sukosari"><label>Kode Cabang</label><input id="regCode" inputmode="numeric" placeholder="Contoh: 33"><label>PIN (6–12 digit)</label><input id="regPin" type="password" inputmode="numeric" placeholder="Buat PIN"><label>Ulangi PIN</label><input id="regPin2" type="password" inputmode="numeric" placeholder="Ulangi PIN"><button class="primary" onclick="registerBranch()">Daftarkan Cabang</button><p class="muted">Jika cabang sudah terdaftar, gunakan nama dan kode cabang yang sama untuk membuat akun pertamanya.</p></div><div class="msg" id="message"></div></section></div><div class="foot">Akses cabang terpisah · Data setiap cabang dilindungi oleh pembatasan akses database.</div></main><script>
+const API='https://vfmblvkfentvokqlnhgh.supabase.co/functions/v1/branch-access';const APP="https://bmt-nu-jawa-timur.vercel.app/";
 function show(which){document.getElementById('login').classList.toggle('hide',which!=='login');document.getElementById('register').classList.toggle('hide',which!=='register');document.getElementById('tabLogin').classList.toggle('active',which==='login');document.getElementById('tabRegister').classList.toggle('active',which==='register');msg('')}
 function msg(t){document.getElementById('message').textContent=t}
 async function call(data){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw new Error(j.error||'Permintaan gagal');return j}
@@ -21,7 +21,6 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function pick(n){show('login');document.getElementById('loginName').value=n;document.getElementById('loginPin').focus()}
 async function login(){try{msg('Memeriksa akun...');const j=await call({action:'login',nama:document.getElementById('loginName').value,pin:document.getElementById('loginPin').value});location.href=APP+'#access_token='+encodeURIComponent(j.session.access_token)+'&refresh_token='+encodeURIComponent(j.session.refresh_token)+'&token_type=bearer'}catch(e){msg(e.message)}}
 async function registerBranch(){try{const nama=document.getElementById('regName').value,kode=document.getElementById('regCode').value,pin=document.getElementById('regPin').value;if(pin!==document.getElementById('regPin2').value)throw new Error('Ulangi PIN harus sama.');msg('Mendaftarkan cabang...');const j=await call({action:'register',nama,kode,pin});show('login');document.getElementById('loginName').value=nama;msg(j.message);loadBranches()}catch(e){msg(e.message)}}
-async function claimBranch(){try{const j=await call({action:'claim',nama:document.getElementById('claimName').value,kode:document.getElementById('claimCode').value,token:document.getElementById('claimToken').value,pin:document.getElementById('claimPin').value});show('login');document.getElementById('loginName').value=j.branch.nama;msg('Akun berhasil diaktifkan. Silakan login menggunakan PIN baru.');loadBranches()}catch(e){document.getElementById('claimMessage').textContent=e.message}}
 loadBranches();
 </script></body></html>`;
 Deno.serve(async (req: Request) => {
@@ -34,40 +33,35 @@ Deno.serve(async (req: Request) => {
       const {data,error}=await admin.from("cabang").select("kode,nama,aktif").eq("aktif",true).not("auth_user_id","is",null).order("nama");
       if(error)throw error; return reply({branches:data||[]});
     }
-    if(action==="register"||action==="claim"){
+    if(action==="register"){
       const nama=String(body.nama||"").trim().replace(/\s+/g," "); const kode=String(body.kode||"").trim(); const pin=String(body.pin||"");
       if(nama.length<3||nama.length>80)return reply({error:"Nama cabang harus 3–80 karakter."},400);
       if(!/^\d{1,6}$/.test(kode))return reply({error:"Kode cabang harus 1–6 digit angka."},400);
       if(!/^\d{6,12}$/.test(pin))return reply({error:"PIN harus 6–12 digit angka."},400);
-      let branch:any=null;
-      if(action==="register"){
-        const byCode=await admin.from("cabang").select("id").eq("kode",kode).maybeSingle();
-        const byName=await admin.from("cabang").select("id").ilike("nama",nama).maybeSingle();
-        if(byCode.data||byName.data)return reply({error:"Nama atau kode cabang sudah terdaftar dan tidak dapat diklaim ulang."},409);
-        const {data,error}=await admin.from("cabang").insert({nama,kode,aktif:true,owner_id:null}).select("id,kode,nama").single();
-        if(error){if(error.code==="23505")return reply({error:"Nama atau kode cabang sudah terdaftar."},409);throw error;} branch=data;
+      let branch:any=null; let createdNew=false;
+      const {data:existing,error:lookupError}=await admin.from("cabang").select("id,kode,nama,auth_user_id,aktif").eq("kode",kode).ilike("nama",nama).maybeSingle();
+      if(lookupError)throw lookupError;
+      if(existing){
+        if(existing.auth_user_id)return reply({error:"Cabang ini sudah memiliki akun. Silakan login atau hubungi pengelola jika lupa PIN."},409);
+        branch=existing;
+        if(!branch.aktif)return reply({error:"Cabang ini belum aktif. Hubungi pengelola."},403);
       }else{
-        const token=String(body.token||"").trim();
-        if(token.length<32||token.length>128)return reply({error:"Kode aktivasi tidak valid."},400);
-        const {data:claim,error:claimError}=await admin.from("branch_claim_tokens").select("id,cabang_id,expires_at,used_at").eq("token_hash",await sha256Hex(token)).maybeSingle();
-        if(claimError)throw claimError;
-        if(!claim||claim.used_at||new Date(claim.expires_at).getTime()<Date.now())return reply({error:"Kode aktivasi salah, kedaluwarsa, atau sudah digunakan."},401);
-        const {data,error}=await admin.from("cabang").select("id,kode,nama,auth_user_id").eq("id",claim.cabang_id).eq("kode",kode).ilike("nama",nama).maybeSingle();
-        if(error)throw error; if(!data||data.auth_user_id)return reply({error:"Cabang tidak ditemukan atau sudah memiliki akun."},409);
-        branch=data;
-        const {error:usedError}=await admin.from("branch_claim_tokens").update({used_at:new Date().toISOString()}).eq("id",claim.id).is("used_at",null);
-        if(usedError)throw usedError;
+        const {data:byCode}=await admin.from("cabang").select("id").eq("kode",kode).maybeSingle();
+        const {data:byName}=await admin.from("cabang").select("id").ilike("nama",nama).maybeSingle();
+        if(byCode||byName)return reply({error:"Nama dan kode tidak cocok dengan data cabang yang ada."},409);
+        const {data,error}=await admin.from("cabang").insert({nama,kode,aktif:true,owner_id:null}).select("id,kode,nama,aktif").single();
+        if(error){if(error.code==="23505")return reply({error:"Nama atau kode cabang sudah terdaftar."},409);throw error;}
+        branch=data; createdNew=true;
       }
       const {data:created,error:createError}=await admin.auth.admin.createUser({email:syntheticEmail(kode),password:pin,email_confirm:true,app_metadata:{cabang_id:branch.id,account_type:"cabang"},user_metadata:{nama_cabang:nama,kode_cabang:kode}});
       if(createError||!created.user){
-        if(action==="register")await admin.from("cabang").delete().eq("id",branch.id);
-        if(action==="claim")await admin.from("branch_claim_tokens").update({used_at:null}).eq("cabang_id",branch.id);
+        if(createdNew)await admin.from("cabang").delete().eq("id",branch.id);
         if(createError?.message?.toLowerCase().includes("already"))return reply({error:"Akun untuk kode cabang ini sudah ada. Hubungi pengelola."},409);
         throw createError||new Error("Gagal membuat akun cabang.");
       }
-      const {error:linkError}=await admin.from("cabang").update({auth_user_id:created.user.id}).eq("id",branch.id);
+      const {error:linkError}=await admin.from("cabang").update({auth_user_id:created.user.id}).eq("id",branch.id).is("auth_user_id",null);
       if(linkError){await admin.auth.admin.deleteUser(created.user.id);throw linkError;}
-      return reply({success:true,branch:{nama:branch.nama||nama,kode:branch.kode||kode},message:"Akun cabang berhasil dibuat."},201);
+      return reply({success:true,branch:{nama:branch.nama||nama,kode:branch.kode||kode},message:"Akun cabang berhasil dibuat. Silakan login dengan nama cabang dan PIN."},201);
     }
     if(action==="login"){
       const nama=String(body.nama||"").trim().replace(/\s+/g," "); const pin=String(body.pin||"");
@@ -80,9 +74,6 @@ Deno.serve(async (req: Request) => {
       if(error||!data.session){const next=(branch.gagal_login||0)+1;await admin.from("cabang").update({gagal_login:next>=6?0:next,terkunci_sampai:next>=6?new Date(Date.now()+15*60*1000).toISOString():null}).eq("id",branch.id);return reply({error:next>=6?"Terlalu banyak percobaan. Akun dikunci 15 menit.":"Username atau PIN salah."},401);}
       await admin.from("cabang").update({gagal_login:0,terkunci_sampai:null}).eq("id",branch.id);
       return reply({success:true,branch:{id:branch.id,kode:branch.kode,nama:branch.nama},session:{access_token:data.session.access_token,refresh_token:data.session.refresh_token}});
-    }
-    if(action==="claim"){
-      return reply({error:"Aktivasi gagal."},400);
     }
     return reply({error:"Aksi tidak dikenal."},400);
   }catch(err){console.error("branch-access:",err);return reply({error:"Terjadi kesalahan server. Silakan coba lagi."},500);}
