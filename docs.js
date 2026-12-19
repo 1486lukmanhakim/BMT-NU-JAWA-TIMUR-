@@ -72,8 +72,7 @@ function fillPermohonanFixed(doc,d){
  need(signatures.length,'nama pemohon pada tanda tangan');
  const signName=String(nama||'').trim().toUpperCase();
  if(signName)signatures.forEach(q=>{need(at(q,/(?<=\()[….]+(?=\))/,signName),'nama pemohon pada tanda tangan');boldText(q,signName)});
- // Bersihkan titik sisa sesudah tanda kurung nama; tab asli dipertahankan untuk posisi tanda tangan.
- at(signature,/\)[.]+/,'');
+
  // Isi nama pengelola pada kolom Petugas dan nama anggota pada kolom Mitra.
  const tables=Array.from(body.getElementsByTagNameNS(W,'tbl'));
  const mitraTable=tables.find(t=>Array.from(t.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Mitra,'));
