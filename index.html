@@ -93,7 +93,53 @@ async function combinedDocx(items){
  if(!doc||!types)throw new Error('Struktur paket DOCX hasil penggabungan tidak lengkap.');
  const xml=await doc.async('string'),contentTypes=await types.async('string');
  if(!xml.includes('<w:body')||!xml.includes('<w:sectPr')||!contentTypes.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'))throw new Error('Hasil penggabungan bukan dokumen Word DOCX yang valid.');
- return blob;
+ // Rapikan relasi internal yang ditinggalkan mesin merger tanpa file pasangannya.
+ const normalizePart=p=>{const a=[];for(const x of p.replace(/^\\//,'').split('/')){if(!x||x==='.')continue;if(x==='..')a.pop();else a.push(x)}return a.join('/')};
+ for(const relPath of Object.keys(check.files).filter(n=>n.endsWith('.rels')&&!check.files[n].dir)){
+  const relFile=check.file(relPath),relXml=await relFile.async('string');
+  const relDoc=new DOMParser().parseFromString(relXml,'application/xml');
+  const ownerDir=relPath.includes('/_rels/')?relPath.split('/_rels/')[0]:'';
+  const relNodes=Array.from(relDoc.getElementsByTagNameNS('http://schemas.openxmlformats.org/package/2006/relationships','Relationship'));
+  for(const rel of relNodes){
+   if(rel.getAttribute('TargetMode')==='External')continue;
+   const target=rel.getAttribute('Target')||'';
+   const part=normalizePart(target.startsWith('/')?target:ownerDir+'/'+target);
+   if(!check.file(part)){
+    const rid=rel.getAttribute('Id');
+    const used=Array.from(check.files).some(([name,entry])=>!entry.dir&&/\\.xml$/i.test(name));
+    const documentXml=await check.file('word/document.xml').async('string');
+    if(new RegExp('(?:r:id|r:embed|r:link)=["\\']'+rid.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\ const docxMime='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+ const blob=new Blob([merged],{type:docxMime});
+ if(blob.size<5000)throw new Error('Hasil penggabungan terlalu kecil dan tidak valid.');
+ const check=await JSZip.loadAsync(blob);
+ const doc=check.file('word/document.xml'),types=check.file('[Content_Types].xml');
+ if(!doc||!types)throw new Error('Struktur paket DOCX hasil penggabungan tidak lengkap.');
+ const xml=await doc.async('string'),contentTypes=await types.async('string');
+ if(!xml.includes('<w:body')||!xml.includes('<w:sectPr')||!contentTypes.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'))throw new Error('Hasil penggabungan bukan dokumen Word DOCX yang valid.');
+ return blob;')+'["\\']').test(documentXml))throw new Error('Komponen dokumen '+part+' tidak ditemukan dan masih dipakai oleh isi surat.');
+    rel.remove();
+   }
+  }
+  check.file(relPath,new XMLSerializer().serializeToString(relDoc));
+ }
+ const ctDoc=new DOMParser().parseFromString(contentTypes,'application/xml');
+ for(const node of Array.from(ctDoc.getElementsByTagNameNS('http://schemas.openxmlformats.org/package/2006/content-types','Override'))){
+  const part=normalizePart(node.getAttribute('PartName')||'');
+  if(part&&!check.file(part))node.remove();
+ }
+ check.file('[Content_Types].xml',new XMLSerializer().serializeToString(ctDoc));
+ // Validasi akhir: tidak boleh ada relasi internal yang menunjuk file yang hilang.
+ for(const relPath of Object.keys(check.files).filter(n=>n.endsWith('.rels')&&!check.files[n].dir)){
+  const relDoc=new DOMParser().parseFromString(await check.file(relPath).async('string'),'application/xml');
+  const ownerDir=relPath.includes('/_rels/')?relPath.split('/_rels/')[0]:'';
+  for(const rel of Array.from(relDoc.getElementsByTagNameNS('http://schemas.openxmlformats.org/package/2006/relationships','Relationship'))){
+   if(rel.getAttribute('TargetMode')==='External')continue;
+   const target=rel.getAttribute('Target')||'';
+   const part=normalizePart(target.startsWith('/')?target:ownerDir+'/'+target);
+   if(!check.file(part))throw new Error('Paket DOCX masih memiliki komponen yang hilang: '+part);
+  }
+ }
+ return await check.generateAsync({type:'blob',mimeType:docxMime});
 }
 const TEMPLATE_BASE='https://raw.githubusercontent.com/1486lukmanhakim/BMT-NU-JAWA-TIMUR-/main/templates/';
 const TEMPLATE_FILES={permohonan:'permohonan_pembiayaan.docx',tabarruk:'tabarruk.docx',atas:'mitra_diatas_25_juta.docx',bawah:'mitra_dibawah_25_juta.docx',consent:'consent.docx',consent_pasangan:'consent.docx'};
