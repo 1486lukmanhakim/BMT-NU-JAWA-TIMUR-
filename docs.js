@@ -68,8 +68,11 @@ function fillPermohonanFixed(doc,d){
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
  const cols=[[/^☐\s*Tanah\s*\/\s*Bangunan/,d.jenisjaminan==='tanah',[['Jenis',d.jaminan_jenis],['Luas',d.jaminan_luas]]],[/^☐\s*Kendaraan Bermotor/,d.jenisjaminan==='kendaraan',[['Jenis',d.kendaraan_jenis],['Tahun',d.kendaraan_tahun]]],[/^\s*Merk\s*:/,false,[['Merk',d.kendaraan_merk]]],[/^☐\s*Surat Keputusan/,d.jenisjaminan==='sk',[['Tentang',d.jaminan_sk]]],[/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]];
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields)putDottedField(p,label,value)}
- const signature=find(/^\(\)$/);need(signature,'nama pemohon pada tanda tangan');
- putBold(signature,/^\(\)$/,'('+nama+')','nama pemohon pada tanda tangan');
+ // Placeholder nama pemohon dapat berada di paragraf Text Box (floating/in front of text).
+ // Normalisasi spasi agar variasi pemformatan Word tidak menggagalkan pencarian.
+ const signature=ps.find(q=>txt(q).replace(/\\s+/g,'')==='()');
+ need(signature,'nama pemohon pada tanda tangan');
+ putBold(signature,/\\(\\s*\\)/,'('+nama+')','nama pemohon pada tanda tangan');
  removeTrailingTab(signature);
  // Bersihkan titik sisa sesudah tanda kurung nama; tab asli dipertahankan untuk posisi tanda tangan.
  at(signature,/\)[.]+/,'');
