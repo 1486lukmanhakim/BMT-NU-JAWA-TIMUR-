@@ -39,7 +39,7 @@ function fillPermohonanFixed(doc,d){
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+(d.nama_cabang||''),'nama cabang');removeTrailingTab(branch);
  const marker='NAMACABANG,TGL BULANLATIN TAHUN',dateText=(d.nama_cabang||'')+', '+(d.tanggal_lengkap||'');
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
- dateMarkers.forEach(q=>put(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
+ dateMarkers.forEach(q=>putBold(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
  let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*$/,'RP ..... '+String(d.plafond||'').toUpperCase()+' .....','plafon');
  const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
