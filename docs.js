@@ -66,8 +66,12 @@ function fillPermohonanFixed(doc,d){
   boxPara.appendChild(mkRun(branchName,Math.max(14,Math.min(28,Math.floor(252/(branchName.length*0.75)))),true));
   const di=ps.find(q=>txt(q).trim()==='Di'&&q.getElementsByTagNameNS(W,'tab').length>=2);
   need(di,'baris "Di ......" pada alamat tujuan');
-  const tail=branchName.length<=12?8:branchName.length<=18?5:3,diSz=Math.max(14,Math.min(21,Math.floor(2*(190-30-tail*2.9-6)/(branchName.length*0.75))));
-  di.appendChild(mkRun(' '+branchName+' ',diSz,true));di.appendChild(mkRun('.'.repeat(tail),21,false));
+  const dotCount=5,diSz=Math.max(14,Math.min(21,Math.floor(2*(190-30-dotCount*2*2.9-6)/(branchName.length*0.75))));
+  // Hapus tab placeholder lama agar setelah "Di" tampil tepat lima titik di kiri dan kanan nama cabang.
+  Array.from(di.getElementsByTagNameNS(W,'tab')).forEach(tab=>tab.parentNode.removeChild(tab));
+  di.appendChild(mkRun(' '+'.'.repeat(dotCount)+' ',21,false));
+  di.appendChild(mkRun(branchName,diSz,true));
+  di.appendChild(mkRun(' '+'.'.repeat(dotCount),21,false));
  }
  const marker='NAMACABANG,TGL BULANLATIN TAHUN',dateText=(d.nama_cabang||'')+', '+(d.tanggal_lengkap||'');
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
