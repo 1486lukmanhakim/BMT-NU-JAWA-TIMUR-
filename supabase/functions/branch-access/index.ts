@@ -26,7 +26,7 @@ loadBranches();
 </script></body></html>`;
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", {headers:cors});
-  if (req.method === "GET") return new Response(html,{status:200,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+  if (req.method === "GET") { const pageHeaders = new Headers(); pageHeaders.set("Content-Type", "text/html; charset=utf-8"); pageHeaders.set("Cache-Control", "no-store"); return new Response(html, { status: 200, headers: pageHeaders }); }
   if (req.method !== "POST") return reply({error:"Method tidak diizinkan."},405);
   try {
     const body=await req.json(); const action=String(body.action||"");
