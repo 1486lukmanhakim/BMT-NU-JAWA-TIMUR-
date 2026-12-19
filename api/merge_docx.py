@@ -70,13 +70,20 @@ def add_two_blank_paragraphs_before_tabarruk_signature(raw):
     document = Document(io.BytesIO(raw))
     signature_table = None
     for table in document.tables:
-        table_text = " ".join(p.text for row in table.rows for cell in row.cells for p in cell.paragraphs)
-        if "MERI WAHYUNI" in table_text.upper():
+        # Nama pengelola sudah diganti saat template diisi, jadi jangan mencari
+        # nama statis dari template. Penanda NIP tetap berada di tabel tanda tangan.
+        table_paragraphs = [
+            p.text.strip()
+            for row in table.rows
+            for cell in row.cells
+            for p in cell.paragraphs
+        ]
+        if any(text.upper().startswith("NIP:") for text in table_paragraphs):
             signature_table = table
             break
 
     if signature_table is None:
-        raise ValueError("Bagian tanda tangan surat Tabarruk tidak ditemukan; jarak tanda tangan tidak diubah.")
+        raise ValueError("Tabel tanda tangan surat Tabarruk dengan penanda NIP tidak ditemukan; jarak tanda tangan tidak diubah.")
 
     for _ in range(2):
         signature_table._tbl.addprevious(OxmlElement("w:p"))
