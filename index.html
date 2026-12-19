@@ -106,17 +106,8 @@ async function combinedDocx(items){
    const part=normalizePart(target.startsWith('/')?target:ownerDir+'/'+target);
    if(!check.file(part)){
     const rid=rel.getAttribute('Id');
-    const used=Array.from(check.files).some(([name,entry])=>!entry.dir&&/\\.xml$/i.test(name));
     const documentXml=await check.file('word/document.xml').async('string');
-    if(new RegExp('(?:r:id|r:embed|r:link)=["\\']'+rid.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\ const docxMime='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
- const blob=new Blob([merged],{type:docxMime});
- if(blob.size<5000)throw new Error('Hasil penggabungan terlalu kecil dan tidak valid.');
- const check=await JSZip.loadAsync(blob);
- const doc=check.file('word/document.xml'),types=check.file('[Content_Types].xml');
- if(!doc||!types)throw new Error('Struktur paket DOCX hasil penggabungan tidak lengkap.');
- const xml=await doc.async('string'),contentTypes=await types.async('string');
- if(!xml.includes('<w:body')||!xml.includes('<w:sectPr')||!contentTypes.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'))throw new Error('Hasil penggabungan bukan dokumen Word DOCX yang valid.');
- return blob;')+'["\\']').test(documentXml))throw new Error('Komponen dokumen '+part+' tidak ditemukan dan masih dipakai oleh isi surat.');
+    if(['r:id','r:embed','r:link'].some(attr=>documentXml.includes(attr+'="'+rid+'"')))throw new Error('Komponen dokumen '+part+' tidak ditemukan dan masih dipakai oleh isi surat.');
     rel.remove();
    }
   }
