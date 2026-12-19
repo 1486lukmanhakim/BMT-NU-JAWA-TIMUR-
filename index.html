@@ -94,7 +94,7 @@ function alignIdentityTabs(p){
  Array.from(tabs.children).filter(n=>n.namespaceURI===WORD_NS&&n.localName==='tab').forEach(n=>tabs.removeChild(n));
  const tab=doc.createElementNS(WORD_NS,'w:tab');tab.setAttributeNS(WORD_NS,'w:val','left');tab.setAttributeNS(WORD_NS,'w:pos','3600');tabs.appendChild(tab);
 }
-function setAlignedIdentity(p,label,value){alignIdentityTabs(p);setParagraphParts(p,[{text:label+'\\t: '},{text:'\\t'},{text:String(value||'........................'),bold:true}]);}
+function setAlignedIdentity(p,label,value){alignIdentityTabs(p);setParagraphParts(p,[{text:label+'\t: '},{text:'\t'},{text:String(value||'........................'),bold:true}]);}
 function setIdentityValue(p,value){const label=paragraphText(p).split(':')[0].trim();setAlignedIdentity(p,label,value);}
 function replaceParagraphTokens(p,regex,mapper){
  const source=paragraphText(p),parts=[];let last=0,match,count=0;
