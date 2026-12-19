@@ -69,13 +69,13 @@ async function blobFromOriginalTemplate(type,d){
 async function renderOriginalDocToPdf(blob,filename){
  const host=document.createElement('div');
  host.setAttribute('aria-hidden','true');
- host.style.cssText='position:fixed;left:-12000px;top:0;width:210mm;min-height:297mm;background:#fff;display:block;z-index:-1;overflow:visible;pointer-events:none;';
+ host.style.cssText='position:fixed;left:0;top:0;width:210mm;min-height:297mm;background:#fff;display:block;z-index:-1;overflow:visible;pointer-events:none;';
  document.body.appendChild(host);
  try{
   const previewModule=await import('https://esm.sh/docx-preview@0.3.6');
   const renderAsync=previewModule.renderAsync||previewModule.default?.renderAsync;
   if(typeof renderAsync!=='function')throw new Error('Modul pembaca template DOCX tidak tersedia.');
-  await renderAsync(blob,host,document.head,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,renderHeaders:true,renderFooters:true,renderFootnotes:true});
+  await renderAsync(blob,host,host,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,renderHeaders:true,renderFooters:true,renderFootnotes:true});
   if(document.fonts?.ready)await document.fonts.ready;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   const wrapper=host.querySelector('.docx-wrapper')||host;
