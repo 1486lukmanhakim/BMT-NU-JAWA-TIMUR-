@@ -68,10 +68,10 @@ function fillPermohonanFixed(doc,d){
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
  const cols=[[/^☐\s*Tanah\s*\/\s*Bangunan/,d.jenisjaminan==='tanah',[['Jenis',d.jaminan_jenis],['Luas',d.jaminan_luas]]],[/^☐\s*Kendaraan Bermotor/,d.jenisjaminan==='kendaraan',[['Jenis',d.kendaraan_jenis],['Tahun',d.kendaraan_tahun]]],[/^\s*Merk\s*:/,false,[['Merk',d.kendaraan_merk]]],[/^☐\s*Surat Keputusan/,d.jenisjaminan==='sk',[['Tentang',d.jaminan_sk]]],[/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]];
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields)putDottedField(p,label,value)}
- const sigDots=/^\([….]+\)$/,signatures=ps.filter(q=>sigDots.test(txt(q).trim()));
+ const signatures=ps.filter(q=>/^\([\u002E\u2026]{5,}\)$/.test(txt(q).replace(/\s+/g,'')));
  need(signatures.length,'nama pemohon pada tanda tangan');
  const signName=String(nama||'').trim().toUpperCase();
- if(signName)signatures.forEach(q=>{need(at(q,/(?<=\()[….]+(?=\))/,signName),'nama pemohon pada tanda tangan');boldText(q,signName)});
+ if(signName)signatures.forEach(q=>{need(at(q,/[\u002E\u2026]{5,}/,signName),'isi titik nama pemohon pada tanda tangan');boldText(q,signName)});
 
  // Isi nama pengelola pada kolom Petugas dan nama anggota pada kolom Mitra.
  const tables=Array.from(body.getElementsByTagNameNS(W,'tbl'));
