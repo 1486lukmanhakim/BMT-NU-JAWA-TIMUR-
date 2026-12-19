@@ -38,7 +38,7 @@ function fillPermohonanFixed(doc,d){
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
  dateMarkers.forEach(q=>put(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
- let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');put(p,/RP\s*$/,'RP '+(d.plafond||''),'plafon');removeTrailingTab(p);
+ let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');put(p,/RP\s*$/,'RP ........'+(d.plafond||''),'plafon');
  const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
  putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
  putCentered(amount,/\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu');
@@ -63,7 +63,5 @@ function fillPermohonanFixed(doc,d){
  put(mitraSign,/\.{5,}/,nama.toUpperCase(),'nama pada tanda tangan Mitra');
  const inserted=ts(mitraSign).find(t=>t.textContent.includes(nama.toUpperCase()));
  if(inserted){const run=inserted.parentNode;let rp=run.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'w:rPr');run.insertBefore(rp,run.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}
- // Tanggal tidak diisi karena template terbaru tidak menyediakan titik/kolom tanggal.
-
 }
 export {fillFixed,fillPermohonanFixed};
