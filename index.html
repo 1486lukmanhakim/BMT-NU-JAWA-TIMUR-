@@ -196,7 +196,7 @@ function fillPermohonan(xmlDoc,d){
  const branchTable=Array.from(xmlDoc.getElementsByTagNameNS(WORD_NS,'tbl'))[0];
  if(branchTable){const cells=Array.from(branchTable.getElementsByTagNameNS(WORD_NS,'tc'));if(cells[1]){const q=cells[1].getElementsByTagNameNS(WORD_NS,'p')[0];if(q)setParagraphParts(q,[{text:d.nama_cabang||'',bold:true}]);}}
  setParagraphParts(set(3),[{text:'BMT NU JATIM Cabang \t'},{text:d.nama_cabang||'',bold:true}]);
- setParagraphParts(set(4),[{text:'Di\t\t'},{text:d.nama_cabang||'',bold:true}]);
+ // Paragraph 'Di' dipertahankan persis seperti template.
  identity(8,'No. KTP/SIM/KARTANU',d.ktp);
  identity(9,'No. KTA KSPPS. BMT NU JATIM',d.no);
  identity(10,'No. Rekening',d.rekening);
@@ -275,7 +275,8 @@ function fillPermohonan(xmlDoc,d){
 }
 async function blobFromOriginalTemplate(type,d){
  const {zip,xmlDoc,file}=await openOriginalTemplate(type);
- if(type==='permohonan')fillPermohonan(xmlDoc,d);\n else if(type==='tabarruk')fillTabarruk(xmlDoc,directParagraphs(xmlDoc)[5],d);
+ if(type==='permohonan')fillPermohonan(xmlDoc,d);
+ else if(type==='tabarruk')fillTabarruk(xmlDoc,directParagraphs(xmlDoc)[5],d);
  else if(type==='atas')fillMitra(xmlDoc,d,true);
  else if(type==='bawah')fillMitra(xmlDoc,d,false);
  else fillConsent(xmlDoc,d);
