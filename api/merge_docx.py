@@ -8,7 +8,7 @@ from docxcompose.composer import Composer
 
 
 def remove_one_tab_before_label(raw, label):
-    """Remove exactly one tab in the paragraph containing label, preserving all other formatting."""
+    """Remove one tab character from the matching paragraph without changing tab-stop definitions."""
     from docx.oxml.ns import qn
     document = Document(io.BytesIO(raw))
     found = False
@@ -20,31 +20,37 @@ def remove_one_tab_before_label(raw, label):
         found = True
         target_pos = paragraph_text.casefold().find(label.casefold())
         text_pos = 0
-        for node in paragraph.iter():
-            if node.tag == qn("w:tab"):
-                if text_pos <= target_pos:
-                    node.getparent().remove(node)
-                    changed = True
-                    break
-            elif node.tag == qn("w:t"):
-                value = node.text or ""
-                tab_pos = value.find("\\t")
-                if tab_pos >= 0 and text_pos + tab_pos <= target_pos:
-                    node.text = value[:tab_pos] + value[tab_pos + 1:]
-                    changed = True
-                    break
-                text_pos += len(value)
-        if not changed:
-            # If the tab is after the label (for example between label and value),
-            # remove the first tab in this same paragraph instead.
-            for node in paragraph.iter():
+        runs = list(paragraph.iter(qn("w:r")))
+        for run in runs:
+            for node in list(run):
                 if node.tag == qn("w:tab"):
-                    node.getparent().remove(node)
-                    changed = True
-                    break
-                if node.tag == qn("w:t") and "\\t" in (node.text or ""):
-                    node.text = node.text.replace("\\t", "", 1)
-                    changed = True
+                    if text_pos <= target_pos:
+                        node.getparent().remove(node)
+                        changed = True
+                        break
+                elif node.tag == qn("w:t"):
+                    value = node.text or ""
+                    tab_pos = value.find("\\t")
+                    if tab_pos >= 0 and text_pos + tab_pos <= target_pos:
+                        node.text = value[:tab_pos] + value[tab_pos + 1:]
+                        changed = True
+                        break
+                    text_pos += len(value)
+            if changed:
+                break
+        if not changed:
+            # Tab may be between the label and its value; remove one run-level tab.
+            for run in runs:
+                for node in list(run):
+                    if node.tag == qn("w:tab"):
+                        node.getparent().remove(node)
+                        changed = True
+                        break
+                    if node.tag == qn("w:t") and "\\t" in (node.text or ""):
+                        node.text = node.text.replace("\\t", "", 1)
+                        changed = True
+                        break
+                if changed:
                     break
         break
     if not found:
