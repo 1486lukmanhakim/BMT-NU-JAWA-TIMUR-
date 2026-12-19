@@ -34,7 +34,7 @@ function fillPermohonanFixed(doc,d){
  const boldText=(p,value)=>{const v=String(value??'').trim();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'w:rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}}};
  const putBold=(p,re,value,label)=>{put(p,re,value,label);boldText(p,value)};
  const putCentered=(p,re,value,label,pad=10)=>{const m=p&&re.exec(txt(p));need(m,label);const v=String(value??'').trim().toUpperCase();if(!v)return true;const side=Math.max(4,Math.min(pad,Math.floor((84-v.length)/2)));at(p,re,'.'.repeat(side)+v+'.'.repeat(side));boldText(p,v);return true};
- const putDottedField=(p,label,value)=>{const re=new RegExp(label+'\\s*:\\s*'),m=re.exec(txt(p));need(m,'isian '+label);const v=String(value??'').trim().toUpperCase();put(p,re,m[0]+'.'.repeat(5)+' '+v+' '+'.'.repeat(5),'isian '+label);boldText(p,v)};
+ const putDottedField=(p,label,value)=>{const re=new RegExp(label+'[ ]*:[ ]*'),m=re.exec(txt(p));need(m,'isian '+label);const v=String(value??'').trim().toUpperCase();put(p,re,m[0]+'.'.repeat(5)+' '+v+' '+'.'.repeat(5),'isian '+label);boldText(p,v)};
  const field=(l,v)=>{const p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+(v||''),l);removeTrailingTab(p)};
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+(d.nama_cabang||''),'nama cabang');removeTrailingTab(branch);
  const marker='NAMACABANG,TGL BULANLATIN TAHUN',dateText=(d.nama_cabang||'')+', '+(d.tanggal_lengkap||'');
