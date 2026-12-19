@@ -75,7 +75,7 @@ function setParagraphParts(p,parts){
    if(part.underline)toggleRunProperty(pr,'u',true);
    run.appendChild(pr);
   }
-  const chunks=String(part.text).split('\\t');
+  const chunks=String(part.text).split('\t');
   chunks.forEach((value,index)=>{
    if(value){const t=doc.createElementNS(WORD_NS,'w:t');if(/^\\s|\\s$/.test(value))t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');t.textContent=value;run.appendChild(t)}
    if(index<chunks.length-1)run.appendChild(doc.createElementNS(WORD_NS,'w:tab'));
@@ -171,11 +171,11 @@ function fillConsent(xmlDoc,d){
 function fillPermohonan(xmlDoc,d){
  const p=directParagraphs(xmlDoc);
  const set=pidx=>{if(!p[pidx])throw new Error('Paragraf template permohonan tidak ditemukan: '+pidx);return p[pidx]};
- const identity=(idx,label,value)=>setParagraphParts(set(idx),[{text:label+'\\t: \\t'},{text:String(value||'—'),bold:true}]);
+ const identity=(idx,label,value)=>setParagraphParts(set(idx),[{text:label+'\t: \t'},{text:String(value||'—'),bold:true}]);
  const branchTable=Array.from(xmlDoc.getElementsByTagNameNS(WORD_NS,'tbl'))[0];
  if(branchTable){const cells=Array.from(branchTable.getElementsByTagNameNS(WORD_NS,'tc'));if(cells[1]){const q=cells[1].getElementsByTagNameNS(WORD_NS,'p')[0];if(q)setParagraphParts(q,[{text:d.nama_cabang||'',bold:true}]);}}
- setParagraphParts(set(3),[{text:'BMT NU JATIM Cabang \\t'},{text:d.nama_cabang||'',bold:true}]);
- setParagraphParts(set(4),[{text:'Di\\t\\t'},{text:d.nama_cabang||'',bold:true}]);
+ setParagraphParts(set(3),[{text:'BMT NU JATIM Cabang \t'},{text:d.nama_cabang||'',bold:true}]);
+ setParagraphParts(set(4),[{text:'Di\t\t'},{text:d.nama_cabang||'',bold:true}]);
  identity(8,'No. KTP/SIM/KARTANU',d.ktp);
  identity(9,'No. KTA KSPPS. BMT NU JATIM',d.no);
  identity(10,'No. Rekening',d.rekening);
@@ -191,12 +191,12 @@ function fillPermohonan(xmlDoc,d){
   {text:d.plafond||'',bold:true}
  ]);
  setParagraphParts(set(17),[
-  {text:'(\\t'},{text:d.terbilang||'',bold:true},{text:') selama '},
+  {text:'(\t'},{text:d.terbilang||'',bold:true},{text:') selama '},
   {text:String(d.tenor||''),bold:true},{text:' bulan'}
  ]);
  setParagraphParts(set(18),[{text:'yang akan digunakan untuk '},{text:d.tujuan||'',bold:true}]);
  const pay=d.pembayaran==='cash'?'Cash Tempo':'Angsuran Bulanan';
- setParagraphParts(set(21),[{text:'1.  Sistem Pembayaran\\t: '},{text:d.pembayaran==='angsuran'?'☑':'☐'},{text:'  Angsuran Bulanan     '},{text:d.pembayaran==='cash'?'☑':'☐'},{text:'  Cash Tempo'}]);
+ setParagraphParts(set(21),[{text:'1.  Sistem Pembayaran\t: '},{text:d.pembayaran==='angsuran'?'☑':'☐'},{text:'  Angsuran Bulanan     '},{text:d.pembayaran==='cash'?'☑':'☐'},{text:'  Cash Tempo'}]);
  const j=d.jenisjaminan||'tanah';
  const coll=[
   ['☐  Tanah / Bangunan : Jenis : ',d.jaminan_jenis,' Luas : ',d.jaminan_luas],
@@ -220,7 +220,7 @@ function fillPermohonan(xmlDoc,d){
   const q=paragraphText(set(29+i));
   setParagraphParts(set(29+i),[{text:q.replace(/^☐/,admin[i]?'☑':'☐')}]);
  }
- setParagraphParts(set(46),[{text:'\\t('},{text:d.nama||'',bold:true,underline:true},{text:')'}]);
+ setParagraphParts(set(46),[{text:'\t('},{text:d.nama||'',bold:true,underline:true},{text:')'}]);
  const goods=(d.barang||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,20).map(line=>{
   const a=line.split(/[|;]/).map(x=>x.trim());
   const qty=Number(String(a[1]||'').replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.'))||0;
