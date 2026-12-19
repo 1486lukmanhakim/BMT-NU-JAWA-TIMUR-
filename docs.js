@@ -14,7 +14,7 @@ function fillFixed(doc,type,d){
  const ident=(l,v)=>put(ps.find(p=>norm(txt(p))===norm(l)+':'),/:(?=\s*$)/,': '+(v||''),l),dots=/^\([….]+\)$/;
  const sign=(p,v)=>at(p,/(?<=\()[….]+(?=\))/,v||'');
  const sp=d.consentRole==='Pasangan',place=sp?d.temp:d.tempat,ttl=(place||'')+(d.lahir?(place?', ':'')+dmy(d.lahir):'');
- const date=()=>put(find(/^Sukosari\s*,/),/^Sukosari\s*,[….]+,[….]+/,(d.nama_cabang||'')+', '+(d.tanggal_lengkap||''),'tanggal surat');
+ const date=()=>{if(type==='bawah'){const v=(d.nama_cabang||'')+', '+(d.tanggal_lengkap||''),a=ps.filter(p=>/^Sukosari\s*,/.test(txt(p)));need(a.length,'tanggal surat');a.forEach(p=>put(p,/^Sukosari\s*,[….]+,[….]+/,v,'tanggal surat'))}else put(find(/^Sukosari\s*,/),/^Sukosari\s*,[….]+,[….]+/,(d.nama_cabang||'')+', '+(d.tanggal_lengkap||''),'tanggal surat')};
  if(type==='atas'||type==='bawah'){
   const boldValue=(p,value)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'b'))}}};
   const dotted=(p,re,value,label,maxSide=12)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);boldValue(p,v)};
@@ -22,7 +22,7 @@ function fillFixed(doc,type,d){
   identBold('Nama',d.nama);identBold('Nomor Induk Anggota',d.no);identBold('Tempat/tgl lahir',ttl);identBold('NIK',d.nik);identBold('Alamat',d.alamat);
   let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,String(d.nama_cabang||'').toUpperCase(),'cabang pembiayaan');boldValue(f,d.nama_cabang);dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang');
   date();
-  let sig=ps.filter(p=>dots.test(txt(p).trim())),mem=sig.filter(p=>!inBox(p)),spouse=sig.filter(inBox);need(mem.length,'nama penandatangan');
+  let sig=ps.filter(p=>dots.test(txt(p).trim())),mem=type==='bawah'?sig:sig.filter(p=>!inBox(p)),spouse=type==='bawah'?[]:sig.filter(inBox);need(mem.length,'nama penandatangan');
   const signDotted=(p,v,label)=>{const value=String(v??'').trim().toUpperCase();if(!value)return;need(p&&at(p,/(?<=\()[….]+(?=\))/,value),label);boldValue(p,value)};
   mem.forEach(p=>signDotted(p,d.nama,'nama penandatangan'));if(type==='atas'){need(spouse.length,'nama suami/istri');spouse.forEach(p=>signDotted(p,d.pasangan,'nama suami/istri'))}
  }else if(type==='consent'||type==='consent_pasangan'){
@@ -68,12 +68,10 @@ function fillPermohonanFixed(doc,d){
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
  const cols=[[/^☐\s*Tanah\s*\/\s*Bangunan/,d.jenisjaminan==='tanah',[['Jenis',d.jaminan_jenis],['Luas',d.jaminan_luas]]],[/^☐\s*Kendaraan Bermotor/,d.jenisjaminan==='kendaraan',[['Jenis',d.kendaraan_jenis],['Tahun',d.kendaraan_tahun]]],[/^\s*Merk\s*:/,false,[['Merk',d.kendaraan_merk]]],[/^☐\s*Surat Keputusan/,d.jenisjaminan==='sk',[['Tentang',d.jaminan_sk]]],[/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]];
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields)putDottedField(p,label,value)}
- // Placeholder nama pemohon dapat berada di paragraf Text Box (floating/in front of text).
- // Normalisasi spasi agar variasi pemformatan Word tidak menggagalkan pencarian.
- const signature=ps.find(q=>txt(q).replace(/\\s+/g,'')==='()');
- need(signature,'nama pemohon pada tanda tangan');
- putBold(signature,/\\(\\s*\\)/,'('+nama+')','nama pemohon pada tanda tangan');
- removeTrailingTab(signature);
+ const sigDots=/^\([….]+\)$/,signatures=ps.filter(q=>sigDots.test(txt(q).trim()));
+ need(signatures.length,'nama pemohon pada tanda tangan');
+ const signName=String(nama||'').trim().toUpperCase();
+ if(signName)signatures.forEach(q=>{need(at(q,/(?<=\()[….]+(?=\))/,signName),'nama pemohon pada tanda tangan');boldText(q,signName)});
  // Bersihkan titik sisa sesudah tanda kurung nama; tab asli dipertahankan untuk posisi tanda tangan.
  at(signature,/\)[.]+/,'');
  // Isi nama pengelola pada kolom Petugas dan nama anggota pada kolom Mitra.
