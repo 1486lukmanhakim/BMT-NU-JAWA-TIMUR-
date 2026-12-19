@@ -31,24 +31,36 @@ function fillFixed(doc,type,d){
 function fillPermohonanFixed(doc,d){
  const body=doc.getElementsByTagNameNS(W,'body')[0],ps=Array.from(body.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template surat permohonan tidak cocok: bagian "'+w+'" tidak ditemukan. Periksa kembali template permohonan_pembiayaan.docx.')},put=(p,r,v,w)=>need(p&&at(p,r,v??''),w);
  const sp=d.pemohon==='pasangan',nama=sp?(d.pasangan||''):(d.nama||''),nik=sp?(d.nikpasangan||''):(d.nik||''),alamat=sp?(d.alamatpasangan||''):(d.alamat||'');
+ const putCentered=(p,re,value,label)=>{const m=p&&re.exec(txt(p));need(m,label);const dots=m[0],v=String(value??'').trim().toUpperCase();if(!v)return true;const n=Math.min(v.length,Math.max(0,dots.length-8)),start=Math.floor((dots.length-n)/2);return at(p,re,dots.slice(0,start)+v+dots.slice(start+n))};
  const field=(l,v)=>{const p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+(v||''),l);removeTrailingTab(p)};
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+(d.nama_cabang||''),'nama cabang');removeTrailingTab(branch);
+ const marker='NAMACABANG,TGL BULANLATIN TAHUN',dateText=(d.nama_cabang||'')+', '+(d.tanggal_lengkap||'');
+ const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
+ dateMarkers.forEach(q=>put(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
- let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);put(p,/(?<=Akad\s).*?(?=\s+sebesar\s+RP)/,'........................','akad manual');put(p,/RP\s*$/,'RP '+(d.plafond||''),'plafon');removeTrailingTab(p);removeTrailingTab(p);
- const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);put(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,String(d.terbilang||''),'terbilang');put(amount, /\.{4,}(?=\s+bulan)/,String(d.tenor||''),'jangka waktu');removeTrailingTab(amount);
- const purpose=find(/^yang akan digunakan untuk/);put(purpose,/Modal usaha\s*\/Pembelian Barang\*\)/,d.tujuan||'','tujuan');removeTrailingTab(purpose);
+ let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');put(p,/RP\s*$/,'RP '+(d.plafond||''),'plafon');removeTrailingTab(p);
+ const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
+ putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
+ putCentered(amount,/\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu');
+ const purpose=find(/^\.{20,}$/);putCentered(purpose,/\.{20,}/,d.tujuan,'tujuan penggunaan');
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
  const cols=[[/^☐\s*Tanah\s*\/\s*Bangunan/,d.jenisjaminan==='tanah',[['Jenis',d.jaminan_jenis],['Luas',d.jaminan_luas]]],[/^☐\s*Kendaraan Bermotor/,d.jenisjaminan==='kendaraan',[['Jenis',d.kendaraan_jenis],['Tahun',d.kendaraan_tahun]]],[/^\s*Merk\s*:/,false,[['Merk',d.kendaraan_merk]]],[/^☐\s*Surat Keputusan/,d.jenisjaminan==='sk',[['Tentang',d.jaminan_sk]]],[/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]];
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields){let rx=new RegExp(label+'\\s*:\\s*'),m=rx.exec(txt(p));need(m,'isian '+label);put(p,rx,m[0]+(value||'')+((label==='Jenis'&&fields.some(([k])=>k==='Luas'||k==='Tahun'))?' ':''),'isian '+label)}const second=fields.find(([label])=>label==='Luas'||label==='Tahun');if(second)removeTabBeforeText(p,second[0]);removeTrailingTab(p)}
- const signature=find(/^\(\)$/);put(signature,/^\(\)$/,'('+nama+')','nama pemohon pada tanda tangan');
- // Isi tanda tangan Mitra pada halaman kedua tanpa mengubah kolom Petugas.
+ const signature=find(/^\(\)$/);need(signature,'nama pemohon pada tanda tangan');
+ for(const tab of Array.from(signature.getElementsByTagNameNS(W,'tab')))tab.parentNode.removeChild(tab);
+ put(signature,/^\(\)$/,'('+nama+')','nama pemohon pada tanda tangan');
+ // Isi nama pengelola pada kolom Petugas dan nama anggota pada kolom Mitra.
  const tables=Array.from(body.getElementsByTagNameNS(W,'tbl'));
  const mitraTable=tables.find(t=>Array.from(t.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Mitra,'));
  need(mitraTable,'tabel tanda tangan Mitra halaman kedua');
+ const petugasCell=Array.from(mitraTable.getElementsByTagNameNS(W,'tc')).find(tc=>Array.from(tc.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Petugas,'));
+ need(petugasCell,'kolom Petugas halaman kedua');
+ const petugasSign=Array.from(petugasCell.getElementsByTagNameNS(W,'p')).find(q=>/^\s*\.{5,}\s*$/.test(txt(q).trim()));
+ put(petugasSign,/\.{5,}/,String(d.pengelola_nama||'').toUpperCase(),'nama pengelola pada tanda tangan Petugas');
  const mitraCell=Array.from(mitraTable.getElementsByTagNameNS(W,'tc')).find(tc=>Array.from(tc.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Mitra,'));
  need(mitraCell,'kolom Mitra halaman kedua');
  const mitraSign=Array.from(mitraCell.getElementsByTagNameNS(W,'p')).find(q=>/^\s*\.{5,}\s*$/.test(txt(q).trim()));
- put(mitraSign, /\.{5,}/,nama.toUpperCase(),'nama pada tanda tangan Mitra');
+ put(mitraSign,/\.{5,}/,nama.toUpperCase(),'nama pada tanda tangan Mitra');
  const inserted=ts(mitraSign).find(t=>t.textContent.includes(nama.toUpperCase()));
  if(inserted){const run=inserted.parentNode;let rp=run.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'w:rPr');run.insertBefore(rp,run.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}
  // Tanggal tidak diisi karena template terbaru tidak menyediakan titik/kolom tanggal.
