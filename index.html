@@ -55,19 +55,29 @@ function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.
 async function combinedDocx(items){
  if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
  let masterZip=null,masterDoc=null,masterBody=null,lastSect=null;
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
  for(let i=0;i<items.length;i++){
   const item=items[i],{zip,xmlDoc}=await openOriginalTemplate(item.type);
   if(item.type==='permohonan')fillPermohonanFixed(xmlDoc,item.data);else fillFixed(xmlDoc,item.type,item.data);
-  if(i===0){masterZip=zip;masterDoc=xmlDoc;masterBody=xmlDoc.getElementsByTagNameNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','body')[0];if(!masterBody)throw new Error('Template pertama tidak memiliki isi dokumen.')}
-  else{
-   const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main',body=xmlDoc.getElementsByTagNameNS(ns,'body')[0];if(!body)throw new Error('Salah satu template tidak memiliki isi dokumen.');
-   const page=masterDoc.createElementNS(ns,'w:p'),run=masterDoc.createElementNS(ns,'w:r'),br=masterDoc.createElementNS(ns,'w:br');br.setAttributeNS(ns,'w:type','page');run.appendChild(br);page.appendChild(run);masterBody.appendChild(page);
-   for(const child of Array.from(body.childNodes)){if(child.nodeType===1&&child.localName==='sectPr'){lastSect=masterDoc.importNode(child,true);continue}masterBody.appendChild(masterDoc.importNode(child,true))}
+  const body=xmlDoc.getElementsByTagNameNS(ns,'body')[0];
+  if(!body)throw new Error('Template '+item.type+' tidak memiliki isi dokumen.');
+  const sect=Array.from(body.childNodes).find(n=>n.nodeType===1&&n.localName==='sectPr');
+  if(i===0){
+   masterZip=zip;masterDoc=xmlDoc;masterBody=body;
+   if(sect){lastSect=masterDoc.importNode(sect,true);body.removeChild(sect)}
+  }else{
+   if(sect)lastSect=masterDoc.importNode(sect,true);
+   const page=masterDoc.createElementNS(ns,'w:p'),run=masterDoc.createElementNS(ns,'w:r'),br=masterDoc.createElementNS(ns,'w:br');
+   br.setAttributeNS(ns,'w:type','page');run.appendChild(br);page.appendChild(run);masterBody.appendChild(page);
+   for(const child of Array.from(body.childNodes)){
+    if(child.nodeType===1&&child.localName==='sectPr')continue;
+    masterBody.appendChild(masterDoc.importNode(child,true));
+   }
   }
-  const body=xmlDoc.getElementsByTagNameNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','body')[0],sect=body&&Array.from(body.childNodes).find(n=>n.nodeType===1&&n.localName==='sectPr');if(sect)lastSect=masterDoc.importNode(sect,true);
  }
- if(lastSect){const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main',old=Array.from(masterBody.childNodes).find(n=>n.nodeType===1&&n.localName==='sectPr');if(old)masterBody.replaceChild(lastSect,old);else masterBody.appendChild(lastSect)}
- const serializer=new XMLSerializer();masterZip.file('word/document.xml',serializer.serializeToString(masterDoc));
+ if(lastSect)masterBody.appendChild(lastSect);
+ const serializer=new XMLSerializer();
+ masterZip.file('word/document.xml',serializer.serializeToString(masterDoc));
  const blob=await masterZip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
  if(blob.size<5000)throw new Error('File gabungan tidak valid.');return blob;
 }
