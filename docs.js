@@ -29,7 +29,7 @@ function fillFixed(doc,type,d){
  }
 }
 function fillPermohonanFixed(doc,d){
- const body=doc.getElementsByTagNameNS(W,'body')[0],ps=Array.from(body.children).filter(n=>n.namespaceURI===W&&n.localName==='p'),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template surat permohonan tidak cocok: bagian "'+w+'" tidak ditemukan. Periksa kembali template permohonan_pembiayaan.docx.')},put=(p,r,v,w)=>need(p&&at(p,r,v??''),w);
+ const body=doc.getElementsByTagNameNS(W,'body')[0],ps=Array.from(body.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template surat permohonan tidak cocok: bagian "'+w+'" tidak ditemukan. Periksa kembali template permohonan_pembiayaan.docx.')},put=(p,r,v,w)=>need(p&&at(p,r,v??''),w);
  const sp=d.pemohon==='pasangan',nama=sp?(d.pasangan||''):(d.nama||''),nik=sp?(d.nikpasangan||''):(d.nik||''),alamat=sp?(d.alamatpasangan||''):(d.alamat||'');
  const field=(l,v)=>{const p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+(v||''),l);removeTrailingTab(p)};
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+(d.nama_cabang||''),'nama cabang');removeTrailingTab(branch);
@@ -41,6 +41,17 @@ function fillPermohonanFixed(doc,d){
  const cols=[[/^☐\s*Tanah\s*\/\s*Bangunan/,d.jenisjaminan==='tanah',[['Jenis',d.jaminan_jenis],['Luas',d.jaminan_luas]]],[/^☐\s*Kendaraan Bermotor/,d.jenisjaminan==='kendaraan',[['Jenis',d.kendaraan_jenis],['Tahun',d.kendaraan_tahun]]],[/^\s*Merk\s*:/,false,[['Merk',d.kendaraan_merk]]],[/^☐\s*Surat Keputusan/,d.jenisjaminan==='sk',[['Tentang',d.jaminan_sk]]],[/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]];
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields){let rx=new RegExp(label+'\\s*:\\s*'),m=rx.exec(txt(p));need(m,'isian '+label);put(p,rx,m[0]+(value||'')+((label==='Jenis'&&fields.some(([k])=>k==='Luas'||k==='Tahun'))?' ':''),'isian '+label)}const second=fields.find(([label])=>label==='Luas'||label==='Tahun');if(second)removeTabBeforeText(p,second[0]);removeTrailingTab(p)}
  const signature=find(/^\(\)$/);put(signature,/^\(\)$/,'('+nama+')','nama pemohon pada tanda tangan');
- // Halaman belakang tidak disentuh agar tetap diisi manual.
+ // Isi tanda tangan Mitra pada halaman kedua tanpa mengubah kolom Petugas.
+ const tables=Array.from(body.getElementsByTagNameNS(W,'tbl'));
+ const mitraTable=tables.find(t=>Array.from(t.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Mitra,'));
+ need(mitraTable,'tabel tanda tangan Mitra halaman kedua');
+ const mitraCell=Array.from(mitraTable.getElementsByTagNameNS(W,'tc')).find(tc=>Array.from(tc.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Mitra,'));
+ need(mitraCell,'kolom Mitra halaman kedua');
+ const mitraSign=Array.from(mitraCell.getElementsByTagNameNS(W,'p')).find(q=>/^\\.{5,}$/.test(txt(q).trim()));
+ put(mitraSign,/\\.{5,}/,nama.toUpperCase(),'nama pada tanda tangan Mitra');
+ const inserted=ts(mitraSign).find(t=>t.textContent.includes(nama.toUpperCase()));
+ if(inserted){const run=inserted.parentNode;let rp=run.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'w:rPr');run.insertBefore(rp,run.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}
+ // Tanggal tidak diisi karena template terbaru tidak menyediakan titik/kolom tanggal.
+
 }
 export {fillFixed,fillPermohonanFixed};
