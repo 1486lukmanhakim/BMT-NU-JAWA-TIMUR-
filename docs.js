@@ -25,7 +25,7 @@ function fillFixed(doc,type,d){
   let sig=ps.filter(p=>dots.test(txt(p).trim())),mem=sig.filter(p=>!inBox(p)),spouse=sig.filter(inBox);need(mem.length,'nama penandatangan');
   const signDotted=(p,v,label)=>{const value=String(v??'').trim().toUpperCase();if(!value)return;dotted(p,/(?<=\()[….]+(?=\))/,value,label,10)};
   mem.forEach(p=>signDotted(p,d.nama,'nama penandatangan'));if(type==='atas'){need(spouse.length,'nama suami/istri');spouse.forEach(p=>signDotted(p,d.pasangan,'nama suami/istri'))}
- } }else if(type==='consent'||type==='consent_pasangan'){
+ }else if(type==='consent'||type==='consent_pasangan'){
   let r=find(/No\.Referensi/);put(r,/(?<=\/)\d+(?=\/)/,d.kode_cabang||'','kode cabang');put(r,/(?<=\/)[….]+\d{2}\.\d{4}\s*$/,dmy(d.tanggal),'tanggal referensi');
   ident('Nama',d.nama);ident('Tempat/tgl lahir',ttl);ident('NIK',d.nik);ident('Alamat',d.alamat);date();let sig=ps.filter(p=>dots.test(txt(p).trim()));need(sig.length,'nama penandatangan');sig.forEach(p=>sign(p,d.nama));
  }else if(type==='tabarruk'){
