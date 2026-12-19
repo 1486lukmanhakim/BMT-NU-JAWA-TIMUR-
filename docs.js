@@ -25,7 +25,37 @@ function fillFixed(doc,type,d){
   date();
   let sig=ps.filter(p=>dots.test(txt(p).trim())),mem=type==='bawah'?sig:sig.filter(p=>!inBox(p)),spouse=type==='bawah'?[]:sig.filter(inBox);need(mem.length,'nama penandatangan');
   const signDotted=(p,v,label)=>{const value=String(v??'').trim().toUpperCase();if(!value)return;need(p&&at(p,/(?<=\()[….]+(?=\))/,value),label);boldValue(p,value)};
-  mem.forEach(p=>signDotted(p,d.nama,'nama penandatangan'));if(type==='atas'){need(spouse.length,'nama suami/istri');spouse.forEach(p=>signDotted(p,d.pasangan,'nama suami/istri'))}
+  // Nama pasangan berada di dalam text box tanda tangan. Sesuaikan ukuran huruf
+  // dengan lebar text box agar nama panjang tidak terpotong di sisi kanan.
+  const fitSpouseName=(p,value)=>{
+   const t=ts(p).find(x=>x.textContent.includes(value));if(!t)return;
+   const run=t.parentNode;
+   let rPr=run.getElementsByTagNameNS(W,'rPr')[0];
+   if(!rPr){rPr=doc.createElementNS(W,'w:rPr');run.insertBefore(rPr,run.firstChild)}
+   const szNode=rPr.getElementsByTagNameNS(W,'sz')[0];
+   const baseSize=szNode?Number(szNode.getAttributeNS(W,'val')||szNode.getAttribute('w:val')||szNode.getAttribute('val')):22;
+   let widthEmu=0;
+   for(let n=p;n;n=n.parentNode){
+    if(n.localName==='wsp'){
+     const ext=n.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main','ext')[0];
+     if(ext)widthEmu=Number(ext.getAttribute('cx')||0);
+     break;
+    }
+   }
+   let target=baseSize;
+   if(widthEmu>0){
+    const availablePt=Math.max(30,widthEmu/12700-12);
+    target=Math.floor((2*availablePt)/(String(value).length*0.55));
+   }else if(value.length>22)target=16;
+   else if(value.length>17)target=18;
+   target=Math.max(14,Math.min(baseSize,target));
+   for(const tag of ['sz','szCs']){
+    let node=rPr.getElementsByTagNameNS(W,tag)[0];
+    if(!node){node=doc.createElementNS(W,'w:'+tag);rPr.appendChild(node)}
+    node.setAttributeNS(W,'w:val',String(target));
+   }
+  };
+  mem.forEach(p=>signDotted(p,d.nama,'nama penandatangan'));if(type==='atas'){need(spouse.length,'nama suami/istri');spouse.forEach(p=>{signDotted(p,d.pasangan,'nama suami/istri');fitSpouseName(p,String(d.pasangan??'').trim().toUpperCase())})}
  }else if(type==='consent'||type==='consent_pasangan'){
   let r=find(/No\.Referensi/);put(r,/(?<=\/)\d+(?=\/)/,d.kode_cabang||'','kode cabang');put(r,/(?<=\/)[….]+\d{2}\.\d{4}\s*$/,dmy(d.tanggal),'tanggal referensi');
   ident('Nama',d.nama);ident('Tempat/tgl lahir',ttl);ident('NIK',d.nik);ident('Alamat',d.alamat);date();let sig=ps.filter(p=>dots.test(txt(p).trim()));need(sig.length,'nama penandatangan');sig.forEach(p=>sign(p,d.nama));
