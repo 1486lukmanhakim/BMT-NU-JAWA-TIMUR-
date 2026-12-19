@@ -94,7 +94,7 @@ async function combinedDocx(items){
  const xml=await doc.async('string'),contentTypes=await types.async('string');
  if(!xml.includes('<w:body')||!xml.includes('<w:sectPr')||!contentTypes.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'))throw new Error('Hasil penggabungan bukan dokumen Word DOCX yang valid.');
  // Rapikan relasi internal yang ditinggalkan mesin merger tanpa file pasangannya.
- const normalizePart=p=>{const a=[];for(const x of p.replace(/^\\//,'').split('/')){if(!x||x==='.')continue;if(x==='..')a.pop();else a.push(x)}return a.join('/')};
+const normalizePart=p=>{const a=[];for(const x of (p.startsWith('/')?p.slice(1):p).split('/')){if(!x||x==='.')continue;if(x==='..')a.pop();else a.push(x)}return a.join('/')};
  for(const relPath of Object.keys(check.files).filter(n=>n.endsWith('.rels')&&!check.files[n].dir)){
   const relFile=check.file(relPath),relXml=await relFile.async('string');
   const relDoc=new DOMParser().parseFromString(relXml,'application/xml');
