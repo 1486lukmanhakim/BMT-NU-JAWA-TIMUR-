@@ -85,13 +85,14 @@ async function combinedDocx(items){
   try{merger.save('blob',data=>data?resolve(data):reject(new Error('Mesin penggabung tidak menghasilkan file DOCX.')))}
   catch(e){reject(e)}
  });
- const blob=merged instanceof Blob?merged:new Blob([merged],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+ const docxMime='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+ const blob=new Blob([merged],{type:docxMime});
  if(blob.size<5000)throw new Error('Hasil penggabungan terlalu kecil dan tidak valid.');
  const check=await JSZip.loadAsync(blob);
- const doc=check.file('word/document.xml');
- if(!doc)throw new Error('Struktur DOCX hasil penggabungan tidak lengkap.');
- const xml=await doc.async('string');
- if(!xml.includes('<w:body')||!xml.includes('<w:sectPr'))throw new Error('Struktur isi atau pengaturan halaman DOCX tidak lengkap.');
+ const doc=check.file('word/document.xml'),types=check.file('[Content_Types].xml');
+ if(!doc||!types)throw new Error('Struktur paket DOCX hasil penggabungan tidak lengkap.');
+ const xml=await doc.async('string'),contentTypes=await types.async('string');
+ if(!xml.includes('<w:body')||!xml.includes('<w:sectPr')||!contentTypes.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'))throw new Error('Hasil penggabungan bukan dokumen Word DOCX yang valid.');
  return blob;
 }
 const TEMPLATE_BASE='https://raw.githubusercontent.com/1486lukmanhakim/BMT-NU-JAWA-TIMUR-/main/templates/';
