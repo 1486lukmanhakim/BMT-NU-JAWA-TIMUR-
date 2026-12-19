@@ -14,7 +14,7 @@ function fillFixed(doc,type,d){
  const ps=Array.from(doc.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template tidak sesuai, bagian "'+w+'" tidak ditemukan. Pastikan berkas template di GitHub belum diubah.')},put=(p,r,v,w)=>need(p&&at(p,r,v),w),norm=s=>s.replace(/\s+/g,'');
  const ident=(l,v)=>put(ps.find(p=>norm(txt(p))===norm(l)+':'),/:(?=\s*$)/,': '+(v||''),l),dots=/^\([….]+\)$/;
  const sign=(p,v)=>at(p,/(?<=\()[….]+(?=\))/,v||'');
- const sp=d.consentRole==='Pasangan',place=sp?d.temp:d.tempat,ttl=(place||'')+(d.lahir?(place?', ':'')+dmy(d.lahir):'');
+ const sp=d.consentRole==='Pasangan',place=sp?d.temp:d.tempat,formatTanggalLahir=s=>{const [y,m,day]=String(s||'').split('-');return y&&m&&day?Number(day)+' '+(['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][Number(m)-1]||m)+' '+y:''},ttl=(place||'')+(d.lahir?(place?', ':'')+formatTanggalLahir(d.lahir):'');
  const date=()=>{if(type==='bawah'){const v=(d.nama_cabang||'')+', '+(d.tanggal_lengkap||''),a=ps.filter(p=>/^Sukosari\s*,/.test(txt(p)));need(a.length,'tanggal surat');a.forEach(p=>put(p,/^Sukosari\s*,[….]+,[….]+/,v,'tanggal surat'))}else put(find(/^Sukosari\s*,/),/^Sukosari\s*,[….]+,[….]+/,(d.nama_cabang||'')+', '+(d.tanggal_lengkap||''),'tanggal surat')};
  if(type==='atas'||type==='bawah'){
   const boldValue=(p,value)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'b'))}}};
