@@ -26,13 +26,13 @@ function fillFixed(doc,type,d){
  }
 }
 function fillPermohonanFixed(doc,d){
- const body=doc.getElementsByTagNameNS(W,'body')[0],ps=Array.from(body.children).filter(n=>n.namespaceURI===W&&n.localName==='p'),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template surat permohonan tidak cocok: bagian "'+w+'" tidak ditemukan. Periksa template permohonan_pembiayaan.docx.')},put=(p,r,v,w)=>need(p&&at(p,r,v??''),w);
+ const body=doc.getElementsByTagNameNS(W,'body')[0],ps=Array.from(body.children).filter(n=>n.namespaceURI===W&&n.localName==='p'),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template surat permohonan tidak cocok: bagian "'+w+'" tidak ditemukan. Periksa kembali template permohonan_pembiayaan.docx.')},put=(p,r,v,w)=>need(p&&at(p,r,v??''),w);
  const sp=d.pemohon==='pasangan',nama=sp?(d.pasangan||''):(d.nama||''),nik=sp?(d.nikpasangan||''):(d.nik||''),alamat=sp?(d.alamatpasangan||''):(d.alamat||'');
  const field=(l,v)=>{let p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+(v||''),l)};
  put(find(/^BMT NU JATIM Cabang/),/Cabang\s*$/,'Cabang '+(d.nama_cabang||''),'nama cabang');
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
  let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);put(p,/(?<=Akad\s).*?(?=\s+sebesar\s+RP)/,'........................','akad manual');put(p,/RP\s*$/,'RP '+(d.plafond||''),'plafon');
- p=find(/^\(\) selama/);put(p,/(?<=\()[^)]*(?=\))/,d.terbilang||'','terbilang');put(p,/\.{4,}/,String(d.tenor||''),'jangka waktu');
+ p=find(/^\(\) selama/);put(p,/\(\)/,'('+(d.terbilang||'')+')','terbilang');put(p,/\.{4,}/,String(d.tenor||''),'jangka waktu');
  put(find(/^yang akan digunakan untuk/),/Modal usaha\s*\/Pembelian Barang\*\)/,d.tujuan||'','tujuan');
  p=find(/^1\.\s*\s*Sistem Pembayaran/);need(p,'sistem pembayaran');let boxes=Array.from(txt(p).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(p,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(p,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
  const cols=[
@@ -43,7 +43,7 @@ function fillPermohonanFixed(doc,d){
  [/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]
  ];
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields){let rx=new RegExp(label+'\\s*:\\s*'),m=rx.exec(txt(p));need(m,'isian '+label);put(p,rx,m[0]+(value||''),'isian '+label)}}
- put(find(/^\(\)$/),/(?<=\()[^)]*(?=\))/,nama,'nama pemohon pada tanda tangan');
+ put(find(/^\(\)$/),/^\(\)$/,'('+nama+')','nama pemohon pada tanda tangan');
  // Halaman belakang tidak disentuh agar tetap diisi manual.
 }
 export {fillFixed,fillPermohonanFixed};
