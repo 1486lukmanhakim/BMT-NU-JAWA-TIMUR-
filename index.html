@@ -10,6 +10,7 @@
 </script><script type="module">
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.89.0';
 import {fillFixed,fillPermohonanFixed} from './docs.js';
+import JSZip from 'https://esm.sh/jszip@3.10.1';
 
 const db=createClient('https://vfmblvkfentvokqlnhgh.supabase.co','sb_publishable_kW1VicmOscKQmp1OBRlqlg_xPhpvpGB'),$=s=>document.querySelector(s),months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],days=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 let user=null,branches=[],members=[],drafts=[],tab='buat',loadedUserId=null,loadingUserId=null;try{window.pendingDocs=JSON.parse(sessionStorage.getItem('pendingDocs')||'null')}catch(e){window.pendingDocs=null}
@@ -41,6 +42,20 @@ $('#form').onsubmit=async e=>{e.preventDefault();let x=v(),amt=Number(x.plafon),
 }
 function showOutputs(items){window.pendingDocs=items;try{sessionStorage.setItem('pendingDocs',JSON.stringify(items))}catch(e){}const panel=$('#outputpanel'),list=$('#outputlist');if(!panel||!list)return;panel.hidden=false;list.innerHTML=items.map((x,i)=>'<div class="doc"><b>'+(i+1)+'. '+(x.type==='permohonan'?'Surat Permohonan Pembiayaan':x.type==='tabarruk'?'Surat Tabarruk':x.type==='consent'?'Surat Consent (Anggota)':x.type==='consent_pasangan'?'Surat Consent (Pasangan)':x.type==='atas'?'Surat Mitra di atas Rp25 juta':'Surat Mitra di bawah Rp25 juta')+'</b><small>Pilih satu format untuk mengunduh dokumen ini.</small><div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap"><button type="button" data-doc="'+i+'" data-format="pdf">Unduh PDF</button><button type="button" class="secondary" data-doc="'+i+'" data-format="docx">Unduh DOCX</button></div></div>').join('');list.querySelectorAll('[data-doc]').forEach(btn=>btn.onclick=async()=>{let item=items[Number(btn.dataset.doc)];btn.disabled=true;try{await makeDoc(item.type,item.data,item.no,btn.dataset.format)}catch(e){msg(e.message||String(e),true)}finally{btn.disabled=false}})}
 const TEMPLATE_BASE='https://raw.githubusercontent.com/1486lukmanhakim/BMT-NU-JAWA-TIMUR-/main/templates/';
+const TEMPLATE_FILES={permohonan:'permohonan_pembiayaan.docx',tabarruk:'tabarruk.docx',atas:'mitra_diatas_25_juta.docx',bawah:'mitra_dibawah_25_juta.docx',consent:'consent.docx',consent_pasangan:'consent.docx'};
+async function openOriginalTemplate(type){
+ const file=TEMPLATE_FILES[type];
+ if(!file)throw new Error('Jenis dokumen tidak dikenal: '+type);
+ const response=await fetch(TEMPLATE_BASE+file,{cache:'no-store'});
+ if(!response.ok)throw new Error('Template '+file+' gagal diambil dari GitHub (HTTP '+response.status+'). Periksa folder templates.');
+ const zip=await JSZip.loadAsync(await response.arrayBuffer());
+ const documentFile=zip.file('word/document.xml');
+ if(!documentFile)throw new Error('Template '+file+' tidak memiliki word/document.xml.');
+ const xml=await documentFile.async('string');
+ const xmlDoc=new DOMParser().parseFromString(xml,'application/xml');
+ if(xmlDoc.getElementsByTagName('parsererror').length)throw new Error('Isi XML template '+file+' tidak dapat dibaca.');
+ return {zip,xmlDoc,file};
+}
 async function blobFromOriginalTemplate(type,d){
  const {zip,xmlDoc,file}=await openOriginalTemplate(type);
  if(type==='permohonan')fillPermohonanFixed(xmlDoc,d);
