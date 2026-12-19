@@ -34,7 +34,7 @@ function fillPermohonanFixed(doc,d){
  const field=(l,v)=>{const p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+(v||''),l);removeTrailingTab(p)};
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+(d.nama_cabang||''),'nama cabang');removeTrailingTab(branch);
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
- let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);put(p,/(?<=Akad\s).*?(?=\s+sebesar\s+RP)/,'........................','akad manual');put(p,/RP\s*$/,'RP '+(d.plafond||''),'plafon');removeTrailingTab(p);
+ let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);put(p,/(?<=Akad\s).*?(?=\s+sebesar\s+RP)/,'........................','akad manual');put(p,/RP\s*$/,'RP '+(d.plafond||''),'plafon');removeTrailingTab(p);removeTrailingTab(p);
  const amount=find(/^\(\) selama/);put(amount,/\(\)/,'('+(d.terbilang||'')+')','terbilang');removeTabBeforeText(amount,' selama');put(amount,/\.{4,}/,String(d.tenor||''),'jangka waktu');removeTrailingTab(amount);
  const purpose=find(/^yang akan digunakan untuk/);put(purpose,/Modal usaha\s*\/Pembelian Barang\*\)/,d.tujuan||'','tujuan');removeTrailingTab(purpose);
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
