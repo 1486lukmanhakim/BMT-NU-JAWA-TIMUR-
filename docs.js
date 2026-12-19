@@ -9,6 +9,7 @@ function ownRuns(p){return Array.from(p.getElementsByTagNameNS(W,'r')).filter(r=
 function removeTrailingTab(p){const runs=ownRuns(p);for(let i=runs.length-1;i>=0;i--){const run=runs[i],s=Array.from(run.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('');if(s.trim())break;const a=Array.from(run.getElementsByTagNameNS(W,'tab'));if(a.length){a[a.length-1].parentNode.removeChild(a[a.length-1]);return true}}return false}
 function removeTabBeforeText(p,needle){for(const run of ownRuns(p)){const s=Array.from(run.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('');if(s.includes(needle)){const tab=Array.from(run.getElementsByTagNameNS(W,'tab'))[0];if(tab){tab.parentNode.removeChild(tab);const t=Array.from(run.getElementsByTagNameNS(W,'t'))[0];if(t)t.setAttributeNS(X,'xml:space','preserve');return true}}}return false}
 const pad=s=>String(s).padStart(2,'0'),dmy=s=>{let [y,m,d]=String(s||'').split('-');return y&&m&&d?pad(d)+'.'+m+'.'+y:''};
+const bilangan=n=>{const a=['','Satu','Dua','Tiga','Empat','Lima','Enam','Tujuh','Delapan','Sembilan','Sepuluh','Sebelas'];n=Number(n);if(!Number.isInteger(n)||n<1||n>31)return String(n||'');if(n<12)return a[n];if(n<20)return a[n-10]+' Belas';return a[Math.floor(n/10)]+' Puluh'+(n%10?' '+a[n%10]:'')};
 function fillFixed(doc,type,d){
  const ps=Array.from(doc.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template tidak sesuai, bagian "'+w+'" tidak ditemukan. Pastikan berkas template di GitHub belum diubah.')},put=(p,r,v,w)=>need(p&&at(p,r,v),w),norm=s=>s.replace(/\s+/g,'');
  const ident=(l,v)=>put(ps.find(p=>norm(txt(p))===norm(l)+':'),/:(?=\s*$)/,': '+(v||''),l),dots=/^\([….]+\)$/;
@@ -36,7 +37,7 @@ function fillFixed(doc,type,d){
   plainField(find(/^Alamat:/),/(?<=:\s*)\.{3,}/,d.alamat,'alamat');
   let p=find(/Demikian surat pernyataan/);
   dotted(p,/(?<=hari\s)\.{3,}/,d.hari,'hari');
-  dotted(p,/(?<=tanggal\s)\.{3,}/,String(d.tanggal_hari||''),'tanggal');
+  dotted(p,/(?<=tanggal\s)\.{3,}/,bilangan(d.tanggal_hari),'tanggal');
   dotted(p,/(?<=bulan\s)\.{3,}/,d.bulan,'bulan');
   dotted(p,/Dua Ribu Dua Puluh\s+\.{3,}/,String(d.tahun_terbilang||'').replace(/\s*Rupiah$/,''),'tahun');
   let manager=find(/MERI WAHYUNI/);if(d.pengelola_nama&&!/^\.+$/.test(d.pengelola_nama)){put(manager,/MERI WAHYUNI/,String(d.pengelola_nama).toUpperCase(),'nama pengelola');boldValue(manager,d.pengelola_nama)}
