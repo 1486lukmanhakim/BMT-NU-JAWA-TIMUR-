@@ -18,7 +18,7 @@ function fillFixed(doc,type,d){
  if(type==='atas'||type==='bawah'){
   const boldValue=(p,value)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'b'))}}};
   const dotted=(p,re,value,label,maxSide=12)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);boldValue(p,v)};
-  const identBold=(l,v)=>{const value=String(v??'').trim().toUpperCase(),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));put(p,/:(?=\\s*$)/,': '+value,l);boldValue(p,value)};
+  const identBold=(l,v)=>{const value=String(v??'').trim().toUpperCase(),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));put(p,/:\s*$/,': '+value,l);boldValue(p,value)};
   identBold('Nama',d.nama);identBold('Nomor Induk Anggota',d.no);identBold('Tempat/tgl lahir',ttl);identBold('NIK',d.nik);identBold('Alamat',d.alamat);
   let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,String(d.nama_cabang||'').toUpperCase(),'cabang pembiayaan');boldValue(f,d.nama_cabang);dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang');
   date();
