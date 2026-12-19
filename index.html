@@ -13,6 +13,7 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.89.0';
 import {fillFixed,fillPermohonanFixed} from './docs.js';
 import JSZip from 'https://esm.sh/jszip@3.10.1';
+import DocxMerger from 'https://esm.sh/@valentiniljaz/docx-merger@0.3.3';
 
 const db=createClient('https://vfmblvkfentvokqlnhgh.supabase.co','sb_publishable_kW1VicmOscKQmp1OBRlqlg_xPhpvpGB'),$=s=>document.querySelector(s),months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],days=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 let user=null,branches=[],members=[],drafts=[],tab='buat',loadedUserId=null,loadingUserId=null;try{window.pendingDocs=JSON.parse(sessionStorage.getItem('pendingDocs')||'null')}catch(e){window.pendingDocs=null}
@@ -54,32 +55,29 @@ function showOutputs(items){
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500)}
 async function combinedDocx(items){
  if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
- let masterZip=null,masterDoc=null,masterBody=null,lastSect=null;
- const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
- for(let i=0;i<items.length;i++){
-  const item=items[i],{zip,xmlDoc}=await openOriginalTemplate(item.type);
+ const files=[];
+ for(const item of items){
+  const {zip,xmlDoc,file}=await openOriginalTemplate(item.type);
   if(item.type==='permohonan')fillPermohonanFixed(xmlDoc,item.data);else fillFixed(xmlDoc,item.type,item.data);
-  const body=xmlDoc.getElementsByTagNameNS(ns,'body')[0];
-  if(!body)throw new Error('Template '+item.type+' tidak memiliki isi dokumen.');
-  const sect=Array.from(body.childNodes).find(n=>n.nodeType===1&&n.localName==='sectPr');
-  if(i===0){
-   masterZip=zip;masterDoc=xmlDoc;masterBody=body;
-   if(sect){lastSect=masterDoc.importNode(sect,true);body.removeChild(sect)}
-  }else{
-   if(sect)lastSect=masterDoc.importNode(sect,true);
-   const page=masterDoc.createElementNS(ns,'w:p'),run=masterDoc.createElementNS(ns,'w:r'),br=masterDoc.createElementNS(ns,'w:br');
-   br.setAttributeNS(ns,'w:type','page');run.appendChild(br);page.appendChild(run);masterBody.appendChild(page);
-   for(const child of Array.from(body.childNodes)){
-    if(child.nodeType===1&&child.localName==='sectPr')continue;
-    masterBody.appendChild(masterDoc.importNode(child,true));
-   }
-  }
+  const serializer=new XMLSerializer();
+  zip.file('word/document.xml',serializer.serializeToString(xmlDoc));
+  const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  if(blob.size<5000)throw new Error('Dokumen '+file+' tidak valid setelah diisi.');
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  let binary='',chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+chunk,bytes.length)));
+  files.push(binary);
  }
- if(lastSect)masterBody.appendChild(lastSect);
- const serializer=new XMLSerializer();
- masterZip.file('word/document.xml',serializer.serializeToString(masterDoc));
- const blob=await masterZip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
- if(blob.size<5000)throw new Error('File gabungan tidak valid.');return blob;
+ const merger=new DocxMerger({},files);
+ const merged=await new Promise((resolve,reject)=>{
+  try{merger.save('blob',data=>{if(!data){reject(new Error('Mesin penggabung tidak menghasilkan file.'));return}resolve(data)})}
+  catch(e){reject(e)}
+ });
+ const blob=merged instanceof Blob?merged:new Blob([merged],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+ if(blob.size<5000)throw new Error('Hasil penggabungan terlalu kecil dan tidak valid.');
+ const check=await JSZip.loadAsync(blob);
+ if(!check.file('word/document.xml'))throw new Error('Struktur DOCX hasil penggabungan tidak lengkap.');
+ return blob;
 }
 const TEMPLATE_BASE='https://raw.githubusercontent.com/1486lukmanhakim/BMT-NU-JAWA-TIMUR-/main/templates/';
 const TEMPLATE_FILES={permohonan:'permohonan_pembiayaan.docx',tabarruk:'tabarruk.docx',atas:'mitra_diatas_25_juta.docx',bawah:'mitra_dibawah_25_juta.docx',consent:'consent.docx',consent_pasangan:'consent.docx'};
