@@ -102,11 +102,12 @@ function replaceParagraphTokens(p,regex,mapper){
  return count;
 }
 function fillFinancingParagraph(p,d){
- const count=replaceParagraphTokens(p,/Sukosari|[…\.]{8,}/g,(token,index)=>{
+ let dotIndex=0;
+ const count=replaceParagraphTokens(p,/Sukosari|[…\.]{8,}/g,(token)=>{
   if(token==='Sukosari')return d.nama_cabang;
-  return index>=2?token:(index===1?d.terbilang:d.plafond);
+  return dotIndex++===0?d.plafond:d.terbilang;
  });
- if(count<3)throw new Error('Placeholder cabang, plafon, atau terbilang pada template mitra tidak ditemukan lengkap.');
+ if(count<3||dotIndex<2)throw new Error('Placeholder cabang, plafon, atau terbilang pada template mitra tidak ditemukan lengkap.');
 }
 function addBoldToRun(run){
  let rPr=run.getElementsByTagNameNS(WORD_NS,'rPr')[0];
