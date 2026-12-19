@@ -69,24 +69,26 @@ def add_two_blank_paragraphs_before_tabarruk_signature(raw):
 
     document = Document(io.BytesIO(raw))
     signature_table = None
-    for table in document.tables:
-        # Nama pengelola sudah diganti saat template diisi, jadi jangan mencari
-        # nama statis dari template. Penanda NIP tetap berada di tabel tanda tangan.
-        table_paragraphs = [
-            p.text.strip()
-            for row in table.rows
-            for cell in row.cells
-            for p in cell.paragraphs
-        ]
-        if any(text.upper().startswith("NIP:") for text in table_paragraphs):
+
+    # Cari langsung di seluruh XML body agar tabel tanda tangan tetap ditemukan
+    # meskipun berada di dalam tabel lain (nested table).
+    for table in document.element.body.iter(qn("w:tbl")):
+        table_text = "".join(node.text or "" for node in table.iter(qn("w:t")))
+        if any(line.strip().upper().startswith("NIP:") for line in table_text.splitlines()):
+            signature_table = table
+            break
+        # Word kadang menyimpan pemisah paragraf tanpa line break di text node.
+        if "NIP:" in table_text.upper():
             signature_table = table
             break
 
     if signature_table is None:
         raise ValueError("Tabel tanda tangan surat Tabarruk dengan penanda NIP tidak ditemukan; jarak tanda tangan tidak diubah.")
 
+    # Dua paragraf kosong = dua kali Enter. Perubahan ini hanya diterapkan
+    # pada salinan Tabarruk untuk paket gabungan, bukan unduhan satuan.
     for _ in range(2):
-        signature_table._tbl.addprevious(OxmlElement("w:p"))
+        signature_table.addprevious(OxmlElement("w:p"))
 
     output = io.BytesIO()
     document.save(output)
