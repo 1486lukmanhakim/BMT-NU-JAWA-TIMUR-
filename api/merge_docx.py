@@ -125,7 +125,7 @@ class handler(BaseHTTPRequestHandler):
                 if doc_name in ("atas.docx", "bawah.docx"):
                     raw = remove_one_tab_before_label(raw, "Nomor Induk Anggota")
                 # Align the colon position in both member and spouse consent statements.
-                if doc_name == "consent.docx":
+                if doc_name in ("consent.docx", "consent_pasangan.docx"):
                     raw = remove_one_tab_before_label(raw, "Tempat/tgl lahir")
                 # Add two blank lines before the Tabarruk signature block in the combined file only.
                 if doc_name == "tabarruk.docx":
