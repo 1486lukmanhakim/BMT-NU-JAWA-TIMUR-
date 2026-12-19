@@ -25,7 +25,7 @@ function fillFixed(doc,type,d){
  }else if(type==='tabarruk'){
   put(find(/^Nama:/),/(?<=:\s*)\.{3,}/,d.nama||'','nama');put(find(/^Alamat:/),/(?<=:\s*)\.{3,}/,d.alamat||'','alamat');let p=find(/Demikian surat pernyataan/);
   put(p,/(?<=hari\s)\.{3,}/,d.hari||'','hari');put(p,/(?<=tanggal\s)\.{3,}/,String(d.tanggal_hari||''),'tanggal');put(p,/(?<=bulan\s)\.{3,}/,d.bulan||'','bulan');put(p,/Dua Ribu Dua Puluh\s+\.{3,}/,String(d.tahun_terbilang||'').replace(/\s*Rupiah$/,''),'tahun');
-  let s=find(/MERI WAHYUNI/);if(d.pengelola_nama&&!/^\.+$/.test(d.pengelola_nama))put(s,/MERI WAHYUNI/,d.pengelola_nama,'nama pengelola');put(s,/\.{5,}/,d.nama||'','nama penandatangan');if(d.pengelola_nip&&!/^\.+$/.test(d.pengelola_nip))put(find(/^NIP:/),/(?<=NIP:\s)\S+/,d.pengelola_nip,'NIP');
+  let s=find(/MERI WAHYUNI/);if(d.pengelola_nama&&!/^\.+$/.test(d.pengelola_nama))put(s,/MERI WAHYUNI/,d.pengelola_nama,'nama pengelola');let sigTable=Array.from(doc.getElementsByTagNameNS(W,'tbl')).find(t=>t.textContent.includes('MERI WAHYUNI')),sigCells=sigTable&&Array.from(sigTable.getElementsByTagNameNS(W,'tc')),member=sigCells&&sigCells[1]&&Array.from(sigCells[1].getElementsByTagNameNS(W,'p')).find(p=>/\.{5,}/.test(txt(p)));put(member,/\.{5,}/,d.nama||'','nama penandatangan');if(d.pengelola_nip&&!/^\.+$/.test(d.pengelola_nip))put(find(/^NIP:/),/(?<=NIP:\s)\S+/,d.pengelola_nip,'NIP');
  }
 }
 function fillPermohonanFixed(doc,d){
