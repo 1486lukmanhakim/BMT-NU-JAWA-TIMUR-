@@ -51,6 +51,8 @@ function fillPermohonanFixed(doc,d){
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields)putDottedField(p,label,value)}
  const signature=find(/^\(\)$/);need(signature,'nama pemohon pada tanda tangan');
  putBold(signature,/^\(\)$/,'('+nama+')','nama pemohon pada tanda tangan');
+ // Bersihkan titik sisa sesudah tanda kurung nama; tab asli dipertahankan untuk posisi tanda tangan.
+ at(signature,/(?<=\\))[.]{1,}/,'');
  // Isi nama pengelola pada kolom Petugas dan nama anggota pada kolom Mitra.
  const tables=Array.from(body.getElementsByTagNameNS(W,'tbl'));
  const mitraTable=tables.find(t=>Array.from(t.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Mitra,'));
