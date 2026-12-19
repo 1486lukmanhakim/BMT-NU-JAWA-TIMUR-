@@ -7,6 +7,55 @@ from docx import Document
 from docxcompose.composer import Composer
 
 
+def remove_one_tab_before_label(raw, label):
+    """Remove exactly one tab in the paragraph containing label, preserving all other formatting."""
+    from docx.oxml.ns import qn
+    document = Document(io.BytesIO(raw))
+    found = False
+    changed = False
+    for paragraph in document.element.body.iter(qn("w:p")):
+        paragraph_text = "".join(node.text or "" for node in paragraph.iter(qn("w:t")))
+        if label.casefold() not in paragraph_text.casefold():
+            continue
+        found = True
+        target_pos = paragraph_text.casefold().find(label.casefold())
+        text_pos = 0
+        for node in paragraph.iter():
+            if node.tag == qn("w:tab"):
+                if text_pos <= target_pos:
+                    node.getparent().remove(node)
+                    changed = True
+                    break
+            elif node.tag == qn("w:t"):
+                value = node.text or ""
+                tab_pos = value.find("\\t")
+                if tab_pos >= 0 and text_pos + tab_pos <= target_pos:
+                    node.text = value[:tab_pos] + value[tab_pos + 1:]
+                    changed = True
+                    break
+                text_pos += len(value)
+        if not changed:
+            # If the tab is after the label (for example between label and value),
+            # remove the first tab in this same paragraph instead.
+            for node in paragraph.iter():
+                if node.tag == qn("w:tab"):
+                    node.getparent().remove(node)
+                    changed = True
+                    break
+                if node.tag == qn("w:t") and "\\t" in (node.text or ""):
+                    node.text = node.text.replace("\\t", "", 1)
+                    changed = True
+                    break
+        break
+    if not found:
+        raise ValueError("Bagian '" + label + "' tidak ditemukan pada dokumen yang akan digabung.")
+    if not changed:
+        raise ValueError("Tab pada bagian '" + label + "' tidak ditemukan; dokumen tidak diubah agar format tidak bergeser secara keliru.")
+    output = io.BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
 class handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
@@ -33,6 +82,11 @@ class handler(BaseHTTPRequestHandler):
                 with zipfile.ZipFile(io.BytesIO(raw)) as z:
                     if z.testzip() is not None or "word/document.xml" not in z.namelist():
                         return self.fail(400, "Salah satu surat bukan DOCX yang valid.")
+                doc_name = str(item.get("name", "")).lower()
+                if doc_name in ("atas.docx", "bawah.docx"):
+                    raw = remove_one_tab_before_label(raw, "Nomor Induk Anggota")
+                if len(docs) == len(documents) - 1:
+                    raw = remove_one_tab_before_label(raw, "Tempat/tgl lahir")
                 docs.append(raw)
 
             master = Document(io.BytesIO(docs[0]))
