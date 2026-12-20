@@ -4,14 +4,14 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.89.0';
 const sessionClient=createClient('https://vfmblvkfentvokqlnhgh.supabase.co','sb_publishable_kW1VicmOscKQmp1OBRlqlg_xPhpvpGB',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.persistBranchSession=async(session)=>{const {error}=await sessionClient.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});if(error)throw error;};
-const API='https://vfmblvkfentvokqlnhgh.supabase.co/functions/v1/branch-access';const APP="https://bmt-nu-jawa-timur.vercel.app/";
+const API='https://vfmblvkfentvokqlnhgh.supabase.co/functions/v1/branch-access';
 function show(which){document.getElementById('login').classList.toggle('hide',which!=='login');document.getElementById('register').classList.toggle('hide',which!=='register');document.getElementById('tabLogin').classList.toggle('active',which==='login');document.getElementById('tabRegister').classList.toggle('active',which==='register');msg('')}
 function msg(t){document.getElementById('message').textContent=t}
 async function call(data){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw new Error(j.error||'Permintaan gagal');return j}
 async function loadBranches(){try{const j=await call({action:'list'});const el=document.getElementById('branches');if(!j.branches.length){el.innerHTML='<p class="muted">Belum ada akun cabang aktif. Daftarkan cabang untuk memulai.</p>';return}el.innerHTML='<div class="eyebrow" style="margin-top:18px">DAFTAR CABANG TERSEDIA</div>'+j.branches.map(b=>'<div class="branch" onclick="pick(\''+esc(b.nama)+'\')"><div><b>'+esc(b.nama)+'</b><br><small>Kode '+esc(b.kode)+'</small></div><button type="button">Pilih</button></div>').join('')}catch(e){msg(e.message)}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function pick(n){show('login');document.getElementById('loginName').value=n;document.getElementById('loginPin').focus()}
-async function login(){try{msg('Memeriksa akun...');const j=await call({action:'login',nama:document.getElementById('loginName').value,pin:document.getElementById('loginPin').value});await window.persistBranchSession(j.session);location.replace(APP)}catch(e){msg(e.message)}}
+async function login(){try{msg('Memeriksa akun...');const j=await call({action:'login',nama:document.getElementById('loginName').value,pin:document.getElementById('loginPin').value});await window.persistBranchSession(j.session);location.replace("/")}catch(e){msg(e.message)}}
 async function registerBranch(){try{const nama=document.getElementById('regName').value,kode=document.getElementById('regCode').value,pin=document.getElementById('regPin').value;if(pin!==document.getElementById('regPin2').value)throw new Error('Ulangi PIN harus sama.');msg('Mendaftarkan cabang...');const j=await call({action:'register',nama,kode,pin});show('login');document.getElementById('loginName').value=nama;msg(j.message);loadBranches()}catch(e){msg(e.message)}}
 Object.assign(window,{show,pick,login,registerBranch});
 loadBranches();
