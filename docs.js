@@ -123,11 +123,11 @@ function fillPermohonanFixed(doc,d){
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
  dateMarkers.forEach(q=>putBold(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
- let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*\.{3,}/,'RP ..... '+String(d.plafond||'').toLowerCase()+' ..... ','plafon');
+ let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*\.{3,}/,'Rp ..... '+String(d.plafond||'').toLowerCase()+' ..... ','plafon');
  const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
  putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
  putCentered(amount,/\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
- const purpose=find(/^\.{20,}$/);putCentered(purpose,/\.{20,}/,d.tujuan,'tujuan penggunaan',18);
+ const purpose=find(/^\.{20,}$/);const purposeMatch=/\.{20,}/.exec(txt(purpose));need(purposeMatch,'tujuan penggunaan');const purposeValue=String(d.tujuan??'').trim().toLowerCase();if(purposeValue){const left=Math.max(2,Math.floor((purposeMatch[0].length-purposeValue.length)/2));const right=Math.max(2,purposeMatch[0].length-purposeValue.length-left);at(purpose,/\.{20,}/,'.'.repeat(left)+purposeValue+'.'.repeat(right));boldText(purpose,purposeValue)}
  const purposeIntro=find(/^yang akan digunakan untuk Modal usaha/);need(purposeIntro,'kalimat tujuan penggunaan');
  // Gabungkan rincian akad, nominal, tenor, dan tujuan menjadi satu paragraf utuh.
  const paragraphParts=[p,amount,purposeIntro,purpose];
