@@ -134,7 +134,8 @@ function fillPermohonanFixed(doc,d){
  putCentered(amount,/(?<=\()[.…\s]{5,}(?=\)\s*selama)/i,d.terbilang,'terbilang');
  putCentered(amount, /\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
  const purpose=find(/^\s*[.…]{20,}\s*$/);need(purpose,'tujuan penggunaan');
- const purposeIntro=find(/^yang akan digunakan untuk Modal usaha/);need(purposeIntro,'kalimat tujuan penggunaan');
+ // Teks tujuan pada template dapat berubah kapitalisasi atau pilihan katanya; cukup kenali frasa pengantar yang stabil.
+ const purposeIntro=find(/yang akan digunakan untuk/i)||find(/akan digunakan untuk/i);need(purposeIntro,'kalimat tujuan penggunaan');
 
  // Baris tujuan tetap satu baris: titik kiri dan kanan seimbang.
  // Jika uraian panjang, ukuran huruf diperkecil secara proporsional agar muat.
