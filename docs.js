@@ -128,8 +128,10 @@ function fillPermohonanFixed(doc,d){
  // Pastikan kapitalisasi mata uang tepat: Rp (bukan rp atau RP).
  need(atExact(p,/rp\s*\.{3,}/i,'Rp ..... '+String(d.plafond||'').trim()+' ..... '),'nominal pembiayaan');
  boldText(p,'Rp');boldText(p,String(d.plafond||'').trim());
- const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
- putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
+ // Cari baris terbilang berdasarkan konteks "selama ... bulan", bukan posisi awal paragraf.
+ // Tetap cocok bila Word memecah teks ke beberapa run atau memakai titik elipsis.
+ const amount=find(/selama\s+[.…]{4,}\s*bulan/i)||find(/\([.…]{5,}\)\s*selama/i);
+ putCentered(amount,/(?<=\()[.…\s]{5,}(?=\)\s*selama)/i,d.terbilang,'terbilang');
  putCentered(amount, /\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
  const purpose=find(/^\s*[.…]{20,}\s*$/);need(purpose,'tujuan penggunaan');
  const purposeIntro=find(/^yang akan digunakan untuk Modal usaha/);need(purposeIntro,'kalimat tujuan penggunaan');
