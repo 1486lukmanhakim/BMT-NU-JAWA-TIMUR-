@@ -124,24 +124,27 @@ function fillPermohonanFixed(doc,d){
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
  dateMarkers.forEach(q=>putBold(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
- let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');need(atExact(p,/rp\s*\.{3,}/i,'Rp ..... '+String(d.plafond||'').toLowerCase()+' ..... '),'nominal pembiayaan');boldText(p,'Rp');boldText(p,String(d.plafond||'').toLowerCase());
+ let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');
+ // Pastikan kapitalisasi mata uang tepat: Rp (bukan rp atau RP).
+ need(atExact(p,/rp\s*\.{3,}/i,'Rp ..... '+String(d.plafond||'').trim()+' ..... '),'nominal pembiayaan');
+ boldText(p,'Rp');boldText(p,String(d.plafond||'').trim());
  const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
  putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
- putCentered(amount,/\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
- const purpose=find(/^\s*[.…]{20,}\s*$/);need(purpose,'tujuan penggunaan');const purposeValue=String(d.tujuan??'').trim().toLowerCase();if(purposeValue){need(atExact(purpose,/[.…]{20,}/,purposeValue),'isi tujuan penggunaan');boldText(purpose,purposeValue)}
- const purposeIntro=find(/^yang akan digunakan untuk Modal usaha/);need(purposeIntro,'kalimat tujuan penggunaan');
- // Gabungkan rincian akad, nominal, tenor, dan tujuan menjadi satu paragraf utuh.
- const paragraphParts=[p,amount,purposeIntro,purpose];
- const addSpaceRun=()=>{const run=doc.createElementNS(W,'w:r'),t=doc.createElementNS(W,'w:t');t.setAttributeNS(X,'xml:space','preserve');t.textContent=' ';run.appendChild(t);return run};
- for(let i=1;i<paragraphParts.length;i++){
-  const source=paragraphParts[i];need(source&&source.parentNode===p.parentNode,'susunan paragraf rincian pembiayaan');
-  p.appendChild(addSpaceRun());
-  for(const node of Array.from(source.childNodes))if(!(node.nodeType===1&&node.namespaceURI===W&&node.localName==='pPr'))p.appendChild(node);
-  source.parentNode.removeChild(source);
+ putCentered(amount, /\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
+ const purpose=find(/^\s*[.…]{20,}\s*$/);need(purpose,'tujuan penggunaan');
+ const purposeValue=String(d.tujuan??'').trim().toLowerCase();
+ if(purposeValue){
+  const purposeMatch=/[.…]{20,}/.exec(txt(purpose));need(purposeMatch,'titik placeholder tujuan pembiayaan');
+  // Pertahankan panjang placeholder asli: titik kiri dan kanan tetap seimbang,
+  // sehingga isi tujuan tidak membuat baris baru atau menggeser layout template.
+  const remaining=Math.max(0,purposeMatch[0].length-purposeValue.length);
+  const left=Math.floor(remaining/2),right=remaining-left;
+  need(atExact(purpose,/[.…]{20,}/,'.'.repeat(left)+purposeValue+'.'.repeat(right)),'isi tujuan penggunaan');
+  boldText(purpose,purposeValue);
  }
- const pPr=p.getElementsByTagNameNS(W,'pPr')[0]||(()=>{const x=doc.createElementNS(W,'w:pPr');p.insertBefore(x,p.firstChild);return x})();
- let jc=pPr.getElementsByTagNameNS(W,'jc')[0];if(!jc){jc=doc.createElementNS(W,'w:jc');pPr.appendChild(jc)}jc.setAttributeNS(W,'w:val','both');
- let ind=pPr.getElementsByTagNameNS(W,'ind')[0];if(!ind){ind=doc.createElementNS(W,'w:ind');pPr.appendChild(ind)}ind.setAttributeNS(W,'w:firstLine','360');
+ const purposeIntro=find(/^yang akan digunakan untuk Modal usaha/);need(purposeIntro,'kalimat tujuan penggunaan');
+ // Jangan gabungkan paragraf. Template sudah mengatur posisi, indentasi,
+ // perataan, dan panjang titik-titik; pertahankan format aslinya.
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
  const cols=[[/^☐\s*Tanah\s*\/\s*Bangunan/,d.jenisjaminan==='tanah',[['Jenis',d.jaminan_jenis],['Luas',d.jaminan_luas]]],[/^☐\s*Kendaraan Bermotor/,d.jenisjaminan==='kendaraan',[['Jenis',d.kendaraan_jenis],['Tahun',d.kendaraan_tahun]]],[/^\s*Merk\s*:/,false,[['Merk',d.kendaraan_merk]]],[/^☐\s*Surat Keputusan/,d.jenisjaminan==='sk',[['Tentang',d.jaminan_sk]]],[/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]];
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields)putDottedField(p,label,value)}
