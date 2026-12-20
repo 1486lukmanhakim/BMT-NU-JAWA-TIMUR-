@@ -150,6 +150,12 @@ function fillPermohonanFixed(doc,d){
   const left=Math.floor(remaining/2),right=remaining-left;
   need(atExact(purpose,/[.…]{20,}/,'.'.repeat(left)+purposeValue+'.'.repeat(right)),'isi tujuan penggunaan');
   boldText(purpose,purposeValue);
+  // Pusatkan seluruh baris tujuan, bukan hanya teks isian di antara titik.
+  let purposePPr=purpose.getElementsByTagNameNS(W,'pPr')[0];
+  if(!purposePPr){purposePPr=doc.createElementNS(W,'w:pPr');purpose.insertBefore(purposePPr,purpose.firstChild)}
+  let purposeJc=purposePPr.getElementsByTagNameNS(W,'jc')[0];
+  if(!purposeJc){purposeJc=doc.createElementNS(W,'w:jc');purposePPr.appendChild(purposeJc)}
+  purposeJc.setAttributeNS(W,'w:val','center');
   if(totalLength>originalLength){
    const ratio=originalLength/totalLength;
    for(const t of ts(purpose)){
