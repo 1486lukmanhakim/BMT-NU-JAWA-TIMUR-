@@ -80,7 +80,7 @@ export async function renderFinancing(db,root,user,branch,members){
    "Semoga Allah SWT senantiasa melimpahkan keberkahan, kesehatan, dan kelapangan rezeki kepada Bapak/Ibu sekeluarga. Semoga usaha yang dijalankan selalu dimudahkan, diberkahi, dan membawa kesuksesan. Aamiin ya Rabbal 'alamin 🤲","",
    'Salam hangat,','*'+team+'*',"",
    "Wassalamu'alaikum warahmatullahi wabarakatuh"
-  ].join('\\n');
+  ].join('\n');
  }
  async function openReminder(financingId){
   const financing=allFinancings.find(x=>x.id===financingId),member=members.find(x=>x.id===financing?.anggota_id);
@@ -126,7 +126,7 @@ export async function renderFinancing(db,root,user,branch,members){
    const result=await db.rpc('kirim_pengingat_manual',{p_jadwal_id:selected.id,p_kirim_ulang:force});
    if(result.error){q('#rmNotice').hidden=false;q('#rmNotice').textContent='Pengiriman gagal diproses: '+result.error.message;btn.disabled=false;btn.textContent='Kirim pengingat';return}
    const d=result.data||{};
-   if(d.status==='duplicate'&&!force){btn.disabled=false;btn.textContent='Kirim pengingat';if(confirm(d.message+'\\n\\nKirim ulang sekarang?'))return send(true);return}
+   if(d.status==='duplicate'&&!force){btn.disabled=false;btn.textContent='Kirim pengingat';if(confirm(d.message+'\n\nKirim ulang sekarang?'))return send(true);return}
    q('#rmNotice').hidden=false;q('#rmNotice').textContent=d.message||'Permintaan diproses.';
    btn.textContent=d.status==='queued'?'Masuk antrean':'Kirim pengingat';
    if(d.status==='queued'){await history();setTimeout(history,2500)}else btn.disabled=false;
