@@ -24,7 +24,7 @@ function fillFixed(doc,type,d){
   const dotted=(p,re,value,label,maxSide=12)=>{const v=sentenceCase(value);if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);boldValue(p,v)};
   const identBold=(l,v)=>{const value=upper(v),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));put(p,/:\s*$/,': '+value,l);boldValue(p,value)};
   identBold('Nama',d.nama);identBold('Nomor Induk Anggota',d.no);identBold('Tempat/tgl lahir',ttl);identBold('NIK',d.nik);identBold('Alamat',d.alamat);
-  let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,sentenceCase(d.nama_cabang),'cabang pembiayaan');boldValue(f,sentenceCase(d.nama_cabang));dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang');
+  let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,upper(d.nama_cabang),'cabang pembiayaan');boldValue(f,upper(d.nama_cabang));dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang');
   date();
   let sig=ps.filter(p=>dots.test(txt(p).trim())),mem=type==='bawah'?sig:sig.filter(p=>!inBox(p)),spouse=type==='bawah'?[]:sig.filter(inBox);need(mem.length,'nama penandatangan');
   const signDotted=(p,v,label)=>{const value=upper(v);if(!value)return;need(p&&at(p,/(?<=\()[….]+(?=\))/,value),label);boldValue(p,value)};
