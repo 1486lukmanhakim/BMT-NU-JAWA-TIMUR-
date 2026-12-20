@@ -1,6 +1,6 @@
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',X='http://www.w3.org/XML/1998/namespace';
 const isP=n=>n.localName==='p'&&n.namespaceURI===W;
-const sentenceCase=v=>{const s=String(v??'').trim().toLowerCase();return s?s[0].toUpperCase()+s.slice(1):''};
+const sentenceCase=v=>String(v??'').trim().toLowerCase().replace(/(^|[\\s-])([\\p{L}])/gu,(_,sep,ch)=>sep+ch.toUpperCase());
 const upper=v=>String(v??'').trim().toUpperCase();
 const ts=p=>Array.from(p.getElementsByTagNameNS(W,'t')).filter(t=>{let n=t.parentNode;while(n&&!isP(n))n=n.parentNode;return n===p});
 const txt=p=>ts(p).map(t=>t.textContent).join('');
