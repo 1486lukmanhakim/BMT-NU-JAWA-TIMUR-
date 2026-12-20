@@ -35,11 +35,11 @@ async function saveMemberAndDraft(x){
  const payload={no_anggota:x.no,nama:x.nama,tempat_lahir:x.temp||null,tgl_lahir:x.lahir||null,nik:x.nik,alamat:x.alamat,nama_pasangan:x.pasangan||null,tempat_lahir_pasangan:x.tempatpasangan||null,tgl_lahir_pasangan:x.lahirpasangan||null,nik_pasangan:x.nikpasangan||null,alamat_pasangan:x.alamatpasangan||null,no_wa:x.hp||null,cabang_id:x.cabang};
  let saved;
  if(existing){
-  saved=await db.from("anggota").update(payload).eq("id",existing.id).select("id,no_anggota,nama,tempat_lahir,tgl_lahir,nik,alamat,nama_pasangan,tempat_lahir_pasangan,tgl_lahir_pasangan,nik_pasangan,undefined").single();
+  saved=await db.from("anggota").update(payload).eq("id",existing.id).select("id,no_anggota,nama,tempat_lahir,tgl_lahir,nik,alamat,nama_pasangan,tempat_lahir_pasangan,tgl_lahir_pasangan,nik_pasangan,no_wa,cabang_id").single();
   if(saved.error)throw saved.error;
   if(existing.no_anggota!==x.no){const removed=await db.from("draft_pembiayaan").delete().eq("no_anggota",existing.no_anggota).eq("cabang_id",existing.cabang_id);if(removed.error)throw removed.error;}
  }else{
-  saved=await db.from("anggota").upsert(payload,{onConflict:"owner_id,no_anggota"}).select("id,no_anggota,nama,tempat_lahir,tgl_lahir,nik,alamat,nama_pasangan,tempat_lahir_pasangan,tgl_lahir_pasangan,nik_pasangan,undefined").single();
+  saved=await db.from("anggota").upsert(payload,{onConflict:"owner_id,no_anggota"}).select("id,no_anggota,nama,tempat_lahir,tgl_lahir,nik,alamat,nama_pasangan,tempat_lahir_pasangan,tgl_lahir_pasangan,nik_pasangan,no_wa,cabang_id").single();
   if(saved.error)throw saved.error;
  }
  const draft=await db.from("draft_pembiayaan").upsert({no_anggota:x.no,cabang_id:x.cabang,data:x,updated_at:new Date().toISOString()},{onConflict:"owner_id,no_anggota"}).select("id,no_anggota,cabang_id,data,updated_at").single();
