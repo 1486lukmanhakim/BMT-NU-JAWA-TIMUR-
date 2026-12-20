@@ -132,19 +132,62 @@ function fillPermohonanFixed(doc,d){
  putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
  putCentered(amount, /\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
  const purpose=find(/^\s*[.…]{20,}\s*$/);need(purpose,'tujuan penggunaan');
+ const purposeIntro=find(/^yang akan digunakan untuk Modal usaha/);need(purposeIntro,'kalimat tujuan penggunaan');
+
+ // Baris tujuan tetap satu baris: titik kiri dan kanan seimbang.
+ // Jika uraian panjang, ukuran huruf diperkecil secara proporsional agar muat.
  const purposeValue=String(d.tujuan??'').trim().toLowerCase();
  if(purposeValue){
   const purposeMatch=/[.…]{20,}/.exec(txt(purpose));need(purposeMatch,'titik placeholder tujuan pembiayaan');
-  // Pertahankan panjang placeholder asli: titik kiri dan kanan tetap seimbang,
-  // sehingga isi tujuan tidak membuat baris baru atau menggeser layout template.
-  const remaining=Math.max(0,purposeMatch[0].length-purposeValue.length);
+  const originalLength=purposeMatch[0].length;
+  const totalLength=Math.max(originalLength,purposeValue.length+8);
+  const remaining=totalLength-purposeValue.length;
   const left=Math.floor(remaining/2),right=remaining-left;
   need(atExact(purpose,/[.…]{20,}/,'.'.repeat(left)+purposeValue+'.'.repeat(right)),'isi tujuan penggunaan');
   boldText(purpose,purposeValue);
+  if(totalLength>originalLength){
+   const ratio=originalLength/totalLength;
+   for(const t of ts(purpose)){
+    if(!t.textContent.includes(purposeValue))continue;
+    const run=t.parentNode;
+    let rPr=run.getElementsByTagNameNS(W,'rPr')[0];
+    if(!rPr){rPr=doc.createElementNS(W,'w:rPr');run.insertBefore(rPr,run.firstChild)}
+    let size=rPr.getElementsByTagNameNS(W,'sz')[0];
+    if(!size){size=doc.createElementNS(W,'w:sz');rPr.appendChild(size)}
+    const raw=size.getAttributeNS(W,'val')||size.getAttribute('w:val');
+    const current=Number(raw||22);
+    const fitted=Math.max(8,Math.floor((Number.isFinite(current)&&current>0?current:22)*ratio));
+    size.setAttributeNS(W,'w:val',String(fitted));
+    let sizeCs=rPr.getElementsByTagNameNS(W,'szCs')[0];
+    if(!sizeCs){sizeCs=doc.createElementNS(W,'w:szCs');rPr.appendChild(sizeCs)}
+    sizeCs.setAttributeNS(W,'w:val',String(fitted));
+   }
+  }
  }
- const purposeIntro=find(/^yang akan digunakan untuk Modal usaha/);need(purposeIntro,'kalimat tujuan penggunaan');
- // Jangan gabungkan paragraf. Template sudah mengatur posisi, indentasi,
- // perataan, dan panjang titik-titik; pertahankan format aslinya.
+
+ // Gabungkan tiga bagian kalimat menjadi satu paragraf Word tanpa Enter.
+ // Run dan format asli dipertahankan.
+ const appendParagraphContent=(target,source)=>{
+  const targetText=txt(target),sourceText=txt(source);
+  if(targetText.trim()&&sourceText.trim()&&!/\s$/.test(targetText)&&!/^\s/.test(sourceText)){
+   const run=doc.createElementNS(W,'w:r'),t=doc.createElementNS(W,'w:t');
+   t.setAttributeNS(X,'xml:space','preserve');t.textContent=' ';run.appendChild(t);target.appendChild(run);
+  }
+  for(const node of Array.from(source.childNodes)){
+   if(node.nodeType===1&&node.namespaceURI===W&&node.localName==='pPr')continue;
+   target.appendChild(node.cloneNode(true));
+  }
+  if(source.parentNode)source.parentNode.removeChild(source);
+ };
+ appendParagraphContent(p,amount);
+ appendParagraphContent(p,purposeIntro);
+ // Baris pertama sedikit menjorok; baris lanjutan kembali ke batas kiri.
+ let mainPPr=p.getElementsByTagNameNS(W,'pPr')[0];
+ if(!mainPPr){mainPPr=doc.createElementNS(W,'w:pPr');p.insertBefore(mainPPr,p.firstChild)}
+ let indent=mainPPr.getElementsByTagNameNS(W,'ind')[0];
+ if(!indent){indent=doc.createElementNS(W,'w:ind');mainPPr.appendChild(indent)}
+ indent.setAttributeNS(W,'w:firstLine','360');
+ indent.removeAttributeNS(W,'hanging');indent.removeAttribute('w:hanging');
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
  const cols=[[/^☐\s*Tanah\s*\/\s*Bangunan/,d.jenisjaminan==='tanah',[['Jenis',d.jaminan_jenis],['Luas',d.jaminan_luas]]],[/^☐\s*Kendaraan Bermotor/,d.jenisjaminan==='kendaraan',[['Jenis',d.kendaraan_jenis],['Tahun',d.kendaraan_tahun]]],[/^\s*Merk\s*:/,false,[['Merk',d.kendaraan_merk]]],[/^☐\s*Surat Keputusan/,d.jenisjaminan==='sk',[['Tentang',d.jaminan_sk]]],[/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]];
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields)putDottedField(p,label,value)}
