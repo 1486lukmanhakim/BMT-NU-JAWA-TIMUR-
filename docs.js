@@ -123,7 +123,7 @@ function fillPermohonanFixed(doc,d){
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
  dateMarkers.forEach(q=>putBold(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
- let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*$/,'RP       '+String(d.plafond||'').toLowerCase()+'       ','plafon');
+ let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*\.{3,}/,'RP       '+String(d.plafond||'').toLowerCase()+'       ','plafon');
  const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
  putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
  putCentered(amount,/\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
