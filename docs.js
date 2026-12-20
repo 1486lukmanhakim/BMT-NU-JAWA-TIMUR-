@@ -4,6 +4,7 @@ const ts=p=>Array.from(p.getElementsByTagNameNS(W,'t')).filter(t=>{let n=t.paren
 const txt=p=>ts(p).map(t=>t.textContent).join('');
 const inBox=p=>{for(let n=p.parentNode;n;n=n.parentNode)if(n.localName==='txbxContent')return true;return false};
 function at(p,re,v){if(!p)return false;const a=ts(p),s=a.map(t=>t.textContent).join(''),m=re.exec(s);if(!m||!m[0].length)return false;let x=m.index,y=x+m[0].length,pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<y){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':String(v).toLowerCase())+q.slice(Math.min(y,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
+function atExact(p,re,v){if(!p)return false;const a=ts(p),s=a.map(t=>t.textContent).join(''),m=re.exec(s);if(!m||!m[0].length)return false;let x=m.index,y=x+m[0].length,pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<y){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':String(v))+q.slice(Math.min(y,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
 function atIndex(p,x,n,v){const a=ts(p);let pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<x+n){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':v)+q.slice(Math.min(x+n,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
 function ownRuns(p){return Array.from(p.getElementsByTagNameNS(W,'r')).filter(r=>{let n=r.parentNode;while(n&&!isP(n))n=n.parentNode;return n===p})}
 function removeTrailingTab(p){const runs=ownRuns(p);for(let i=runs.length-1;i>=0;i--){const run=runs[i],s=Array.from(run.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('');if(s.trim())break;const a=Array.from(run.getElementsByTagNameNS(W,'tab'));if(a.length){a[a.length-1].parentNode.removeChild(a[a.length-1]);return true}}return false}
@@ -123,11 +124,11 @@ function fillPermohonanFixed(doc,d){
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
  dateMarkers.forEach(q=>putBold(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
- let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*\.{3,}/,'Rp ..... '+String(d.plafond||'').toLowerCase()+' ..... ','plafon');
+ let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');atExact(p,/RP\s*\.{3,}/,'Rp ..... '+String(d.plafond||'').toLowerCase()+' ..... ');boldText(p,'Rp');boldText(p,String(d.plafond||'').toLowerCase());
  const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
  putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
  putCentered(amount,/\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
- const purpose=find(/^\.{20,}$/);const purposeMatch=/\.{20,}/.exec(txt(purpose));need(purposeMatch,'tujuan penggunaan');const purposeValue=String(d.tujuan??'').trim().toLowerCase();if(purposeValue){const left=Math.max(2,Math.floor((purposeMatch[0].length-purposeValue.length)/2));const right=Math.max(2,purposeMatch[0].length-purposeValue.length-left);at(purpose,/\.{20,}/,'.'.repeat(left)+purposeValue+'.'.repeat(right));boldText(purpose,purposeValue)}
+ const purpose=find(/^\.{20,}$/);need(purpose,'tujuan penggunaan');const purposeValue=String(d.tujuan??'').trim().toLowerCase();if(purposeValue){at(purpose,/\.{20,}/,purposeValue);boldText(purpose,purposeValue)}
  const purposeIntro=find(/^yang akan digunakan untuk Modal usaha/);need(purposeIntro,'kalimat tujuan penggunaan');
  // Gabungkan rincian akad, nominal, tenor, dan tujuan menjadi satu paragraf utuh.
  const paragraphParts=[p,amount,purposeIntro,purpose];
