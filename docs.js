@@ -1,6 +1,6 @@
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',X='http://www.w3.org/XML/1998/namespace';
 const isP=n=>n.localName==='p'&&n.namespaceURI===W;
-const sentenceCase=v=>String(v??'').trim().toLowerCase().replace(/(^|[\\s-])([\\p{L}])/gu,(_,sep,ch)=>sep+ch.toUpperCase());
+const sentenceCase=v=>String(v??'').trim().toLowerCase().replace(/(^|[\s-])(\p{L})/gu,(_,sep,ch)=>sep+ch.toUpperCase());
 const upper=v=>String(v??'').trim().toUpperCase();
 const ts=p=>Array.from(p.getElementsByTagNameNS(W,'t')).filter(t=>{let n=t.parentNode;while(n&&!isP(n))n=n.parentNode;return n===p});
 const txt=p=>ts(p).map(t=>t.textContent).join('');
@@ -145,7 +145,7 @@ function fillPermohonanFixed(doc,d){
  if(purposeValue){
   const purposeMatch=/[.…]{20,}/.exec(txt(purpose));need(purposeMatch,'titik placeholder tujuan pembiayaan');
   const originalLength=purposeMatch[0].length;
-  const totalLength=Math.max(originalLength,purposeValue.length+8);
+  const totalLength=Math.max(Math.ceil(originalLength/2),purposeValue.length+8);
   const remaining=totalLength-purposeValue.length;
   const left=Math.floor(remaining/2),right=remaining-left;
   need(atExact(purpose,/[.…]{20,}/,'.'.repeat(left)+purposeValue+'.'.repeat(right)),'isi tujuan penggunaan');
