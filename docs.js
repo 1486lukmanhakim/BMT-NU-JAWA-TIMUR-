@@ -97,7 +97,7 @@ function fillPermohonanFixed(doc,d){
  const sp=d.pemohon==='pasangan',nama=sp?(d.pasangan||''):(d.nama||''),nik=sp?(d.nikpasangan||''):(d.nik||''),alamat=sp?(d.alamatpasangan||''):(d.alamat||'');
  const boldText=(p,value)=>{const v=String(value??'').trim();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'w:rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}}};
  const putBold=(p,re,value,label)=>{put(p,re,value,label);boldText(p,value)};
- const putCentered=(p,re,value,label,pad=10)=>{const m=p&&re.exec(txt(p));need(m,label);const v=String(value??'').trim().toLowerCase();if(!v)return true;const side=Math.max(2,Math.min(pad,Math.floor((84-v.length)/2)));at(p,re,' '.repeat(side)+v+' '.repeat(side));boldText(p,v);return true};
+ const putCentered=(p,re,value,label,pad=10)=>{const m=p&&re.exec(txt(p));need(m,label);const v=String(value??'').trim().toLowerCase();if(!v)return true;const side=Math.max(2,Math.min(pad,Math.floor((m[0].length-v.length)/2)));at(p,re,'.'.repeat(side)+v+'.'.repeat(side));boldText(p,v);return true};
  const putDottedField=(p,label,value)=>{const re=new RegExp(label+'[ ]*:[ ]*'),m=re.exec(txt(p));need(m,'isian '+label);const v=String(value??'').trim().toLowerCase();put(p,re,m[0]+' '.repeat(5)+' '+v+' '+' '.repeat(5),'isian '+label);boldText(p,v)};
  const field=(l,v)=>{const p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+(v||''),l);removeTrailingTab(p)};
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+(d.nama_cabang||''),'nama cabang');removeTrailingTab(branch);
@@ -123,13 +123,24 @@ function fillPermohonanFixed(doc,d){
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
  dateMarkers.forEach(q=>putBold(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
- let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*\.{3,}/,'RP       '+String(d.plafond||'').toLowerCase()+'       ','plafon');
+ let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*\.{3,}/,'RP ..... '+String(d.plafond||'').toLowerCase()+' ..... ','plafon');
  const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
  putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
  putCentered(amount,/\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
  const purpose=find(/^\.{20,}$/);putCentered(purpose,/\.{20,}/,d.tujuan,'tujuan penggunaan',18);
- const purposePr=purpose.getElementsByTagNameNS(W,'pPr')[0]||(()=>{const x=doc.createElementNS(W,'w:pPr');purpose.insertBefore(x,purpose.firstChild);return x})();
- let purposeJc=purposePr.getElementsByTagNameNS(W,'jc')[0];if(!purposeJc){purposeJc=doc.createElementNS(W,'w:jc');purposePr.appendChild(purposeJc)}purposeJc.setAttributeNS(W,'w:val','center');
+ const purposeIntro=find(/^yang akan digunakan untuk Modal usaha/);need(purposeIntro,'kalimat tujuan penggunaan');
+ // Gabungkan rincian akad, nominal, tenor, dan tujuan menjadi satu paragraf utuh.
+ const paragraphParts=[p,amount,purposeIntro,purpose];
+ const addSpaceRun=()=>{const run=doc.createElementNS(W,'w:r'),t=doc.createElementNS(W,'w:t');t.setAttributeNS(X,'xml:space','preserve');t.textContent=' ';run.appendChild(t);return run};
+ for(let i=1;i<paragraphParts.length;i++){
+  const source=paragraphParts[i];need(source&&source.parentNode===p.parentNode,'susunan paragraf rincian pembiayaan');
+  p.appendChild(addSpaceRun());
+  for(const node of Array.from(source.childNodes))if(!(node.nodeType===1&&node.namespaceURI===W&&node.localName==='pPr'))p.appendChild(node);
+  source.parentNode.removeChild(source);
+ }
+ const pPr=p.getElementsByTagNameNS(W,'pPr')[0]||(()=>{const x=doc.createElementNS(W,'w:pPr');p.insertBefore(x,p.firstChild);return x})();
+ let jc=pPr.getElementsByTagNameNS(W,'jc')[0];if(!jc){jc=doc.createElementNS(W,'w:jc');pPr.appendChild(jc)}jc.setAttributeNS(W,'w:val','both');
+ let ind=pPr.getElementsByTagNameNS(W,'ind')[0];if(!ind){ind=doc.createElementNS(W,'w:ind');pPr.appendChild(ind)}ind.setAttributeNS(W,'w:firstLine','360');
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
  const cols=[[/^☐\s*Tanah\s*\/\s*Bangunan/,d.jenisjaminan==='tanah',[['Jenis',d.jaminan_jenis],['Luas',d.jaminan_luas]]],[/^☐\s*Kendaraan Bermotor/,d.jenisjaminan==='kendaraan',[['Jenis',d.kendaraan_jenis],['Tahun',d.kendaraan_tahun]]],[/^\s*Merk\s*:/,false,[['Merk',d.kendaraan_merk]]],[/^☐\s*Surat Keputusan/,d.jenisjaminan==='sk',[['Tentang',d.jaminan_sk]]],[/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]];
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields)putDottedField(p,label,value)}
