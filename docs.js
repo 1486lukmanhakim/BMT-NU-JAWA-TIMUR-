@@ -171,6 +171,9 @@ function fillPermohonanFixed(doc,d){
  // Gabungkan tiga bagian kalimat menjadi satu paragraf Word tanpa Enter.
  // Run dan format asli dipertahankan.
  const appendParagraphContent=(target,source)=>{
+  // Jika sumber sudah merupakan paragraf utama, jangan menyalin atau menghapusnya.
+  // Template dapat menyimpan seluruh kalimat akad, tenor, dan tujuan dalam satu paragraf.
+  if(!target||!source||target===source)return;
   const targetText=txt(target),sourceText=txt(source);
   if(targetText.trim()&&sourceText.trim()&&!/\s$/.test(targetText)&&!/^\s/.test(sourceText)){
    const run=doc.createElementNS(W,'w:r'),t=doc.createElementNS(W,'w:t');
