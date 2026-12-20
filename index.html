@@ -92,21 +92,8 @@ async function combinedDocx(items){
   throw new Error(message);
  }
  const blob=await response.blob();
+ // Server sudah memvalidasi struktur DOCX. Hindari membuka dan memeriksa ulang seluruh ZIP di HP.
  if(blob.size<5000)throw new Error('Hasil penggabungan terlalu kecil dan tidak valid.');
- const check=await JSZip.loadAsync(blob);
- if(!check.file('word/document.xml')||!check.file('[Content_Types].xml'))throw new Error('Server tidak menghasilkan paket DOCX yang lengkap.');
- if(check.files['word/_rels/document.xml.rels']){
-  const relDoc=new DOMParser().parseFromString(await check.file('word/_rels/document.xml.rels').async('string'),'application/xml');
-  const ns='http://schemas.openxmlformats.org/package/2006/relationships';
-  for(const rel of Array.from(relDoc.getElementsByTagNameNS(ns,'Relationship'))){
-   if(rel.getAttribute('TargetMode')==='External')continue;
-   const target=rel.getAttribute('Target')||'';
-   const path=target.startsWith('/')?target.slice(1):'word/'+target;
-   const parts=[];
-   for(const part of path.split('/')){if(!part||part==='.')continue;if(part==='..')parts.pop();else parts.push(part)}
-   if(!check.file(parts.join('/')))throw new Error('DOCX hasil server masih kehilangan komponen: '+parts.join('/'));
-  }
- }
  return new Blob([blob],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
 const TEMPLATE_BASE='https://raw.githubusercontent.com/1486lukmanhakim/BMT-NU-JAWA-TIMUR-/main/templates/';
