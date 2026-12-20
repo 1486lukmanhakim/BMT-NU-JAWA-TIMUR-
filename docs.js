@@ -9,22 +9,22 @@ function ownRuns(p){return Array.from(p.getElementsByTagNameNS(W,'r')).filter(r=
 function removeTrailingTab(p){const runs=ownRuns(p);for(let i=runs.length-1;i>=0;i--){const run=runs[i],s=Array.from(run.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('');if(s.trim())break;const a=Array.from(run.getElementsByTagNameNS(W,'tab'));if(a.length){a[a.length-1].parentNode.removeChild(a[a.length-1]);return true}}return false}
 function removeTabBeforeText(p,needle){for(const run of ownRuns(p)){const s=Array.from(run.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('');if(s.includes(needle)){const tab=Array.from(run.getElementsByTagNameNS(W,'tab'))[0];if(tab){tab.parentNode.removeChild(tab);const t=Array.from(run.getElementsByTagNameNS(W,'t'))[0];if(t)t.setAttributeNS(X,'xml:space','preserve');return true}}}return false}
 const pad=s=>String(s).padStart(2,'0'),dmy=s=>{let [y,m,d]=String(s||'').split('-');return y&&m&&d?pad(d)+'.'+m+'.'+y:''};
-const bilangan=n=>{const a=['','Satu','Dua','Tiga','Empat','Lima','Enam','Tujuh','Delapan','Sembilan','Sepuluh','Sebelas'];n=Number(n);if(!Number.isInteger(n)||n<1||n>31)return String(n||'');if(n<12)return a[n];if(n<20)return a[n-10]+' Belas';return a[Math.floor(n/10)]+' Puluh'+(n%10?' '+a[n%10]:'')};
+const bilangan=n=>{const a=['','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];n=Number(n);if(!Number.isInteger(n)||n<1||n>31)return String(n||'');if(n<12)return a[n];if(n<20)return a[n-10]+' belas';return a[Math.floor(n/10)]+' puluh'+(n%10?' '+a[n%10]:'')};
 function fillFixed(doc,type,d){
  const ps=Array.from(doc.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template tidak sesuai, bagian "'+w+'" tidak ditemukan. Pastikan berkas template di GitHub belum diubah.')},put=(p,r,v,w)=>need(p&&at(p,r,v),w),norm=s=>s.replace(/\s+/g,'');
  const ident=(l,v)=>put(ps.find(p=>norm(txt(p))===norm(l)+':'),/:(?=\s*$)/,': '+(v||''),l),dots=/^\([….]+\)$/;
  const sign=(p,v)=>at(p,/(?<=\()[….]+(?=\))/,v||'');
- const sp=d.consentRole==='Pasangan',place=sp?d.temp:d.tempat,formatTanggalLahir=s=>{const [y,m,day]=String(s||'').split('-');return y&&m&&day?Number(day)+' '+(['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][Number(m)-1]||m)+' '+y:''},ttl=(place||'')+(d.lahir?(place?', ':'')+formatTanggalLahir(d.lahir):'');
+ const sp=d.consentRole==='Pasangan',place=sp?d.temp:d.tempat,formatTanggalLahir=s=>{const [y,m,day]=String(s||'').split('-');return y&&m&&day?Number(day)+' '+(['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'][Number(m)-1]||m)+' '+y:''},ttl=(place||'')+(d.lahir?(place?', ':'')+formatTanggalLahir(d.lahir):'');
  const date=()=>{if(type==='bawah'){const v=(d.nama_cabang||'')+', '+(d.tanggal_lengkap||''),a=ps.filter(p=>/^Sukosari\s*,/.test(txt(p)));need(a.length,'tanggal surat');a.forEach(p=>put(p,/^Sukosari\s*,[….]+,[….]+/,v,'tanggal surat'))}else put(find(/^Sukosari\s*,/),/^Sukosari\s*,[….]+,[….]+/,(d.nama_cabang||'')+', '+(d.tanggal_lengkap||''),'tanggal surat')};
  if(type==='atas'||type==='bawah'){
-  const boldValue=(p,value)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'b'))}}};
-  const dotted=(p,re,value,label,maxSide=12)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);boldValue(p,v)};
-  const identBold=(l,v)=>{const value=String(v??'').trim().toUpperCase(),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));put(p,/:\s*$/,': '+value,l);boldValue(p,value)};
+  const boldValue=(p,value)=>{const v=String(value??'').trim().toLowerCase();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'b'))}}};
+  const dotted=(p,re,value,label,maxSide=12)=>{const v=String(value??'').trim().toLowerCase();if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,' '.repeat(side)+v+' '.repeat(side),label);boldValue(p,v)};
+  const identBold=(l,v)=>{const value=String(v??'').trim().toLowerCase(),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));put(p,/:\s*$/,': '+value,l);boldValue(p,value)};
   identBold('Nama',d.nama);identBold('Nomor Induk Anggota',d.no);identBold('Tempat/tgl lahir',ttl);identBold('NIK',d.nik);identBold('Alamat',d.alamat);
-  let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,String(d.nama_cabang||'').toUpperCase(),'cabang pembiayaan');boldValue(f,d.nama_cabang);dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang');
+  let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,String(d.nama_cabang||'').toLowerCase(),'cabang pembiayaan');boldValue(f,d.nama_cabang);dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang');
   date();
   let sig=ps.filter(p=>dots.test(txt(p).trim())),mem=type==='bawah'?sig:sig.filter(p=>!inBox(p)),spouse=type==='bawah'?[]:sig.filter(inBox);need(mem.length,'nama penandatangan');
-  const signDotted=(p,v,label)=>{const value=String(v??'').trim().toUpperCase();if(!value)return;need(p&&at(p,/(?<=\()[….]+(?=\))/,value),label);boldValue(p,value)};
+  const signDotted=(p,v,label)=>{const value=String(v??'').trim().toLowerCase();if(!value)return;need(p&&at(p,/(?<=\()[….]+(?=\))/,value),label);boldValue(p,value)};
   // Nama pasangan berada di dalam text box tanda tangan. Sesuaikan ukuran huruf
   // dengan lebar text box agar nama panjang tidak terpotong di sisi kanan.
   const fitSpouseName=(p,value)=>{
@@ -71,14 +71,14 @@ function fillFixed(doc,type,d){
     node.setAttributeNS(W,'w:val',String(target));
    }
   };
-  mem.forEach(p=>signDotted(p,d.nama,'nama penandatangan'));if(type==='atas'){need(spouse.length,'nama suami/istri');spouse.forEach(p=>{signDotted(p,d.pasangan,'nama suami/istri');fitSpouseName(p,String(d.pasangan??'').trim().toUpperCase())})}
+  mem.forEach(p=>signDotted(p,d.nama,'nama penandatangan'));if(type==='atas'){need(spouse.length,'nama suami/istri');spouse.forEach(p=>{signDotted(p,d.pasangan,'nama suami/istri');fitSpouseName(p,String(d.pasangan??'').trim().toLowerCase())})}
  }else if(type==='consent'||type==='consent_pasangan'){
   let r=find(/No\.Referensi/);put(r,/(?<=\/)\d+(?=\/)/,d.kode_cabang||'','kode cabang');put(r,/(?<=\/)[….]+\d{2}\.\d{4}\s*$/,dmy(d.tanggal),'tanggal referensi');
   ident('Nama',d.nama);ident('Tempat/tgl lahir',ttl);ident('NIK',d.nik);ident('Alamat',d.alamat);date();let sig=ps.filter(p=>dots.test(txt(p).trim()));need(sig.length,'nama penandatangan');sig.forEach(p=>sign(p,d.nama));
  }else if(type==='tabarruk'){
-  const boldValue=(p,value)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}}};
-  const dotted=(p,re,value,label,maxSide=12)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);boldValue(p,v)};
-  const plainField=(p,re,value,label)=>{const v=String(value??'').trim().toUpperCase();if(!v)return;need(p&&at(p,re,v),label);boldValue(p,v)};
+  const boldValue=(p,value)=>{const v=String(value??'').trim().toLowerCase();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}}};
+  const dotted=(p,re,value,label,maxSide=12)=>{const v=String(value??'').trim().toLowerCase();if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,' '.repeat(side)+v+' '.repeat(side),label);boldValue(p,v)};
+  const plainField=(p,re,value,label)=>{const v=String(value??'').trim().toLowerCase();if(!v)return;need(p&&at(p,re,v),label);boldValue(p,v)};
   plainField(find(/^Nama:/),/(?<=:\s*)\.{3,}/,d.nama,'nama');
   plainField(find(/^Alamat:/),/(?<=:\s*)\.{3,}/,d.alamat,'alamat');
   let p=find(/Demikian surat pernyataan/);
@@ -86,7 +86,7 @@ function fillFixed(doc,type,d){
   dotted(p,/(?<=tanggal\s)\.{3,}/,bilangan(d.tanggal_hari),'tanggal');
   dotted(p,/(?<=bulan\s)\.{3,}/,d.bulan,'bulan');
   dotted(p,/Dua Ribu Dua Puluh\s+\.{3,}/,String(d.tahun_terbilang||'').replace(/\s*Rupiah$/,''),'tahun');
-  let manager=find(/MERI WAHYUNI/);if(d.pengelola_nama&&!/^\.+$/.test(d.pengelola_nama)){put(manager,/MERI WAHYUNI/,String(d.pengelola_nama).toUpperCase(),'nama pengelola');boldValue(manager,d.pengelola_nama)}
+  let manager=find(/MERI WAHYUNI/);if(d.pengelola_nama&&!/^\.+$/.test(d.pengelola_nama)){put(manager,/MERI WAHYUNI/,String(d.pengelola_nama).toLowerCase(),'nama pengelola');boldValue(manager,d.pengelola_nama)}
   let sigTable=Array.from(doc.getElementsByTagNameNS(W,'tbl')).find(t=>Array.from(t.getElementsByTagNameNS(W,'p')).some(q=>/MERI WAHYUNI/.test(txt(q)))),sigCells=sigTable&&Array.from(sigTable.getElementsByTagNameNS(W,'tc')),member=sigCells&&sigCells[1]&&Array.from(sigCells[1].getElementsByTagNameNS(W,'p')).find(q=>/[.…]{5,}/.test(txt(q)));if(!member){const mi=ps.indexOf(manager),after=ps.slice(mi>=0?mi+1:0);member=after.slice().reverse().find(q=>/\(\s*[.…]{5,}\s*\)/.test(txt(q)))||after.slice().reverse().find(q=>/[.…]{5,}/.test(txt(q)))}
   plainField(member,/[.…]{5,}/,d.nama,'nama penandatangan');
   if(d.pengelola_nip&&!/^\.+$/.test(d.pengelola_nip)){const nip=find(/^NIP:/);put(nip,/(?<=NIP:\s)\S+/,d.pengelola_nip,'NIP');boldValue(nip,d.pengelola_nip)}
@@ -97,12 +97,12 @@ function fillPermohonanFixed(doc,d){
  const sp=d.pemohon==='pasangan',nama=sp?(d.pasangan||''):(d.nama||''),nik=sp?(d.nikpasangan||''):(d.nik||''),alamat=sp?(d.alamatpasangan||''):(d.alamat||'');
  const boldText=(p,value)=>{const v=String(value??'').trim();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'w:rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}}};
  const putBold=(p,re,value,label)=>{put(p,re,value,label);boldText(p,value)};
- const putCentered=(p,re,value,label,pad=10)=>{const m=p&&re.exec(txt(p));need(m,label);const v=String(value??'').trim().toUpperCase();if(!v)return true;const side=Math.max(2,Math.min(pad,Math.floor((84-v.length)/2)));at(p,re,'.'.repeat(side)+v+'.'.repeat(side));boldText(p,v);return true};
- const putDottedField=(p,label,value)=>{const re=new RegExp(label+'[ ]*:[ ]*'),m=re.exec(txt(p));need(m,'isian '+label);const v=String(value??'').trim().toUpperCase();put(p,re,m[0]+'.'.repeat(5)+' '+v+' '+'.'.repeat(5),'isian '+label);boldText(p,v)};
+ const putCentered=(p,re,value,label,pad=10)=>{const m=p&&re.exec(txt(p));need(m,label);const v=String(value??'').trim().toLowerCase();if(!v)return true;const side=Math.max(2,Math.min(pad,Math.floor((84-v.length)/2)));at(p,re,' '.repeat(side)+v+' '.repeat(side));boldText(p,v);return true};
+ const putDottedField=(p,label,value)=>{const re=new RegExp(label+'[ ]*:[ ]*'),m=re.exec(txt(p));need(m,'isian '+label);const v=String(value??'').trim().toLowerCase();put(p,re,m[0]+' '.repeat(5)+' '+v+' '+' '.repeat(5),'isian '+label);boldText(p,v)};
  const field=(l,v)=>{const p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+(v||''),l);removeTrailingTab(p)};
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+(d.nama_cabang||''),'nama cabang');removeTrailingTab(branch);
  // Nama cabang di sel kanan kotak "CABANG" (bagian atas) dan pada baris "Di ......" (halaman 1).
- const branchName=String(d.nama_cabang||'').trim().toUpperCase();
+ const branchName=String(d.nama_cabang||'').trim().toLowerCase();
  if(branchName){
   const mkRun=(text,sz,bold)=>{const r=doc.createElementNS(W,'w:r'),rp=doc.createElementNS(W,'w:rPr'),f=doc.createElementNS(W,'w:rFonts');['ascii','eastAsia','hAnsi','cs'].forEach(a=>f.setAttributeNS(W,'w:'+a,'Arial'));rp.appendChild(f);if(bold){rp.appendChild(doc.createElementNS(W,'w:b'));rp.appendChild(doc.createElementNS(W,'w:bCs'))}['w:sz','w:szCs'].forEach(n=>{const e=doc.createElementNS(W,n);e.setAttributeNS(W,'w:val',String(sz));rp.appendChild(e)});r.appendChild(rp);const t=doc.createElementNS(W,'w:t');t.setAttributeNS(X,'xml:space','preserve');t.textContent=text;r.appendChild(t);return r};
   const box=Array.from(body.getElementsByTagNameNS(W,'tbl')).find(t=>{const c=t.getElementsByTagNameNS(W,'tc')[0];return c&&Array.from(c.getElementsByTagNameNS(W,'t')).map(n=>n.textContent).join('').trim()==='CABANG'});
@@ -115,15 +115,15 @@ function fillPermohonanFixed(doc,d){
   const dotCount=5,diSz=Math.max(14,Math.min(21,Math.floor(2*(190-30-dotCount*2*2.9-6)/(branchName.length*0.75))));
   // Hapus tab placeholder lama agar setelah "Di" tampil tepat lima titik di kiri dan kanan nama cabang.
   Array.from(di.getElementsByTagNameNS(W,'tab')).forEach(tab=>tab.parentNode.removeChild(tab));
-  di.appendChild(mkRun(' '+'.'.repeat(dotCount)+' ',21,false));
+  di.appendChild(mkRun(' '+' '.repeat(dotCount)+' ',21,false));
   di.appendChild(mkRun(branchName,diSz,true));
-  di.appendChild(mkRun(' '+'.'.repeat(dotCount),21,false));
+  di.appendChild(mkRun(' '+' '.repeat(dotCount),21,false));
  }
  const marker='NAMACABANG,TGL BULANLATIN TAHUN',dateText=(d.nama_cabang||'')+', '+(d.tanggal_lengkap||'');
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
  dateMarkers.forEach(q=>putBold(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
- let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*$/,'RP ..... '+String(d.plafond||'').toUpperCase()+' .....','plafon');
+ let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');putBold(p,/RP\s*$/,'RP       '+String(d.plafond||'').toLowerCase()+'       ','plafon');
  const amount=find(/^\(\.{5,}\)\s*selama\s+\.{4,}/);
  putCentered(amount,/(?<=\()[.]{5,}(?=\)\s*selama)/,d.terbilang,'terbilang');
  putCentered(amount,/\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
@@ -135,7 +135,7 @@ function fillPermohonanFixed(doc,d){
  for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields)putDottedField(p,label,value)}
  const signatures=ps.filter(q=>/^\([\u002E\u2026]{5,}\)$/.test(txt(q).replace(/\s+/g,'')));
  need(signatures.length,'nama pemohon pada tanda tangan');
- const signName=String(nama||'').trim().toUpperCase();
+ const signName=String(nama||'').trim().toLowerCase();
  if(signName)signatures.forEach(q=>{need(at(q,/[\u002E\u2026]{5,}/,signName),'isi titik nama pemohon pada tanda tangan');boldText(q,signName)});
 
  // Isi nama pengelola pada kolom Petugas dan nama anggota pada kolom Mitra.
@@ -145,12 +145,12 @@ function fillPermohonanFixed(doc,d){
  const petugasCell=Array.from(mitraTable.getElementsByTagNameNS(W,'tc')).find(tc=>Array.from(tc.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Petugas,'));
  need(petugasCell,'kolom Petugas halaman kedua');
  const petugasSign=Array.from(petugasCell.getElementsByTagNameNS(W,'p')).find(q=>/^\s*\.{5,}\s*$/.test(txt(q).trim()));
- putBold(petugasSign,/\.{5,}/,String(d.pengelola_nama||'').toUpperCase(),'nama pengelola pada tanda tangan Petugas');
+ putBold(petugasSign,/\.{5,}/,String(d.pengelola_nama||'').toLowerCase(),'nama pengelola pada tanda tangan Petugas');
  const mitraCell=Array.from(mitraTable.getElementsByTagNameNS(W,'tc')).find(tc=>Array.from(tc.getElementsByTagNameNS(W,'t')).some(n=>n.textContent.trim()==='Mitra,'));
  need(mitraCell,'kolom Mitra halaman kedua');
  const mitraSign=Array.from(mitraCell.getElementsByTagNameNS(W,'p')).find(q=>/^\s*\.{5,}\s*$/.test(txt(q).trim()));
- putBold(mitraSign,/\.{5,}/,nama.toUpperCase(),'nama pada tanda tangan Mitra');
- const inserted=ts(mitraSign).find(t=>t.textContent.includes(nama.toUpperCase()));
+ putBold(mitraSign,/\.{5,}/,nama.toLowerCase(),'nama pada tanda tangan Mitra');
+ const inserted=ts(mitraSign).find(t=>t.textContent.includes(nama.toLowerCase()));
  if(inserted){const run=inserted.parentNode;let rp=run.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'w:rPr');run.insertBefore(rp,run.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}
 }
 export {fillFixed,fillPermohonanFixed};
