@@ -120,7 +120,7 @@ class handler(BaseHTTPRequestHandler):
                 if len(raw) < 1000:
                     return self.fail(400, "Salah satu dokumen kosong atau rusak.")
                 with zipfile.ZipFile(io.BytesIO(raw)) as z:
-                    if z.testzip() is not None or "word/document.xml" not in z.namelist():
+                    if "word/document.xml" not in z.namelist():
                         return self.fail(400, "Salah satu surat bukan DOCX yang valid.")
                 doc_name = str(item.get("name", "")).lower()
                 if doc_name in ("atas.docx", "bawah.docx"):
@@ -143,7 +143,7 @@ class handler(BaseHTTPRequestHandler):
             composer.save(output)
             result = output.getvalue()
             with zipfile.ZipFile(io.BytesIO(result)) as z:
-                if z.testzip() is not None or "word/document.xml" not in z.namelist():
+                if "word/document.xml" not in z.namelist():
                     return self.fail(500, "Hasil penggabungan tidak lolos pemeriksaan DOCX.")
                 names = set(z.namelist())
                 rel_name = "word/_rels/document.xml.rels"
