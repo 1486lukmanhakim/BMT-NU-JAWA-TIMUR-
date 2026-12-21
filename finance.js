@@ -160,7 +160,7 @@ export async function renderFinancing(db,root,user,branch,members){
  await loadRows();
 }
 export async function renderBranchSettings(db,root,user,branch){
- root.innerHTML=style+'<section class="panel"><div class="eyebrow">PENGATURAN NOTIFIKASI CABANG</div><h2>WhatsApp pengingat tagihan</h2><p>Masukkan token Fonnte untuk cabang ini. Token disimpan di Supabase Vault dan tidak akan ditampilkan kembali setelah disimpan.</p><div data-finance-message class="notice" hidden></div><form id="fonnteForm">'+field('Token Fonnte','fonnteToken','password','autocomplete="new-password" required')+'<div class="finance-actions"><button type="submit" id="saveFonnte">Simpan token dengan aman</button></div></form><div class="rule">Pengingat otomatis diperiksa setiap hari pukul 09.00 WIB untuk angsuran yang jatuh tempo dalam 7 hari ke depan. Pengingat tidak dikirim untuk angsuran yang sudah lunas.</div></section><section class="panel"><div class="eyebrow">CALLBACK STATUS PESAN</div><h3>Webhook Status Fonnte</h3><p class="finance-muted">URL ini khusus untuk cabang '+esc(branch.nama)+'. Salin dan tempel ke pengaturan <b>Webhook Status</b> pada perangkat Fonnte cabang ini. Jangan gunakan URL cabang lain.</p><div id="webhookState" class="notice">URL webhook belum disiapkan. Simpan token Fonnte terlebih dahulu.</div><label style="display:block;margin-top:10px">URL Webhook<input id="fonnteWebhookUrl" class="finance-input" type="text" readonly placeholder="URL akan muncul setelah token disimpan"></label><div class="finance-actions"><button type="button" id="copyFonnteWebhook" class="secondary" disabled>Salin URL Webhook</button><button type="button" id="refreshFonnteWebhook" class="secondary">Periksa / buat URL</button></div><p class="finance-muted">Status aktivasi di Fonnte diproses otomatis. Jika baru disimpan, tunggu sebentar lalu tekan Periksa / buat URL.</p></section>';
+ root.innerHTML=style+'<section class="panel"><div class="eyebrow">PENGATURAN NOTIFIKASI CABANG</div><h2>WhatsApp pengingat tagihan</h2><p>Masukkan token Fonnte untuk cabang ini. Token disimpan di Supabase Vault dan tidak akan ditampilkan kembali setelah disimpan.</p><div data-finance-message class="notice" hidden></div><form id="fonnteForm">'+field('Token Fonnte','fonnteToken','password','autocomplete="new-password" required')+'<div class="finance-actions"><button type="submit" id="saveFonnte">Simpan token dengan aman</button></div></form><div class="rule">Pengingat otomatis diperiksa setiap hari pukul 09.00 WIB untuk angsuran yang jatuh tempo dalam 7 hari ke depan. Pengingat tidak dikirim untuk angsuran yang sudah lunas.</div></section><section class="panel"><div class="eyebrow">JADWAL PENGINGAT OTOMATIS</div><h3>Atur waktu pengiriman</h3><p class="finance-muted">Pengaturan berlaku khusus untuk cabang \'+esc(branch.nama)+'. Sistem memeriksa jadwal setiap menit dan hanya mengirim satu kali per hari sesuai jam WIB yang dipilih. Angsuran lunas tidak akan diingatkan.</p><form id="reminderSettingsForm"><div class="finance-reminder-controls"><label>Status pengingat<select id="reminderEnabled" class="finance-input"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label><label>Jam pengiriman (WIB)<input id="reminderTime" class="finance-input" type="time" value="09:00" required></label><label>Ingatkan sebelum jatuh tempo<input id="reminderDays" class="finance-input" type="number" min="1" max="30" value="7" required></label></div><p class="finance-muted">Rentang dapat diatur 1–30 hari sebelum tanggal jatuh tempo. Default: pukul 09.00 WIB dan 7 hari.</p><div class="finance-actions"><button type="submit" id="saveReminderSettings">Simpan jadwal pengingat</button></div></form></section><section class="panel"><div class="eyebrow">CALLBACK STATUS PESAN</div><h3>Webhook Status Fonnte</h3><p class="finance-muted">URL ini khusus untuk cabang '+esc(branch.nama)+'. Salin dan tempel ke pengaturan <b>Webhook Status</b> pada perangkat Fonnte cabang ini. Jangan gunakan URL cabang lain.</p><div id="webhookState" class="notice">URL webhook belum disiapkan. Simpan token Fonnte terlebih dahulu.</div><label style="display:block;margin-top:10px">URL Webhook<input id="fonnteWebhookUrl" class="finance-input" type="text" readonly placeholder="URL akan muncul setelah token disimpan"></label><div class="finance-actions"><button type="button" id="copyFonnteWebhook" class="secondary" disabled>Salin URL Webhook</button><button type="button" id="refreshFonnteWebhook" class="secondary">Periksa / buat URL</button></div><p class="finance-muted">Status aktivasi di Fonnte diproses otomatis. Jika baru disimpan, tunggu sebentar lalu tekan Periksa / buat URL.</p></section>';
  const $=s=>root.querySelector(s);
  async function setupWebhook(){
   const state=$('#webhookState'),url=$('#fonnteWebhookUrl'),copy=$('#copyFonnteWebhook');
@@ -172,8 +172,27 @@ export async function renderBranchSettings(db,root,user,branch){
  }
  $('#copyFonnteWebhook').onclick=async()=>{const value=$('#fonnteWebhookUrl').value;if(!value)return;try{await navigator.clipboard.writeText(value);$('#webhookState').textContent='URL webhook berhasil disalin.';}catch(e){$('#fonnteWebhookUrl').focus();$('#fonnteWebhookUrl').select();try{document.execCommand('copy');$('#webhookState').textContent='URL webhook disalin.';}catch(_){$('#webhookState').textContent='Tekan lama URL lalu pilih Salin.';}}};
  $('#refreshFonnteWebhook').onclick=setupWebhook;
+ async function loadReminderSettings(){
+  const {data,error}=await db.rpc('get_pengaturan_pengingat_cabang',{p_cabang_id:branch.id});
+  if(error){note(root,'Pengaturan jadwal belum dapat dimuat: '+error.message,true);return}
+  $('#reminderEnabled').value=String(data?.enabled!==false);
+  $('#reminderTime').value=data?.jam_kirim||'09:00';
+  $('#reminderDays').value=String(data?.hari_sebelum||7);
+ }
+ $('#reminderSettingsForm').onsubmit=async e=>{
+  e.preventDefault();
+  const btn=$('#saveReminderSettings'),time=$('#reminderTime').value,days=Number($('#reminderDays').value),enabled=$('#reminderEnabled').value==='true';
+  if(!time||!Number.isInteger(days)||days<1||days>30){note(root,'Periksa jam pengiriman dan rentang 1–30 hari.',true);return}
+  btn.disabled=true;
+  const {data,error}=await db.rpc('simpan_pengaturan_pengingat_cabang',{
+   p_cabang_id:branch.id,p_enabled:enabled,p_jam_kirim:time,p_hari_sebelum:days
+  });
+  btn.disabled=false;
+  if(error){note(root,'Jadwal pengingat gagal disimpan: '+error.message,true);return}
+  note(root,enabled?'Jadwal tersimpan: pengingat aktif pukul '+time+' WIB, '+days+' hari sebelum jatuh tempo.':'Pengingat otomatis dinonaktifkan untuk cabang ini.');
+ };
  $('#fonnteForm').onsubmit=async e=>{e.preventDefault();const btn=$('#saveFonnte'),token=$('#fonnteToken').value.trim();if(!token)return;btn.disabled=true;const {error}=await db.rpc('simpan_token_fonnte',{p_token:token});btn.disabled=false;if(error){note(root,'Token gagal disimpan: '+error.message,true);return}$('#fonnteToken').value='';note(root,'Token Fonnte berhasil disimpan dengan aman untuk cabang ini. Menyiapkan URL webhook…');await setupWebhook();};
- await setupWebhook();
+ await Promise.all([setupWebhook(),loadReminderSettings()]);
 }
 
 export async function renderReport(db,root,user,branch,members){
