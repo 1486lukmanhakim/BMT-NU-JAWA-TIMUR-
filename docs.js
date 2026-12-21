@@ -75,7 +75,7 @@ function fixedIdentityRow(doc,p,label,value){
  let tabs=pPr.getElementsByTagNameNS(WNS,'tabs')[0];
  if(!tabs){tabs=doc.createElementNS(WNS,'w:tabs');pPr.appendChild(tabs)}
  while(tabs.firstChild)tabs.removeChild(tabs.firstChild);
- [[2500,'left']].forEach(([pos,align])=>{const t=doc.createElementNS(WNS,'w:tab');t.setAttributeNS(WNS,'w:val',align);t.setAttributeNS(WNS,'w:pos',String(pos));tabs.appendChild(t)});
+ [[4000,'left']].forEach(([pos,align])=>{const t=doc.createElementNS(WNS,'w:tab');t.setAttributeNS(WNS,'w:val',align);t.setAttributeNS(WNS,'w:pos',String(pos));tabs.appendChild(t)});
  p.appendChild(makeRun(label,'normal'));p.appendChild(makeRun('','tab'));p.appendChild(makeRun(':','normal'));p.appendChild(makeRun(' ','normal'));p.appendChild(makeRun(String(value??''),'bold'));
 }
 function fillFixed(doc,type,d){
