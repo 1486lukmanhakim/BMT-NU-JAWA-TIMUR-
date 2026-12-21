@@ -108,8 +108,18 @@ async function combinedPdf(items){
   if(!pages.length)throw new Error('Halaman dokumen tidak berhasil disiapkan.');
   await document.fonts.ready;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const pdfModule=await import('https://esm.sh/html2pdf.js@0.10.3?bundle');
-  const html2pdf=pdfModule.default||pdfModule;
+  // Muat build browser UMD dari CDN statis; hindari dynamic import esm.sh yang gagal pada sebagian browser.
+  if(typeof window.html2pdf!=='function'){
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.3/html2pdf.bundle.min.js';
+    script.async=true;
+    script.onload=resolve;
+    script.onerror=()=>reject(new Error('Pustaka PDF gagal dimuat. Periksa koneksi internet lalu coba lagi.'));
+    document.head.appendChild(script);
+   });
+  }
+  const html2pdf=window.html2pdf;
   if(typeof html2pdf!=='function')throw new Error('Mesin pembuat PDF tidak berhasil dimuat.');
   const filename='Paket-Lengkap-Surat-'+(items[0]?.no||'Dokumen')+'.pdf';
   const options={
