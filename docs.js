@@ -13,7 +13,9 @@ function boldExact(documentXml,p,value){
   const source=t.textContent,index=source.indexOf(v);if(index<0)continue;
   const run=t.parentNode;if(!run||run.localName!=='r')continue;
   const parent=run.parentNode;if(!parent)continue;
-  const make=(part,bold)=>{if(!part)return null;const r=documentXml.createElementNS(W,'w:r');const rp=Array.from(run.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');if(rp)r.appendChild(rp.cloneNode(true));if(bold){let props=r.getElementsByTagNameNS(W,'rPr')[0];if(!props){props=documentXml.createElementNS(W,'w:rPr');r.insertBefore(props,r.firstChild)}if(!props.getElementsByTagNameNS(W,'b').length)props.appendChild(documentXml.createElementNS(W,'w:b'));if(!props.getElementsByTagNameNS(W,'bCs').length)props.appendChild(documentXml.createElementNS(W,'w:bCs'))}const node=documentXml.createElementNS(W,'w:t');node.setAttributeNS(X,'xml:space','preserve');node.textContent=part;r.appendChild(node);return r};
+  const make=(part,bold)=>{if(!part)return null;const r=documentXml.createElementNS(W,'w:r');const rp=Array.from(run.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');if(rp)r.appendChild(rp.cloneNode(true));let props=r.getElementsByTagNameNS(W,'rPr')[0];if(!props){props=documentXml.createElementNS(W,'w:rPr');r.insertBefore(props,r.firstChild)}
+   for(const tag of ['b','bCs']){let node=props.getElementsByTagNameNS(W,tag)[0];if(!node){node=documentXml.createElementNS(W,'w:'+tag);props.appendChild(node)}node.setAttributeNS(W,'w:val',bold?'1':'0')}
+   const node=documentXml.createElementNS(W,'w:t');node.setAttributeNS(X,'xml:space','preserve');node.textContent=part;r.appendChild(node);return r};
   const before=source.slice(0,index),middle=source.slice(index,index+v.length),after=source.slice(index+v.length);
   const fragment=documentXml.createDocumentFragment();[make(before,false),make(middle,true),make(after,false)].filter(Boolean).forEach(n=>fragment.appendChild(n));parent.replaceChild(fragment,run);return true;
  }
@@ -91,7 +93,7 @@ function fillFixed(doc,type,d){
   let r=find(/No\.Referensi/);put(r,/(?<=\/)\d+(?=\/)/,d.kode_cabang||'','kode cabang');put(r,/(?<=\/)[….]+\d{2}\.\d{4}\s*$/,dmy(d.tanggal),'tanggal referensi');
   ident('Nama',d.nama);ident('Tempat/tgl lahir',ttl);ident('NIK',d.nik);ident('Alamat',d.alamat);date();let sig=ps.filter(p=>dots.test(txt(p).trim()));need(sig.length,'nama penandatangan');sig.forEach(p=>sign(p,d.nama));
  }else if(type==='tabarruk'){
-  const boldValue=(p,value)=>{const v=String(value??'').trim();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}}};
+  const boldValue=(p,value)=>boldExact(doc,p,value);
   const dotted=(p,re,value,label,maxSide=12)=>{const v=sentenceCase(value);if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);boldValue(p,v)};
   const plainField=(p,re,value,label)=>{const v=upper(value);if(!v)return;need(p&&at(p,re,v),label);boldValue(p,v)};
   plainField(find(/^Nama:/),/(?<=:\s*)\.{3,}/,d.nama,'nama');
