@@ -8,6 +8,8 @@ const OCR_OPTIONS = {
   langPath: 'https://tessdata.projectnaptha.com/4.0.0',
   gzip: true
 };
+import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
 let activeDialog = null;
 function cleanLine(value) { return String(value || '').replace(/\s+/g, ' ').replace(/[|]/g, 'I').trim(); }
 function afterLabel(lines, expression) {
@@ -52,18 +54,47 @@ function parseKtp(raw) {
   }
   return { nik, name, place, birth, address };
 }
-async function makePreprocessedCanvas(file) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(3, Math.max(2, 2600 / Math.max(bitmap.width, bitmap.height)));
+async function pdfFirstPageToCanvas(file) {
+  const bytes = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
+  try {
+    const page = await pdf.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const scale = Math.min(3, Math.max(2, 2400 / Math.max(base.width, base.height)));
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise;
+    return canvas;
+  } finally {
+    await pdf.destroy();
+  }
+}
+async function makePreprocessedCanvas(source) {
+  let bitmap = null;
+  let width, height, draw;
+  if (source instanceof HTMLCanvasElement) {
+    width = source.width;
+    height = source.height;
+    draw = (context, w, h) => context.drawImage(source, 0, 0, w, h);
+  } else {
+    bitmap = await createImageBitmap(source);
+    width = bitmap.width;
+    height = bitmap.height;
+    draw = (context, w, h) => context.drawImage(bitmap, 0, 0, w, h);
+  }
+  const scale = Math.min(3, Math.max(2, 2600 / Math.max(width, height)));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
   const context = canvas.getContext('2d', { willReadFrequently: true });
   context.fillStyle = '#fff';
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.filter = 'grayscale(1) contrast(1.35)';
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
+  draw(context, canvas.width, canvas.height);
+  if (bitmap) bitmap.close();
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
   const pixels = image.data, histogram = new Uint32Array(256);
   for (let i = 0; i < pixels.length; i += 4) {
@@ -197,8 +228,10 @@ function showConfirmation(role, parsed) {
 }
 async function scanKtp(role, file) {
   if (!file) return;
-  if (!/^image\//i.test(file.type)) {
-    setStatus('Pilih berkas gambar KTP yang valid. Pengisian manual tetap tersedia.', true);
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  const isImage = /^image\/(jpeg|png|webp)$/i.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name || '');
+  if (!isPdf && !isImage) {
+    setStatus('Pilih gambar JPEG, PNG, WebP, atau PDF yang valid. Pengisian manual tetap tersedia.', true);
     return;
   }
   if (!window.Tesseract || typeof window.Tesseract.createWorker !== 'function') {
@@ -208,7 +241,7 @@ async function scanKtp(role, file) {
   let worker;
   try {
     setStatus('Memperbesar dan mengubah foto KTP menjadi hitam-putih…');
-    const canvas = await makePreprocessedCanvas(file);
+    const source = isPdf ? await pdfFirstPageToCanvas(file) : file;\n    const canvas = await makePreprocessedCanvas(source);
     setStatus('Membaca KTP dalam bahasa Indonesia. Foto tetap diproses di perangkat ini…');
     worker = await window.Tesseract.createWorker('ind', window.Tesseract.OEM.LSTM_ONLY, {
       ...OCR_OPTIONS,
@@ -234,18 +267,23 @@ async function scanKtp(role, file) {
 export function initKtpOcr() {
   if (window.__ktpOcrInitialized) return;
   window.__ktpOcrInitialized = true;
+  const bindings = [
+    ['scanKtpMemberCamera', 'ktpFileMemberCamera'],
+    ['scanKtpMemberFile', 'ktpFileMember'],
+    ['scanKtpSpouseCamera', 'ktpFileSpouseCamera'],
+    ['scanKtpSpouseFile', 'ktpFileSpouse']
+  ];
   document.addEventListener('click', event => {
-    const member = event.target.closest('#scanKtpMember');
-    const spouse = event.target.closest('#scanKtpSpouse');
-    if (member) document.getElementById('ktpFileMember')?.click();
-    if (spouse) document.getElementById('ktpFileSpouse')?.click();
+    const button = event.target.closest('button');
+    if (!button) return;
+    const binding = bindings.find(item => item[0] === button.id);
+    if (binding) document.getElementById(binding[1])?.click();
   });
   document.addEventListener('change', event => {
-    if (event.target.id === 'ktpFileMember' || event.target.id === 'ktpFileSpouse') {
-      const role = event.target.id === 'ktpFileMember' ? 'member' : 'spouse';
-      const file = event.target.files?.[0];
-      event.target.value = '';
-      if (file) scanKtp(role, file);
-    }
+    const role = event.target.id.includes('Member') ? 'member' : event.target.id.includes('Spouse') ? 'spouse' : null;
+    if (!role || !['ktpFileMemberCamera', 'ktpFileMember', 'ktpFileSpouseCamera', 'ktpFileSpouse'].includes(event.target.id)) return;
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) scanKtp(role, file);
   });
 }
