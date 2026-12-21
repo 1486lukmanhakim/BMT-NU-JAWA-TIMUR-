@@ -7,9 +7,9 @@ const txt=p=>ts(p).map(t=>t.textContent).join('');
 const inBox=p=>{for(let n=p.parentNode;n;n=n.parentNode)if(n.localName==='txbxContent')return true;return false};
 function at(p,re,v){if(!p)return false;const a=ts(p),s=a.map(t=>t.textContent).join(''),m=re.exec(s);if(!m||!m[0].length)return false;let x=m.index,y=x+m[0].length,pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<y){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':String(v))+q.slice(Math.min(y,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
 function atExact(p,re,v){if(!p)return false;const a=ts(p),s=a.map(t=>t.textContent).join(''),m=re.exec(s);if(!m||!m[0].length)return false;let x=m.index,y=x+m[0].length,pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<y){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':String(v))+q.slice(Math.min(y,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
-function boldExact(documentXml,p,value){
+function boldExact(documentXml,p,value,startAt=0){
  const v=String(value??'').trim();if(!p||!v)return false;
- const nodes=ts(p),full=nodes.map(t=>t.textContent).join(''),start=full.indexOf(v);
+ const nodes=ts(p),full=nodes.map(t=>t.textContent).join(''),start=full.indexOf(v,Math.max(0,Number(startAt)||0));
  if(start<0)return false;
  const end=start+v.length;let offset=0,changed=false;
  const setBold=(r,on)=>{
@@ -196,9 +196,9 @@ function fillFixed(doc,type,d){
 function fillPermohonanFixed(doc,d){
  const body=doc.getElementsByTagNameNS(W,'body')[0],ps=Array.from(body.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template surat permohonan tidak cocok: bagian "'+w+'" tidak ditemukan. Periksa kembali template permohonan_pembiayaan.docx.')},put=(p,r,v,w)=>need(p&&at(p,r,v??''),w);
  const sp=d.pemohon==='pasangan',nama=sp?(d.pasangan||''):(d.nama||''),nik=sp?(d.nikpasangan||''):(d.nik||''),alamat=sp?(d.alamatpasangan||''):(d.alamat||'');
- const boldText=(p,value)=>boldExact(doc,p,value);
+ const boldText=(p,value,startAt=0)=>boldExact(doc,p,value,startAt);
  const putBold=(p,re,value,label)=>{put(p,re,value,label);boldText(p,value)};
- const putCentered=(p,re,value,label,pad=10)=>{const m=p&&re.exec(txt(p));need(m,label);const v=sentenceCase(value);if(!v)return true;const side=Math.max(3,Math.min(pad,Math.floor((m[0].length-v.length)/2)));at(p,re,'.'.repeat(side)+v+'.'.repeat(side));boldText(p,v);return true};
+ const putCentered=(p,re,value,label,pad=10,boldStart=0)=>{const m=p&&re.exec(txt(p));need(m,label);const v=sentenceCase(value);if(!v)return true;const side=Math.max(3,Math.min(pad,Math.floor((m[0].length-v.length)/2)));at(p,re,'.'.repeat(side)+v+'.'.repeat(side));boldText(p,v,boldStart);return true};
  const putDottedField=(p,label,value)=>{const re=new RegExp(label+'[ ]*:[ ]*'),m=re.exec(txt(p));need(m,'isian '+label);const v=upper(value);put(p,re,m[0]+' '.repeat(5)+' '+v+' '+' '.repeat(5),'isian '+label);boldText(p,v)};
  const field=(l,v)=>{const p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+upper(v),l);removeTrailingTab(p)};
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+upper(d.nama_cabang),'nama cabang');removeTrailingTab(branch);
@@ -232,7 +232,9 @@ function fillPermohonanFixed(doc,d){
  // Tetap cocok bila Word memecah teks ke beberapa run atau memakai titik elipsis.
  const amount=find(/selama\s+[.…]{4,}\s*bulan/i)||find(/\([.…]{5,}\)\s*selama/i);
  putCentered(amount,/(?<=\()[.…\s]{5,}(?=\)\s*selama)/i,d.terbilang,'terbilang');
- putCentered(amount, /\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3);
+ const durationStart=Math.max(0,txt(amount).toLowerCase().indexOf('selama')+'selama'.length);
+ putCentered(amount, /\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3,durationStart);
+ need(at(amount,/bulan\.?\s+yang/i,'bulan. Yang'),'titik dan kapitalisasi setelah jangka waktu');
  const purpose=find(/^\s*[.…]{20,}\s*$/);need(purpose,'tujuan penggunaan');
  // Teks tujuan pada template dapat berubah kapitalisasi atau pilihan katanya; cukup kenali frasa pengantar yang stabil.
  const purposeIntro=find(/yang akan digunakan untuk/i)||find(/akan digunakan untuk/i);need(purposeIntro,'kalimat tujuan penggunaan');
