@@ -31,7 +31,7 @@ function parseKtp(raw) {
   const all = lines.join('\n');
   const nikMatches = [...all.matchAll(/(?:\d[\s.-]?){16}/g)].map(match => match[0].replace(/\D/g, ''));
   const nik = nikMatches.find(value => value.length === 16) || '';
-  const name = afterLabel(lines, /^\s*NAMA\b\s*[:.]?\s*/i);
+  const name = afterLabel(lines, /^\s*N[4A@]M[4A]\b\s*[:.]?\s*/i) || afterLabel(lines, /^\s*NAMA\b\s*[:.]?\s*/i);
   const birthLine = afterLabel(lines, /^\s*TEMPAT\s*\/?\s*TGL\s*LAHIR\b\s*[:.]?\s*/i)
     || lines.find(line => /\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/.test(line)) || '';
   const birth = dateToIso(birthLine);
@@ -124,6 +124,40 @@ async function makePreprocessedCanvas(source) {
   }
   context.putImageData(image, 0, 0);
   return canvas;
+}
+async function makeOriginalCanvas(source) {
+  let bitmap = null;
+  let width, height, draw;
+  if (source instanceof HTMLCanvasElement) {
+    width = source.width;
+    height = source.height;
+    draw = (context, w, h) => context.drawImage(source, 0, 0, w, h);
+  } else {
+    bitmap = await createImageBitmap(source);
+    width = bitmap.width;
+    height = bitmap.height;
+    draw = (context, w, h) => context.drawImage(bitmap, 0, 0, w, h);
+  }
+  const scale = Math.min(3, Math.max(2, 2600 / Math.max(width, height)));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  draw(context, canvas.width, canvas.height);
+  if (bitmap) bitmap.close();
+  return canvas;
+}
+function mergeOcrCandidates(candidates) {
+  const fields = ['nik', 'name', 'place', 'birth', 'address'];
+  const merged = {};
+  for (const field of fields) {
+    merged[field] = candidates.map(item => item[field]).find(value => value && String(value).trim()) || '';
+  }
+  return merged;
 }
 function setStatus(message, error = false) {
   let node = document.getElementById('ktpOcrStatus');
@@ -240,18 +274,24 @@ async function scanKtp(role, file) {
   }
   let worker;
   try {
-    setStatus('Memperbesar dan mengubah foto KTP menjadi hitam-putih…');
+    setStatus('Menyiapkan foto KTP dengan beberapa metode pembacaan…');
     const source = isPdf ? await pdfFirstPageToCanvas(file) : file;
-    const canvas = await makePreprocessedCanvas(source);
-    setStatus('Membaca KTP dalam bahasa Indonesia. Foto tetap diproses di perangkat ini…');
+    const originalCanvas = await makeOriginalCanvas(source);
+    const processedCanvas = await makePreprocessedCanvas(source);
+    setStatus('Membaca teks KTP dalam beberapa tahap. Foto tetap diproses di perangkat ini…');
     worker = await window.Tesseract.createWorker('ind', window.Tesseract.OEM.LSTM_ONLY, {
       ...OCR_OPTIONS,
       logger: event => {
         if (event.status === 'recognizing text') setStatus('Membaca teks KTP… ' + Math.round((event.progress || 0) * 100) + '%');
       }
     });
-    const result = await worker.recognize(canvas);
-    const parsed = parseKtp(result.data.text || '');
+    const candidates = [];
+    for (const [canvas, pageMode] of [[originalCanvas, '6'], [originalCanvas, '11'], [processedCanvas, '6'], [processedCanvas, '11']]) {
+      await worker.setParameters({ tessedit_pageseg_mode: pageMode });
+      const result = await worker.recognize(canvas);
+      candidates.push(parseKtp(result.data.text || ''));
+    }
+    const parsed = mergeOcrCandidates(candidates);
     if (!parsed.nik && !parsed.name && !parsed.place && !parsed.birth && !parsed.address) {
       setStatus('Teks KTP belum berhasil dibaca. Silakan coba foto yang lebih jelas atau isi manual.', true);
       return;
