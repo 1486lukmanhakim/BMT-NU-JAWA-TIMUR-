@@ -15,7 +15,7 @@ function boldExact(documentXml,p,value){
   const parent=run.parentNode;if(!parent)continue;
   const make=(part,bold)=>{if(!part)return null;const r=documentXml.createElementNS(W,'w:r');const rp=Array.from(run.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');if(rp)r.appendChild(rp.cloneNode(true));if(bold){let props=r.getElementsByTagNameNS(W,'rPr')[0];if(!props){props=documentXml.createElementNS(W,'w:rPr');r.insertBefore(props,r.firstChild)}if(!props.getElementsByTagNameNS(W,'b').length)props.appendChild(documentXml.createElementNS(W,'w:b'));if(!props.getElementsByTagNameNS(W,'bCs').length)props.appendChild(documentXml.createElementNS(W,'w:bCs'))}const node=documentXml.createElementNS(W,'w:t');node.setAttributeNS(X,'xml:space','preserve');node.textContent=part;r.appendChild(node);return r};
   const before=source.slice(0,index),middle=source.slice(index,index+v.length),after=source.slice(index+v.length);
-  const fragment=doc.createDocumentFragment();[make(before,false),make(middle,true),make(after,false)].filter(Boolean).forEach(n=>fragment.appendChild(n));parent.replaceChild(fragment,run);return true;
+  const fragment=documentXml.createDocumentFragment();[make(before,false),make(middle,true),make(after,false)].filter(Boolean).forEach(n=>fragment.appendChild(n));parent.replaceChild(fragment,run);return true;
  }
  return false;
 }
@@ -127,7 +127,7 @@ function fillPermohonanFixed(doc,d){
   boxPara.appendChild(mkRun(branchName,Math.max(14,Math.min(28,Math.floor(252/(branchName.length*0.75)))),true));
   const di=ps.find(q=>txt(q).trim()==='Di'&&q.getElementsByTagNameNS(W,'tab').length>=2);
   need(di,'baris "Di ......" pada alamat tujuan');
-  const dotCount=5,diSz=Math.max(14,Math.min(21,Math.floor(2*(190-30-dotCount*2*2.9-6)/(branchName.length*0.75))));
+  const dotCount=3,diSz=Math.max(14,Math.min(21,Math.floor(2*(190-30-dotCount*2*2.9-6)/(branchName.length*0.75))));
   // Hapus tab placeholder lama agar setelah "Di" tampil tepat lima titik di kiri dan kanan nama cabang.
   Array.from(di.getElementsByTagNameNS(W,'tab')).forEach(tab=>tab.parentNode.removeChild(tab));
   di.appendChild(mkRun('.'.repeat(3),21,false));
