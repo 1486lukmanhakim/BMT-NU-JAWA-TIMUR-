@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import zipfile
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler
 from docx import Document
 from docxcompose.composer import Composer
@@ -293,7 +294,7 @@ def scale_docx_to_paper(raw, paper):
                 if item.filename.startswith("word/") and item.filename.endswith(".xml"):
                     try:
                         root = ET.fromstring(data)
-                    except ET.XMLSyntaxError:
+                    except ET.ParseError:
                         target.writestr(item, data)
                         continue
                     _scale_xml_tree(root, factor)
