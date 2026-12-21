@@ -130,7 +130,7 @@ function fillPermohonanFixed(doc,d){
   const dotCount=3,diSz=Math.max(14,Math.min(21,Math.floor(2*(190-30-dotCount*2*2.9-6)/(branchName.length*0.75))));
   // Hapus tab placeholder lama agar setelah "Di" tampil tepat lima titik di kiri dan kanan nama cabang.
   Array.from(di.getElementsByTagNameNS(W,'tab')).forEach(tab=>tab.parentNode.removeChild(tab));
-  di.appendChild(mkRun('.'.repeat(3),21,false));
+  di.appendChild(mkRun(' '+'.'.repeat(3),21,false));
   di.appendChild(mkRun(branchNameTitle,diSz,true));
   di.appendChild(mkRun('.'.repeat(3),21,false));
  }
