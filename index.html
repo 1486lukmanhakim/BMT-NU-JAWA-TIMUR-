@@ -93,17 +93,37 @@ function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.
 async function combinedPdf(items){
  if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
  const docx=await combinedDocx(items);
- const [previewModule,pdfModule]=await Promise.all([import('https://esm.sh/docx-preview@0.3.6'),import('https://esm.sh/html2pdf.js@0.10.2')]);
- const renderAsync=previewModule.renderAsync,html2pdf=pdfModule.default||pdfModule;
- if(typeof renderAsync!=='function'||typeof html2pdf!=='function')throw new Error('Mesin penyusun PDF tidak berhasil dimuat.');
- const host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;width:210mm;background:#fff;z-index:-1;overflow:visible;';document.body.appendChild(host);const printStyle=document.createElement('style');printStyle.textContent='.docx-wrapper{padding:0!important;background:#fff!important}.docx{box-shadow:none!important;margin:0 auto!important;break-after:page;page-break-after:always}';document.head.appendChild(printStyle);
+ const [previewModule,canvasModule,pdfModule]=await Promise.all([
+  import('https://esm.sh/docx-preview@0.3.6'),
+  import('https://esm.sh/html2canvas@1.4.1'),
+  import('https://esm.sh/jspdf@2.5.2')
+ ]);
+ const renderAsync=previewModule.renderAsync;
+ const html2canvas=canvasModule.default||canvasModule.html2canvas||canvasModule;
+ const JsPDF=pdfModule.jsPDF||pdfModule.default?.jsPDF||pdfModule.default;
+ if(typeof renderAsync!=='function'||typeof html2canvas!=='function'||typeof JsPDF!=='function')throw new Error('Pustaka pembuat PDF tidak berhasil dimuat dengan benar.');
+ const host=document.createElement('div');
+ host.style.cssText='position:fixed;left:-12000px;top:0;width:210mm;background:#fff;z-index:-1;overflow:visible;pointer-events:none;';
+ document.body.appendChild(host);
  try{
-  await renderAsync(docx,host,document.head,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,ignoreLastRenderedPageBreak:false});
-  if(!host.querySelector('.docx'))throw new Error('Halaman dokumen tidak berhasil dirender untuk PDF.');
+  await renderAsync(docx,host,host,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,ignoreLastRenderedPageBreak:false});
+  const pages=Array.from(host.querySelectorAll('.docx'));
+  if(!pages.length)throw new Error('Halaman dokumen tidak berhasil dirender untuk PDF.');
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const worker=html2pdf().set({margin:0,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,windowWidth:host.scrollWidth,windowHeight:host.scrollHeight},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(host).toPdf();
-  const blob=await worker.outputPdf('blob');if(!blob||blob.size<5000)throw new Error('File PDF yang dihasilkan tidak valid.');return blob;
- }finally{host.remove();printStyle.remove()}
+  const pdf=new JsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+  const pageW=210,pageH=297;
+  for(let i=0;i<pages.length;i++){
+   const canvas=await html2canvas(pages[i],{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0});
+   if(!canvas.width||!canvas.height)throw new Error('Salah satu halaman gagal dirender.');
+   if(i>0)pdf.addPage('a4','portrait');
+   const ratio=Math.min(pageW/canvas.width,pageH/canvas.height),w=canvas.width*ratio,h=canvas.height*ratio;
+   pdf.addImage(canvas.toDataURL('image/jpeg',0.98),'JPEG',(pageW-w)/2,(pageH-h)/2,w,h,undefined,'FAST');
+   canvas.width=1;canvas.height=1;
+  }
+  const blob=pdf.output('blob');
+  if(!blob||blob.size<5000)throw new Error('File PDF yang dihasilkan tidak valid.');
+  return blob;
+ }finally{host.remove()}
 }
 async function combinedDocx(items){
  if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
