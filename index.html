@@ -82,48 +82,43 @@ function showOutputs(items){
  window.pendingDocs=items;try{sessionStorage.setItem('pendingDocs',JSON.stringify(items))}catch(e){}
  const panel=$('#outputpanel'),list=$('#outputlist');if(!panel||!list)return;panel.hidden=false;
  const label=x=>x.type==='permohonan'?'Surat Permohonan Pembiayaan':x.type==='tabarruk'?'Surat Tabarruk':x.type==='consent'?'Surat Consent (Anggota)':x.type==='consent_pasangan'?'Surat Consent (Pasangan)':x.type==='atas'?'Surat Mitra di atas Rp25 juta':'Surat Mitra di bawah Rp25 juta';
- list.innerHTML='<div class="doc" style="padding:14px 0"><button type="button" id="downloadAll" class="primary">⬇ Unduh Semua Surat (1 File DOCX)</button><button type="button" id="downloadAllPdf" class="primary" style="margin-top:8px">⬇ Unduh Semua Surat (PDF)</button><div id="allStatus" class="download-status" aria-live="polite"></div></div>'+items.map((x,i)=>'<div class="doc"><b>'+(i+1)+'. '+label(x)+'</b><small>Unduh dokumen Word dengan format template asli.</small><div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap"><button type="button" class="secondary" data-doc="'+i+'" data-format="docx">Unduh DOCX</button></div><div class="download-status" data-error="'+i+'" aria-live="polite"></div></div>').join('');
+ list.innerHTML='<div class="doc" style="padding:14px 0"><button type="button" id="downloadAll" class="primary">⬇ Unduh Semua Surat (1 File DOCX)</button><button type="button" id="downloadAllPdf" class="primary" style="margin-top:8px">⬇ Cetak / Simpan Semua Surat (PDF)</button><div id="allStatus" class="download-status" aria-live="polite"></div></div>'+items.map((x,i)=>'<div class="doc"><b>'+(i+1)+'. '+label(x)+'</b><small>Unduh dokumen Word dengan format template asli.</small><div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap"><button type="button" class="secondary" data-doc="'+i+'" data-format="docx">Unduh DOCX</button></div><div class="download-status" data-error="'+i+'" aria-live="polite"></div></div>').join('');
  const all=list.querySelector('#downloadAll');
  const allPdf=list.querySelector('#downloadAllPdf');
- allPdf.onclick=async()=>{const status=$('#allStatus');if(allPdf.disabled)return;allPdf.disabled=true;allPdf.classList.add('is-loading');allPdf.innerHTML='<span class="mini-spinner"></span> Membuat PDF…';status.textContent='Menggabungkan semua surat dan menyusun PDF sesuai halaman dokumen…';status.className='download-status';try{const blob=await combinedPdf(items);downloadBlob(blob,'00-Paket-Lengkap-Surat-'+(items[0]?.no||'Dokumen')+'.pdf');status.textContent='PDF seluruh surat berhasil dibuat dan unduhan dimulai.';status.className='download-status success'}catch(e){status.textContent='Gagal membuat PDF: '+(e.message||String(e));status.className='download-status error'}finally{allPdf.disabled=false;allPdf.classList.remove('is-loading');allPdf.innerHTML='⬇ Unduh Semua Surat (PDF)'}};
+ allPdf.onclick=async()=>{const status=$('#allStatus');if(allPdf.disabled)return;allPdf.disabled=true;allPdf.classList.add('is-loading');allPdf.innerHTML='<span class="mini-spinner"></span> Membuat PDF…';status.textContent='Menyiapkan halaman cetak PDF berukuran A4…';status.className='download-status';try{await combinedPdf(items);status.textContent='Dokumen siap dicetak. Pada jendela cetak, pilih “Simpan sebagai PDF”.'status.className='download-status success'}catch(e){status.textContent='Gagal membuat PDF: '+(e.message||String(e));status.className='download-status error'}finally{allPdf.disabled=false;allPdf.classList.remove('is-loading');allPdf.innerHTML='⬇ Cetak / Simpan Semua Surat (PDF)'}};
  all.onclick=async()=>{const status=$('#allStatus');if(all.disabled)return;all.disabled=true;all.classList.add('is-loading');all.innerHTML='<span class="mini-spinner"></span> Menggabungkan dan mengunduh…';status.textContent='Menyiapkan semua surat dalam satu dokumen Word…';status.className='download-status';try{const blob=await combinedDocx(items);downloadBlob(blob,'00-Paket-Lengkap-Surat-'+(items[0]?.no||'Dokumen')+'.docx');status.textContent='Berhasil. Semua surat sudah digabung dalam satu file DOCX.';status.className='download-status success'}catch(e){status.textContent='Gagal mengunduh: '+(e.message||String(e));status.className='download-status error'}finally{all.disabled=false;all.classList.remove('is-loading');all.innerHTML='⬇ Unduh Semua Surat (1 File DOCX)'}};
  list.querySelectorAll('[data-doc]').forEach(btn=>btn.onclick=async()=>{const item=items[Number(btn.dataset.doc)],status=list.querySelector('[data-error="'+btn.dataset.doc+'"]');if(btn.disabled)return;btn.disabled=true;btn.classList.add('is-loading');const old=btn.innerHTML;btn.innerHTML='<span class="mini-spinner"></span> Menyiapkan…';status.textContent='Sedang membuat dokumen…';status.className='download-status';try{await makeDoc(item.type,item.data,item.no,btn.dataset.format);status.textContent='Dokumen berhasil dibuat dan unduhan dimulai.';status.className='download-status success'}catch(e){status.textContent='Gagal mengunduh: '+(e.message||String(e));status.className='download-status error'}finally{btn.disabled=false;btn.classList.remove('is-loading');btn.innerHTML=old}});
 }
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500)}
 async function combinedPdf(items){
  if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
- const docx=await combinedDocx(items);
- const [previewModule,canvasModule,pdfModule]=await Promise.all([
-  import('https://esm.sh/docx-preview@0.3.6'),
-  import('https://esm.sh/html2canvas@1.4.1'),
-  import('https://esm.sh/jspdf@2.5.2')
- ]);
- const renderAsync=previewModule.renderAsync;
- const html2canvas=canvasModule.default||canvasModule.html2canvas||canvasModule;
- const JsPDF=pdfModule.jsPDF||pdfModule.default?.jsPDF||pdfModule.default;
- if(typeof renderAsync!=='function'||typeof html2canvas!=='function'||typeof JsPDF!=='function')throw new Error('Pustaka pembuat PDF tidak berhasil dimuat dengan benar.');
- const host=document.createElement('div');
- host.style.cssText='position:fixed;left:-12000px;top:0;width:210mm;background:#fff;z-index:-1;overflow:visible;pointer-events:none;';
- document.body.appendChild(host);
+ // Buka jendela cetak langsung dari klik pengguna agar tidak diblokir browser.
+ const printWindow=window.open('','_blank');
+ if(!printWindow)throw new Error('Jendela cetak diblokir. Izinkan pop-up untuk aplikasi ini, lalu coba lagi.');
  try{
-  await renderAsync(docx,host,host,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,ignoreLastRenderedPageBreak:false});
-  const pages=Array.from(host.querySelectorAll('.docx'));
-  if(!pages.length)throw new Error('Halaman dokumen tidak berhasil dirender untuk PDF.');
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const pdf=new JsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
-  const pageW=210,pageH=297;
-  for(let i=0;i<pages.length;i++){
-   const canvas=await html2canvas(pages[i],{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0});
-   if(!canvas.width||!canvas.height)throw new Error('Salah satu halaman gagal dirender.');
-   if(i>0)pdf.addPage('a4','portrait');
-   const ratio=Math.min(pageW/canvas.width,pageH/canvas.height),w=canvas.width*ratio,h=canvas.height*ratio;
-   pdf.addImage(canvas.toDataURL('image/jpeg',0.98),'JPEG',(pageW-w)/2,(pageH-h)/2,w,h,undefined,'FAST');
-   canvas.width=1;canvas.height=1;
-  }
-  const blob=pdf.output('blob');
-  if(!blob||blob.size<5000)throw new Error('File PDF yang dihasilkan tidak valid.');
-  return blob;
- }finally{host.remove()}
+  printWindow.document.open();
+  printWindow.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Menyiapkan PDF…</title><style>html,body{margin:0;padding:0;background:#fff;color:#000}body{font-family:Arial,sans-serif}.print-status{padding:22px;font:14px Arial;color:#334b3d}.docx-wrapper{background:#fff!important;padding:0!important}.docx{margin:0 auto!important;box-shadow:none!important}@page{size:A4 portrait;margin:0}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}.print-status{display:none!important}.docx-wrapper{padding:0!important;margin:0!important;background:#fff!important}.docx{margin:0!important;box-shadow:none!important;break-after:page;page-break-after:always}.docx:last-child{break-after:auto;page-break-after:auto}}</style></head><body><div class="print-status">Menyiapkan dokumen PDF. Mohon tunggu sebentar…</div><main id="printRoot"></main></body></html>');
+  printWindow.document.close();
+  const docx=await combinedDocx(items);
+  const previewModule=await import('https://esm.sh/docx-preview@0.3.6');
+  const renderAsync=previewModule.renderAsync;
+  if(typeof renderAsync!=='function')throw new Error('Mesin pembaca dokumen tidak berhasil dimuat.');
+  const root=printWindow.document.getElementById('printRoot');
+  await renderAsync(docx,root,root,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,ignoreLastRenderedPageBreak:false});
+  const pages=root.querySelectorAll('.docx');
+  if(!pages.length)throw new Error('Halaman dokumen tidak berhasil disiapkan.');
+  await printWindow.document.fonts.ready;
+  await new Promise(resolve=>printWindow.requestAnimationFrame(()=>printWindow.requestAnimationFrame(resolve)));
+  printWindow.document.title='Paket Surat - Simpan sebagai PDF';
+  const status=printWindow.document.querySelector('.print-status');
+  if(status)status.textContent='Dokumen siap. Pilih “Simpan sebagai PDF” pada menu cetak browser.';
+  printWindow.focus();
+  printWindow.print();
+  return true;
+ }catch(error){
+  try{printWindow.close()}catch(e){}
+  throw error;
+ }
 }
 async function combinedDocx(items){
  if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
