@@ -2,7 +2,7 @@ import base64
 import io
 import json
 import zipfile
-import xml.etree.ElementTree as ET
+from lxml import etree as ET
 from http.server import BaseHTTPRequestHandler
 from docx import Document
 from docxcompose.composer import Composer
@@ -380,12 +380,15 @@ class handler(BaseHTTPRequestHandler):
             documents = payload.get("documents", [])
             paper = payload.get("paper", "template")
             word_version = payload.get("word_version", "modern")
+            single = payload.get("single", False) is True
             if paper not in ("template", "A4", "F4", "Letter"):
                 return self.fail(400, "Pilihan ukuran kertas tidak valid.")
             if word_version not in ("modern", "2007"):
                 return self.fail(400, "Pilihan kompatibilitas Word tidak valid.")
             if not isinstance(documents, list) or not 1 <= len(documents) <= 8:
                 return self.fail(400, "Daftar dokumen tidak valid.")
+            if single and len(documents) != 1:
+                return self.fail(400, "Unduhan satuan harus berisi tepat satu dokumen.")
 
             docs = []
             for item in documents:
@@ -396,13 +399,13 @@ class handler(BaseHTTPRequestHandler):
                     if "word/document.xml" not in z.namelist():
                         return self.fail(400, "Salah satu surat bukan DOCX yang valid.")
                 doc_name = str(item.get("name", "")).lower()
-                if doc_name in ("atas.docx", "bawah.docx"):
+                if not single and doc_name in ("atas.docx", "bawah.docx"):
                     raw = remove_one_tab_before_label(raw, "Nomor Induk Anggota")
                 # Align the colon position in both member and spouse consent statements.
-                if doc_name in ("consent.docx", "consent_pasangan.docx"):
+                if not single and doc_name in ("consent.docx", "consent_pasangan.docx"):
                     raw = remove_one_tab_before_label(raw, "Tempat/tgl lahir")
                 # Add two blank lines before the Tabarruk signature block in the combined file only.
-                if doc_name == "tabarruk.docx":
+                if not single and doc_name == "tabarruk.docx":
                     raw = add_two_blank_paragraphs_before_tabarruk_signature(raw)
                 docs.append(raw)
 
@@ -414,19 +417,22 @@ class handler(BaseHTTPRequestHandler):
                     validate_legacy_textbox_fallback(raw)
                 prepared_docs.append(raw)
 
-            master = Document(io.BytesIO(prepared_docs[0]))
-            composer = Composer(master, preserve_styles=True)
-            for raw in prepared_docs[1:]:
-                if paper == "template":
-                    # Keep the already-approved default combined structure unchanged.
-                    master.add_page_break()
-                    composer.append(Document(io.BytesIO(raw)))
-                else:
-                    add_next_page_section(master, composer, raw)
-
-            output = io.BytesIO()
-            composer.save(output)
-            result = output.getvalue()
+            if single:
+                # A single-document request receives only paper/Word transforms.
+                result = prepared_docs[0]
+            else:
+                master = Document(io.BytesIO(prepared_docs[0]))
+                composer = Composer(master, preserve_styles=True)
+                for raw in prepared_docs[1:]:
+                    if paper == "template":
+                        # Keep the already-approved default combined structure unchanged.
+                        master.add_page_break()
+                        composer.append(Document(io.BytesIO(raw)))
+                    else:
+                        add_next_page_section(master, composer, raw)
+                output = io.BytesIO()
+                composer.save(output)
+                result = output.getvalue()
             with zipfile.ZipFile(io.BytesIO(result)) as z:
                 if "word/document.xml" not in z.namelist():
                     return self.fail(500, "Hasil penggabungan tidak lolos pemeriksaan DOCX.")
