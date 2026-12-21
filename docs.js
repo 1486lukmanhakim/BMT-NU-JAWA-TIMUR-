@@ -69,14 +69,14 @@ function fillFixed(doc,type,d){
    tabs.appendChild(tab);
   });
  };
- const ident=(l,v)=>{const p=ps.find(p=>norm(txt(p))===norm(l)+':');put(p,/:(?=\\s*$)/,': '+upper(v),l);alignIdentity(p)},dots=/^\([….]+\)$/;
+ const ident=(l,v)=>{const p=ps.find(p=>norm(txt(p))===norm(l)+':');put(p,/:(?=\s*$)/,': '+upper(v),l);alignIdentity(p)},dots=/^\([….]+\)$/;
  const sign=(p,v)=>at(p,/(?<=\()[….]+(?=\))/,upper(v));
  const sp=d.consentRole==='Pasangan',place=sp?d.temp:d.tempat,formatTanggalLahir=s=>{const [y,m,day]=String(s||'').split('-');return y&&m&&day?Number(day)+' '+(['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'][Number(m)-1]||m)+' '+y:''},ttl=(place||'')+(d.lahir?(place?', ':'')+formatTanggalLahir(d.lahir):'');
  const date=()=>{if(type==='bawah'){const v=sentenceCase(d.nama_cabang)+', '+sentenceCase(d.tanggal_lengkap),a=ps.filter(p=>/^Sukosari\s*,/.test(txt(p)));need(a.length,'tanggal surat');a.forEach(p=>put(p,/^Sukosari\s*,[….]+,[….]+/,v,'tanggal surat'))}else put(find(/^Sukosari\s*,/),/^Sukosari\s*,[….]+,[….]+/,sentenceCase(d.nama_cabang)+', '+sentenceCase(d.tanggal_lengkap),'tanggal surat')};
  if(type==='atas'||type==='bawah'){
   const boldValue=(p,value)=>boldExact(doc,p,value);
   const dotted=(p,re,value,label,maxSide=12,makeBold=true)=>{const v=sentenceCase(value);if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);if(makeBold)boldValue(p,v)};
-  const identBold=(l,v)=>{const value=upper(v),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));put(p,/:\\s*$/,': '+value,l);alignIdentity(p);boldValue(p,value)};put(p,/:\s*$/,': '+value,l);boldValue(p,value)};
+  const identBold=(l,v)=>{const value=upper(v),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));put(p,/:\s*$/,': '+value,l);alignIdentity(p);boldValue(p,value)};
   identBold('Nama',d.nama);identBold('Nomor Induk Anggota',d.no);identBold('Tempat/tgl lahir',ttl);identBold('NIK',d.nik);identBold('Alamat',d.alamat);
   let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,upper(d.nama_cabang),'cabang pembiayaan');boldValue(f,upper(d.nama_cabang));dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang',12,true);
   date();
