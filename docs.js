@@ -7,24 +7,122 @@ const txt=p=>ts(p).map(t=>t.textContent).join('');
 const inBox=p=>{for(let n=p.parentNode;n;n=n.parentNode)if(n.localName==='txbxContent')return true;return false};
 function at(p,re,v){if(!p)return false;const a=ts(p),s=a.map(t=>t.textContent).join(''),m=re.exec(s);if(!m||!m[0].length)return false;let x=m.index,y=x+m[0].length,pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<y){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':String(v))+q.slice(Math.min(y,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
 function atExact(p,re,v){if(!p)return false;const a=ts(p),s=a.map(t=>t.textContent).join(''),m=re.exec(s);if(!m||!m[0].length)return false;let x=m.index,y=x+m[0].length,pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<y){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':String(v))+q.slice(Math.min(y,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
+function boldExact(documentXml,p,value){
+ const v=String(value??'').trim();if(!p||!v)return false;
+ const nodes=ts(p),full=nodes.map(t=>t.textContent).join(''),start=full.indexOf(v);
+ if(start<0)return false;
+ const end=start+v.length;let offset=0,changed=false;
+ const setBold=(r,on)=>{
+  let props=Array.from(r.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');
+  if(!props){props=documentXml.createElementNS(W,'w:rPr');r.insertBefore(props,r.firstChild)}
+  for(const tag of ['b','bCs']){
+   let node=props.getElementsByTagNameNS(W,tag)[0];
+   if(!node){node=documentXml.createElementNS(W,'w:'+tag);props.appendChild(node)}
+   node.setAttributeNS(W,'w:val',on?'1':'0');
+  }
+ };
+ const makeRun=(sourceRun,part,bold)=>{
+  if(!part)return null;
+  const r=sourceRun.cloneNode(false);
+  const rp=Array.from(sourceRun.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');
+  if(rp)r.appendChild(rp.cloneNode(true));
+  const t=documentXml.createElementNS(W,'w:t');t.setAttributeNS(X,'xml:space','preserve');t.textContent=part;r.appendChild(t);
+  if(bold)setBold(r,true);
+  return r;
+ };
+ for(const t of nodes){
+  const source=t.textContent,from=offset,to=offset+source.length;offset=to;
+  const a=Math.max(start,from),b=Math.min(end,to);
+  if(a>=b)continue;
+  const run=t.parentNode;
+  if(!run||run.localName!=='r')continue;
+  const parent=run.parentNode;if(!parent)continue;
+  const runTexts=Array.from(run.getElementsByTagNameNS(W,'t'));
+  if(runTexts.length!==1){setBold(run,true);changed=true;continue}
+  const localA=a-from,localB=b-from;
+  const before=source.slice(0,localA),middle=source.slice(localA,localB),after=source.slice(localB);
+  const fragment=documentXml.createDocumentFragment();
+  [makeRun(run,before,false),makeRun(run,middle,true),makeRun(run,after,false)].filter(Boolean).forEach(n=>fragment.appendChild(n));
+  parent.replaceChild(fragment,run);changed=true;
+ }
+ return changed;
+}
 function atIndex(p,x,n,v){const a=ts(p);let pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<x+n){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':v)+q.slice(Math.min(x+n,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
 function ownRuns(p){return Array.from(p.getElementsByTagNameNS(W,'r')).filter(r=>{let n=r.parentNode;while(n&&!isP(n))n=n.parentNode;return n===p})}
 function removeTrailingTab(p){const runs=ownRuns(p);for(let i=runs.length-1;i>=0;i--){const run=runs[i],s=Array.from(run.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('');if(s.trim())break;const a=Array.from(run.getElementsByTagNameNS(W,'tab'));if(a.length){a[a.length-1].parentNode.removeChild(a[a.length-1]);return true}}return false}
 function removeTabBeforeText(p,needle){for(const run of ownRuns(p)){const s=Array.from(run.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('');if(s.includes(needle)){const tab=Array.from(run.getElementsByTagNameNS(W,'tab'))[0];if(tab){tab.parentNode.removeChild(tab);const t=Array.from(run.getElementsByTagNameNS(W,'t'))[0];if(t)t.setAttributeNS(X,'xml:space','preserve');return true}}}return false}
 const pad=s=>String(s).padStart(2,'0'),dmy=s=>{let [y,m,d]=String(s||'').split('-');return y&&m&&d?pad(d)+'.'+m+'.'+y:''};
 const bilangan=n=>{const a=['','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];n=Number(n);if(!Number.isInteger(n)||n<1||n>31)return String(n||'');if(n<12)return a[n];if(n<20)return a[n-10]+' belas';return a[Math.floor(n/10)]+' puluh'+(n%10?' '+a[n%10]:'')};
+function fixedIdentityRow(doc,p,label,value){
+ if(!p||!p.parentNode)return;
+ const WNS=W,XNS=X,source=ownRuns(p)[0],parent=p.parentNode;
+ const run=(content,bold=false)=>{
+  const r=source?source.cloneNode(false):doc.createElementNS(WNS,'w:r');
+  const oldPr=source&&Array.from(source.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='rPr');
+  if(oldPr)r.appendChild(oldPr.cloneNode(true));
+  if(bold){
+   let rp=Array.from(r.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='rPr');
+   if(!rp){rp=doc.createElementNS(WNS,'w:rPr');r.insertBefore(rp,r.firstChild)}
+   ['b','bCs'].forEach(tag=>{let b=rp.getElementsByTagNameNS(WNS,tag)[0];if(!b){b=doc.createElementNS(WNS,'w:'+tag);rp.appendChild(b)}b.setAttributeNS(WNS,'w:val','1')});
+  }
+  const t=doc.createElementNS(WNS,'w:t');t.setAttributeNS(XNS,'xml:space','preserve');t.textContent=content;r.appendChild(t);return r;
+ };
+ const el=(name,attrs={})=>{const n=doc.createElementNS(WNS,'w:'+name);for(const [k,v] of Object.entries(attrs))n.setAttributeNS(WNS,'w:'+k,String(v));return n};
+ const table=el('tbl'),tblPr=el('tblPr');
+ tblPr.appendChild(el('tblW',{w:9000,type:'dxa'}));
+ tblPr.appendChild(el('tblLayout',{type:'fixed'}));
+ const borders=el('tblBorders');
+ ['top','left','bottom','right','insideH','insideV'].forEach(side=>borders.appendChild(el(side,{val:'nil'})));
+ tblPr.appendChild(borders);
+ const indent=el('tblInd',{w:0,type:'dxa'});tblPr.appendChild(indent);
+ table.appendChild(tblPr);
+ const grid=el('tblGrid');[2800,180,6020].forEach(w=>grid.appendChild(el('gridCol',{w})));table.appendChild(grid);
+ const tr=el('tr');
+ const values=[label,':',String(value??'')];
+ [2800,180,6020].forEach((width,index)=>{
+  const tc=el('tc'),tcPr=el('tcPr');
+  tcPr.appendChild(el('tcW',{w:width,type:'dxa'}));
+  const margins=el('tcMar');
+  ['top','left','bottom','right'].forEach(side=>margins.appendChild(el(side,{w:0,type:'dxa'})));
+  tcPr.appendChild(margins);tc.appendChild(tcPr);
+  const para=el('p');
+  const originalPPr=Array.from(p.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='pPr');
+  if(originalPPr){
+   const pPr=originalPPr.cloneNode(true);
+   Array.from(pPr.childNodes).filter(n=>n.nodeType===1&&n.namespaceURI===WNS&&['tabs','ind'].includes(n.localName)).forEach(n=>pPr.removeChild(n));
+   para.appendChild(pPr);
+  }
+  para.appendChild(run(values[index],index===2));tc.appendChild(para);tr.appendChild(tc);
+ });
+ table.appendChild(tr);
+ parent.replaceChild(table,p);
+}
 function fillFixed(doc,type,d){
  const ps=Array.from(doc.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template tidak sesuai, bagian "'+w+'" tidak ditemukan. Pastikan berkas template di GitHub belum diubah.')},put=(p,r,v,w)=>need(p&&at(p,r,v),w),norm=s=>s.replace(/\s+/g,'');
- const ident=(l,v)=>put(ps.find(p=>norm(txt(p))===norm(l)+':'),/:(?=\s*$)/,': '+upper(v),l),dots=/^\([….]+\)$/;
+ const alignIdentity=p=>{
+  if(!p)return;
+  let pPr=p.getElementsByTagNameNS(W,'pPr')[0];
+  if(!pPr){pPr=doc.createElementNS(W,'w:pPr');p.insertBefore(pPr,p.firstChild)}
+  let tabs=pPr.getElementsByTagNameNS(W,'tabs')[0];
+  if(!tabs){tabs=doc.createElementNS(W,'w:tabs');pPr.appendChild(tabs)}
+  while(tabs.firstChild)tabs.removeChild(tabs.firstChild);
+  [[2700,'left'],[3000,'left']].forEach(([pos,align])=>{
+   const tab=doc.createElementNS(W,'w:tab');
+   tab.setAttributeNS(W,'w:val',align);
+   tab.setAttributeNS(W,'w:pos',String(pos));
+   tabs.appendChild(tab);
+  });
+ };
+ const ident=(l,v)=>{const p=ps.find(p=>norm(txt(p)).startsWith(norm(l)+':'));need(p,l);fixedIdentityRow(doc,p,l,upper(v))},dots=/^\([….]+\)$/;
  const sign=(p,v)=>at(p,/(?<=\()[….]+(?=\))/,upper(v));
  const sp=d.consentRole==='Pasangan',place=sp?d.temp:d.tempat,formatTanggalLahir=s=>{const [y,m,day]=String(s||'').split('-');return y&&m&&day?Number(day)+' '+(['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'][Number(m)-1]||m)+' '+y:''},ttl=(place||'')+(d.lahir?(place?', ':'')+formatTanggalLahir(d.lahir):'');
- const date=()=>{if(type==='bawah'){const v=upper(d.nama_cabang)+', '+upper(d.tanggal_lengkap),a=ps.filter(p=>/^Sukosari\s*,/.test(txt(p)));need(a.length,'tanggal surat');a.forEach(p=>put(p,/^Sukosari\s*,[….]+,[….]+/,v,'tanggal surat'))}else put(find(/^Sukosari\s*,/),/^Sukosari\s*,[….]+,[….]+/,upper(d.nama_cabang)+', '+upper(d.tanggal_lengkap),'tanggal surat')};
+ const date=()=>{if(type==='bawah'){const v=sentenceCase(d.nama_cabang)+', '+sentenceCase(d.tanggal_lengkap),a=ps.filter(p=>/^Sukosari\s*,/.test(txt(p)));need(a.length,'tanggal surat');a.forEach(p=>put(p,/^Sukosari\s*,[….]+,[….]+/,v,'tanggal surat'))}else put(find(/^Sukosari\s*,/),/^Sukosari\s*,[….]+,[….]+/,sentenceCase(d.nama_cabang)+', '+sentenceCase(d.tanggal_lengkap),'tanggal surat')};
  if(type==='atas'||type==='bawah'){
-  const boldValue=(p,value)=>{const v=String(value??'').trim();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'b'))}}};
-  const dotted=(p,re,value,label,maxSide=12)=>{const v=sentenceCase(value);if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);boldValue(p,v)};
-  const identBold=(l,v)=>{const value=upper(v),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));put(p,/:\s*$/,': '+value,l);boldValue(p,value)};
+  const boldValue=(p,value)=>boldExact(doc,p,value);
+  const dotted=(p,re,value,label,maxSide=12,makeBold=true)=>{const v=sentenceCase(value);if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);if(makeBold)boldValue(p,v)};
+  const identBold=(l,v)=>{const value=upper(v),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));need(p,l);fixedIdentityRow(doc,p,l,value)};
   identBold('Nama',d.nama);identBold('Nomor Induk Anggota',d.no);identBold('Tempat/tgl lahir',ttl);identBold('NIK',d.nik);identBold('Alamat',d.alamat);
-  let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,upper(d.nama_cabang),'cabang pembiayaan');boldValue(f,upper(d.nama_cabang));dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang');
+  let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,upper(d.nama_cabang),'cabang pembiayaan');boldValue(f,upper(d.nama_cabang));dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang',12,true);
   date();
   let sig=ps.filter(p=>dots.test(txt(p).trim())),mem=type==='bawah'?sig:sig.filter(p=>!inBox(p)),spouse=type==='bawah'?[]:sig.filter(inBox);need(mem.length,'nama penandatangan');
   const signDotted=(p,v,label)=>{const value=upper(v);if(!value)return;need(p&&at(p,/(?<=\()[….]+(?=\))/,value),label);boldValue(p,value)};
@@ -79,7 +177,7 @@ function fillFixed(doc,type,d){
   let r=find(/No\.Referensi/);put(r,/(?<=\/)\d+(?=\/)/,d.kode_cabang||'','kode cabang');put(r,/(?<=\/)[….]+\d{2}\.\d{4}\s*$/,dmy(d.tanggal),'tanggal referensi');
   ident('Nama',d.nama);ident('Tempat/tgl lahir',ttl);ident('NIK',d.nik);ident('Alamat',d.alamat);date();let sig=ps.filter(p=>dots.test(txt(p).trim()));need(sig.length,'nama penandatangan');sig.forEach(p=>sign(p,d.nama));
  }else if(type==='tabarruk'){
-  const boldValue=(p,value)=>{const v=String(value??'').trim();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}}};
+  const boldValue=(p,value)=>boldExact(doc,p,value);
   const dotted=(p,re,value,label,maxSide=12)=>{const v=sentenceCase(value);if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);boldValue(p,v)};
   const plainField=(p,re,value,label)=>{const v=upper(value);if(!v)return;need(p&&at(p,re,v),label);boldValue(p,v)};
   plainField(find(/^Nama:/),/(?<=:\s*)\.{3,}/,d.nama,'nama');
@@ -98,14 +196,14 @@ function fillFixed(doc,type,d){
 function fillPermohonanFixed(doc,d){
  const body=doc.getElementsByTagNameNS(W,'body')[0],ps=Array.from(body.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template surat permohonan tidak cocok: bagian "'+w+'" tidak ditemukan. Periksa kembali template permohonan_pembiayaan.docx.')},put=(p,r,v,w)=>need(p&&at(p,r,v??''),w);
  const sp=d.pemohon==='pasangan',nama=sp?(d.pasangan||''):(d.nama||''),nik=sp?(d.nikpasangan||''):(d.nik||''),alamat=sp?(d.alamatpasangan||''):(d.alamat||'');
- const boldText=(p,value)=>{const v=String(value??'').trim();if(!v)return;for(const t of ts(p)){if(t.textContent.includes(v)){const r=t.parentNode;let rp=r.getElementsByTagNameNS(W,'rPr')[0];if(!rp){rp=doc.createElementNS(W,'w:rPr');r.insertBefore(rp,r.firstChild)}if(!rp.getElementsByTagNameNS(W,'b').length)rp.appendChild(doc.createElementNS(W,'w:b'));}}};
+ const boldText=(p,value)=>boldExact(doc,p,value);
  const putBold=(p,re,value,label)=>{put(p,re,value,label);boldText(p,value)};
  const putCentered=(p,re,value,label,pad=10)=>{const m=p&&re.exec(txt(p));need(m,label);const v=sentenceCase(value);if(!v)return true;const side=Math.max(3,Math.min(pad,Math.floor((m[0].length-v.length)/2)));at(p,re,'.'.repeat(side)+v+'.'.repeat(side));boldText(p,v);return true};
  const putDottedField=(p,label,value)=>{const re=new RegExp(label+'[ ]*:[ ]*'),m=re.exec(txt(p));need(m,'isian '+label);const v=upper(value);put(p,re,m[0]+' '.repeat(5)+' '+v+' '+' '.repeat(5),'isian '+label);boldText(p,v)};
  const field=(l,v)=>{const p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+upper(v),l);removeTrailingTab(p)};
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+upper(d.nama_cabang),'nama cabang');removeTrailingTab(branch);
  // Nama cabang di sel kanan kotak "CABANG" (bagian atas) dan pada baris "Di ......" (halaman 1).
- const branchName=upper(d.nama_cabang);
+ const branchName=upper(d.nama_cabang),branchNameTitle=sentenceCase(d.nama_cabang);
  if(branchName){
   const mkRun=(text,sz,bold)=>{const r=doc.createElementNS(W,'w:r'),rp=doc.createElementNS(W,'w:rPr'),f=doc.createElementNS(W,'w:rFonts');['ascii','eastAsia','hAnsi','cs'].forEach(a=>f.setAttributeNS(W,'w:'+a,'Arial'));rp.appendChild(f);if(bold){rp.appendChild(doc.createElementNS(W,'w:b'));rp.appendChild(doc.createElementNS(W,'w:bCs'))}['w:sz','w:szCs'].forEach(n=>{const e=doc.createElementNS(W,n);e.setAttributeNS(W,'w:val',String(sz));rp.appendChild(e)});r.appendChild(rp);const t=doc.createElementNS(W,'w:t');t.setAttributeNS(X,'xml:space','preserve');t.textContent=text;r.appendChild(t);return r};
   const box=Array.from(body.getElementsByTagNameNS(W,'tbl')).find(t=>{const c=t.getElementsByTagNameNS(W,'tc')[0];return c&&Array.from(c.getElementsByTagNameNS(W,'t')).map(n=>n.textContent).join('').trim()==='CABANG'});
@@ -115,14 +213,14 @@ function fillPermohonanFixed(doc,d){
   boxPara.appendChild(mkRun(branchName,Math.max(14,Math.min(28,Math.floor(252/(branchName.length*0.75)))),true));
   const di=ps.find(q=>txt(q).trim()==='Di'&&q.getElementsByTagNameNS(W,'tab').length>=2);
   need(di,'baris "Di ......" pada alamat tujuan');
-  const dotCount=5,diSz=Math.max(14,Math.min(21,Math.floor(2*(190-30-dotCount*2*2.9-6)/(branchName.length*0.75))));
+  const dotCount=3,diSz=Math.max(14,Math.min(21,Math.floor(2*(190-30-dotCount*2*2.9-6)/(branchName.length*0.75))));
   // Hapus tab placeholder lama agar setelah "Di" tampil tepat lima titik di kiri dan kanan nama cabang.
   Array.from(di.getElementsByTagNameNS(W,'tab')).forEach(tab=>tab.parentNode.removeChild(tab));
-  di.appendChild(mkRun(' '+' '.repeat(dotCount)+' ',21,false));
-  di.appendChild(mkRun(branchName,diSz,true));
-  di.appendChild(mkRun(' '+' '.repeat(dotCount),21,false));
+  di.appendChild(mkRun(' '+'.'.repeat(3),21,false));
+  di.appendChild(mkRun(branchNameTitle,diSz,true));
+  di.appendChild(mkRun('.'.repeat(3),21,false));
  }
- const marker='NAMACABANG,TGL BULANLATIN TAHUN',dateText=upper(d.nama_cabang)+', '+upper(d.tanggal_lengkap);
+ const marker='NAMACABANG,TGL BULANLATIN TAHUN',dateText=sentenceCase(d.nama_cabang)+', '+sentenceCase(d.tanggal_lengkap);
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
  dateMarkers.forEach(q=>putBold(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
