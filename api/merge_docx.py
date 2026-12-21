@@ -56,7 +56,9 @@ def remove_one_tab_before_label(raw, label):
     if not found:
         raise ValueError("Bagian '" + label + "' tidak ditemukan pada dokumen yang akan digabung.")
     if not changed:
-        raise ValueError("Tab pada bagian '" + label + "' tidak ditemukan; dokumen tidak diubah agar format tidak bergeser secara keliru.")
+        # Identitas yang sudah memakai tabel kolom tetap memang tidak memiliki
+        # tab karakter untuk dihapus. Pertahankan format tersebut apa adanya.
+        return raw
     output = io.BytesIO()
     document.save(output)
     return output.getvalue()
