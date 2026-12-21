@@ -241,7 +241,8 @@ async function scanKtp(role, file) {
   let worker;
   try {
     setStatus('Memperbesar dan mengubah foto KTP menjadi hitam-putih…');
-    const source = isPdf ? await pdfFirstPageToCanvas(file) : file;\n    const canvas = await makePreprocessedCanvas(source);
+    const source = isPdf ? await pdfFirstPageToCanvas(file) : file;
+    const canvas = await makePreprocessedCanvas(source);
     setStatus('Membaca KTP dalam bahasa Indonesia. Foto tetap diproses di perangkat ini…');
     worker = await window.Tesseract.createWorker('ind', window.Tesseract.OEM.LSTM_ONLY, {
       ...OCR_OPTIONS,
