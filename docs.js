@@ -200,6 +200,73 @@ function fillPermohonanFixed(doc,d){
  const putBold=(p,re,value,label)=>{put(p,re,value,label);boldText(p,value)};
  const putCentered=(p,re,value,label,pad=10,boldStart=0)=>{const m=p&&re.exec(txt(p));need(m,label);const v=sentenceCase(value);if(!v)return true;const side=Math.max(3,Math.min(pad,Math.floor((m[0].length-v.length)/2)));at(p,re,'.'.repeat(side)+v+'.'.repeat(side));boldText(p,v,boldStart);return true};
  const putDottedField=(p,label,value)=>{const re=new RegExp(label+'[ ]*:[ ]*'),m=re.exec(txt(p));need(m,'isian '+label);const v=upper(value);put(p,re,m[0]+' '.repeat(5)+' '+v+' '+' '.repeat(5),'isian '+label);boldText(p,v)};
+ const setRunBold=(run,on)=>{
+  let rPr=Array.from(run.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');
+  if(!rPr){rPr=doc.createElementNS(W,'w:rPr');run.insertBefore(rPr,run.firstChild)}
+  for(const tag of ['b','bCs']){
+   let b=rPr.getElementsByTagNameNS(W,tag)[0];
+   if(!b){b=doc.createElementNS(W,'w:'+tag);rPr.appendChild(b)}
+   b.setAttributeNS(W,'w:val',on?'1':'0');
+  }
+ };
+ const rebuildGuaranteeLine=(p,parts,tabs)=>{
+  need(p,'baris jaminan');
+  const source=Array.from(p.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='r');
+  const pPr=Array.from(p.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='pPr');
+  for(const child of Array.from(p.childNodes))if(child!==pPr)p.removeChild(child);
+  let tabList=pPr&&Array.from(pPr.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='tabs');
+  if(!pPr){const created=doc.createElementNS(W,'w:pPr');p.insertBefore(created,p.firstChild)}
+  const actualPPr=Array.from(p.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='pPr');
+  if(!tabList){tabList=doc.createElementNS(W,'w:tabs');actualPPr.appendChild(tabList)}
+  while(tabList.firstChild)tabList.removeChild(tabList.firstChild);
+  tabs.forEach(([pos,align,leader])=>{
+   const t=doc.createElementNS(W,'w:tab');t.setAttributeNS(W,'w:val',align);t.setAttributeNS(W,'w:pos',String(pos));if(leader)t.setAttributeNS(W,'w:leader',leader);tabList.appendChild(t);
+  });
+  const addText=(value,bold=false)=>{
+   if(value===undefined||value===null||String(value)==='')return;
+   const r=source?source.cloneNode(false):doc.createElementNS(W,'w:r');
+   const old=source&&Array.from(source.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');
+   if(old)r.appendChild(old.cloneNode(true));
+   setRunBold(r,bold);
+   const t=doc.createElementNS(W,'w:t');t.setAttributeNS(X,'xml:space','preserve');t.textContent=String(value);r.appendChild(t);p.appendChild(r);
+  };
+  const addTab=()=>{
+   const r=source?source.cloneNode(false):doc.createElementNS(W,'w:r');
+   const old=source&&Array.from(source.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');
+   if(old)r.appendChild(old.cloneNode(true));
+   const t=doc.createElementNS(W,'w:tab');r.appendChild(t);p.appendChild(r);
+  };
+  parts.forEach(part=>part.type==='tab'?addTab():addText(part.text,!!part.bold));
+ };
+ const raiseApplicantSignatureBox=()=>{
+  const emu=279400,seen=new Set(),boxes=Array.from(body.getElementsByTagNameNS(W,'txbxContent')).filter(box=>{
+   const text=Array.from(box.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('');
+   return /Hormat\s*Saya/i.test(text)&&/Pemohon/i.test(text);
+  });
+  need(boxes.length,'text box tanda tangan Hormat Saya Pemohon');
+  for(const box of boxes){
+   let anchor=box.parentNode,shape=null;
+   while(anchor&&anchor!==body){
+    if((anchor.namespaceURI==='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing'&&['anchor','inline'].includes(anchor.localName))||anchor.namespaceURI==='urn:schemas-microsoft-com:vml'&&anchor.localName==='shape'){shape=anchor;break}
+    anchor=anchor.parentNode;
+   }
+   if(!shape||seen.has(shape))continue;seen.add(shape);
+   if(shape.namespaceURI==='urn:schemas-microsoft-com:vml'){
+    const style=shape.getAttribute('style')||'';
+    const updated=style.replace(/height\s*:\s*([\d.]+)pt/i,(_,n)=>'height:'+(Number(n)+22)+'pt');
+    need(updated!==style,'tinggi text box VML tanda tangan');shape.setAttribute('style',updated);
+   }else{
+    const ext=Array.from(shape.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing','extent'));
+    need(ext.length,'wp:extent text box tanda tangan');
+    ext.forEach(n=>{const h=Number(n.getAttribute('cy'));need(Number.isFinite(h)&&h>0,'tinggi wp:extent');n.setAttribute('cy',String(h+emu))});
+    const aExt=Array.from(shape.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main','ext')).filter(n=>{let x=n.parentNode;while(x&&x!==shape){if(x.localName==='xfrm')return true;x=x.parentNode}return false});
+    need(aExt.length,'a:ext text box tanda tangan');
+    aExt.forEach(n=>{const h=Number(n.getAttribute('cy'));need(Number.isFinite(h)&&h>0,'tinggi a:ext');n.setAttribute('cy',String(h+emu))});
+   }
+  }
+  need(seen.size>=2,'DrawingML dan VML fallback text box tanda tangan');
+ };
+
  const field=(l,v)=>{const p=ps.find(q=>txt(q).replace(/\s+/g,'').startsWith(l.replace(/\s+/g,'')+':'));put(p,/:\s*$/,': '+upper(v),l);removeTrailingTab(p)};
  const branch=find(/^BMT NU JATIM Cabang/);put(branch,/Cabang\s*$/,'Cabang '+upper(d.nama_cabang),'nama cabang');removeTrailingTab(branch);
  // Nama cabang di sel kanan kotak "CABANG" (bagian atas) dan pada baris "Di ......" (halaman 1).
@@ -303,8 +370,28 @@ function fillPermohonanFixed(doc,d){
  indent.setAttributeNS(W,'w:firstLine','360');
  indent.removeAttributeNS(W,'hanging');indent.removeAttribute('w:hanging');
  const pay=find(/^1\.\s*\s*Sistem Pembayaran/);need(pay,'sistem pembayaran');let boxes=Array.from(txt(pay).matchAll(/☐/g),m=>m.index);need(boxes.length>=2,'kotak pembayaran');atIndex(pay,boxes[1],1,d.pembayaran==='cash'?'☑':'☐');atIndex(pay,boxes[0],1,d.pembayaran==='angsuran'?'☑':'☐');
- const cols=[[/^☐\s*Tanah\s*\/\s*Bangunan/,d.jenisjaminan==='tanah',[['Jenis',d.jaminan_jenis],['Luas',d.jaminan_luas]]],[/^☐\s*Kendaraan Bermotor/,d.jenisjaminan==='kendaraan',[['Jenis',d.kendaraan_jenis],['Tahun',d.kendaraan_tahun]]],[/^\s*Merk\s*:/,false,[['Merk',d.kendaraan_merk]]],[/^☐\s*Surat Keputusan/,d.jenisjaminan==='sk',[['Tentang',d.jaminan_sk]]],[/^☐\s*Harta Tetap/,d.jenisjaminan==='hartatetap',[['Berupa',d.jaminan_harta]]]];
- for(const [re,selected,fields] of cols){p=find(re);need(p,'bagian jaminan');if(selected){let i=txt(p).indexOf('☐');need(i>=0,'kotak jaminan');atIndex(p,i,1,'☑')}for(const [label,value] of fields)putDottedField(p,label,value)}
+ const guaranteeLines=[
+  {re:/^☐\s*Tanah\s*\/\s*Bangunan/,selected:d.jenisjaminan==='tanah',name:'☐  Tanah / Bangunan',first:'Jenis',firstValue:d.jaminan_jenis,second:'Luas',secondValue:d.jaminan_luas,kind:'wide'},
+  {re:/^☐\s*Kendaraan Bermotor/,selected:d.jenisjaminan==='kendaraan',name:'☐  Kendaraan Bermotor',first:'Jenis',firstValue:d.kendaraan_jenis,second:'Tahun',secondValue:d.kendaraan_tahun,kind:'wide'},
+  {re:/^\s*Merk\s*:/,selected:false,name:'Merk',firstValue:d.kendaraan_merk,kind:'merk'},
+  {re:/^☐\s*Surat Keputusan/,selected:d.jenisjaminan==='sk',name:'☐  Surat Keputusan',first:'Tentang',firstValue:d.jaminan_sk,kind:'simple'},
+  {re:/^☐\s*Harta Tetap/,selected:d.jenisjaminan==='hartatetap',name:'☐  Harta Tetap',first:'Berupa',firstValue:d.jaminan_harta,kind:'simple'}
+ ];
+ for(const item of guaranteeLines){
+  const line=find(item.re);need(line,'bagian jaminan '+item.name);
+  const checked=item.selected?'☑':'☐';
+  if(item.kind==='wide')rebuildGuaranteeLine(line,[
+   {text:checked+item.name.slice(1)},{type:'tab'},{text:': '+item.first},{type:'tab'},{text:': '},{text:upper(item.firstValue),bold:true},{type:'tab'},{text:item.second+' : '},{text:upper(item.secondValue),bold:true},{type:'tab'}
+  ],[[3104,'left'],[4250,'left'],[6500,'left','dot'],[9319,'right','dot']]);
+  else if(item.kind==='simple')rebuildGuaranteeLine(line,[
+   {text:checked+item.name.slice(1)},{type:'tab'},{text:': '+item.first},{type:'tab'},{text:': '},{text:upper(item.firstValue),bold:true},{type:'tab'}
+  ],[[3104,'left'],[4250,'left'],[9319,'right','dot']]);
+  else rebuildGuaranteeLine(line,[
+   {type:'tab'},{text:'Merk'},{type:'tab'},{text:': '},{text:upper(item.firstValue),bold:true},{type:'tab'}
+  ],[[3240,'left'],[4250,'left'],[9319,'right','dot']]);
+ }
+ const payment=find(/^1\.\s*\s*Sistem Pembayaran/);need(payment&&at(payment,/Cash\s*Temp/i,'Cash Tempo'),'label Cash Tempo');
+ raiseApplicantSignatureBox();
  const signatures=ps.filter(q=>/^\([\u002E\u2026]{5,}\)$/.test(txt(q).replace(/\s+/g,'')));
  need(signatures.length,'nama pemohon pada tanda tangan');
  const signName=upper(nama);
