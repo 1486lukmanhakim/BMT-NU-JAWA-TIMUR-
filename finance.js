@@ -100,12 +100,12 @@ export async function renderFinancing(db,root,user,branch,members){
    '<label style="display:block;margin-top:10px">Jadwal angsuran<select id="rmSchedule" class="finance-input"></select></label><div id="rmNotice" class="notice" hidden style="margin:10px 0"></div><h4>Pratinjau pesan</h4><pre id="rmPreview" class="finance-reminder-preview"></pre><h4>Riwayat pengingat</h4><div id="rmHistory"><p class="finance-muted">Memuat riwayat…</p></div><div class="finance-actions"><button type="button" id="rmSend">Kirim pengingat</button><button type="button" class="secondary" id="rmClose">Tutup</button></div></section>';
   root.appendChild(box);const q=s=>box.querySelector(s),close=()=>box.remove();box.onclick=e=>{if(e.target===box)close()};q('#rmClose').onclick=close;
   let selected=null;
-  const labels={queued:'Dijadwalkan di Fonnte',pending:'Menunggu dikirim',processing:'Diproses',sent:'Terkirim',terkirim:'Terkirim',sampai:'Sampai',delivered:'Sampai',dibaca:'Dibaca',read:'Dibaca',gagal:'Gagal',failed:'Gagal',dilewati:'Dilewati'};
+  const labels={queued:'Menunggu proses',pending:'Menunggu dikirim',processing:'Diproses',sent:'Terkirim',terkirim:'Terkirim',sampai:'Sampai',delivered:'Sampai',dibaca:'Dibaca',read:'Dibaca',gagal:'Gagal',failed:'Gagal',dilewati:'Dilewati'};
   async function history(){
    if(!selected){q('#rmHistory').innerHTML='<p class="finance-muted">Pilih jadwal angsuran.</p>';return}
    const {data,error}=await db.rpc('riwayat_pengingat_tagihan',{p_jadwal_id:selected.id});
    if(error){q('#rmHistory').textContent='Riwayat gagal dimuat: '+error.message;return}
-   q('#rmHistory').innerHTML=(data||[]).map(x=>'<div class="finance-reminder-history"><b>'+esc(labels[String(x.status||'').toLowerCase()]||x.status)+'</b> · '+dateId(x.created_at)+'<br><small>'+esc(x.jenis==='manual'?'Manual':'Otomatis')+' · '+esc(x.target_masked||'')+'</small>'+
+   q('#rmHistory').innerHTML=(data||[]).map(x=>'<div class="finance-reminder-history"><b>'+esc(String(x.status||'').toLowerCase()==='queued'&&x.jenis==='otomatis'?'Dijadwalkan di Fonnte':(labels[String(x.status||'').toLowerCase()]||x.status))+'</b> · '+dateId(x.created_at)+'<br><small>'+esc(x.jenis==='manual'?'Manual':'Otomatis')+' · '+esc(x.target_masked||'')+'</small>'+
     (x.failed_reason?'<p class="finance-muted">Alasan: '+esc(x.failed_reason)+'</p>':'')+
     (x.keterangan?'<p class="finance-muted">'+esc(x.keterangan)+'</p>':'')+
     (x.message?'<details><summary>Lihat isi pesan</summary><pre>'+esc(x.message)+'</pre></details>':'')+
