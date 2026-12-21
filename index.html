@@ -92,55 +92,31 @@ function showOutputs(items){
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500)}
 async function combinedPdf(items){
  if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
- // Render pada area halaman yang dapat ditangkap browser (bukan di luar viewport).
- const docx=await combinedDocx(items);
- const host=document.createElement('div');
- host.id='pdfRenderHost';
- host.style.cssText='position:fixed;left:0;top:0;width:794px;max-width:794px;background:#fff;color:#000;z-index:-1;pointer-events:none;overflow:visible';
- document.body.appendChild(host);
+ // Gunakan mesin cetak browser agar ukuran halaman, teks, dan pemisah halaman tidak dirasterisasi.
+ const printWindow=window.open('','_blank');
+ if(!printWindow)throw new Error('Jendela cetak diblokir. Izinkan pop-up untuk aplikasi ini, lalu coba lagi.');
  try{
+  printWindow.document.open();
+  printWindow.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Menyiapkan PDF…</title><style>html,body{margin:0;padding:0;background:#fff;color:#000}body{font-family:Arial,sans-serif}.print-status{padding:22px;font:14px Arial;color:#334b3d}.docx-wrapper{background:#fff!important;padding:0!important;margin:0!important}.docx{margin:0 auto!important;box-shadow:none!important}@page{size:A4 portrait;margin:0}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}.print-status{display:none!important}.docx-wrapper{padding:0!important;margin:0!important;background:#fff!important}.docx{margin:0!important;box-shadow:none!important;break-after:page;page-break-after:always}.docx:last-child{break-after:auto;page-break-after:auto}}</style></head><body><div class="print-status">Menyiapkan dokumen PDF. Mohon tunggu sebentar…</div><main id="printRoot"></main></body></html>');
+  printWindow.document.close();
+  const docx=await combinedDocx(items);
   const previewModule=await import('https://esm.sh/docx-preview@0.3.6');
-  const renderAsync=previewModule.renderAsync;
-  if(typeof renderAsync!=='function')throw new Error('Mesin pembaca dokumen tidak berhasil dimuat.');
-  await renderAsync(docx,host,host,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,ignoreLastRenderedPageBreak:false});
-  const wrapper=host.querySelector('.docx-wrapper');
-  const pages=host.querySelectorAll('.docx');
+  if(typeof previewModule.renderAsync!=='function')throw new Error('Mesin pembaca dokumen tidak berhasil dimuat.');
+  const root=printWindow.document.getElementById('printRoot');
+  await previewModule.renderAsync(docx,root,root,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,ignoreLastRenderedPageBreak:false});
+  const pages=root.querySelectorAll('.docx');
   if(!pages.length)throw new Error('Halaman dokumen tidak berhasil disiapkan.');
-  if(wrapper){wrapper.style.padding='0';wrapper.style.margin='0';wrapper.style.background='#fff';}
-  pages.forEach(page=>{
-   page.style.margin='0';
-   page.style.boxShadow='none';
-   page.style.background='#fff';
-   page.style.breakAfter='page';
-   page.style.pageBreakAfter='always';
-  });
-  await document.fonts.ready;
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  if(typeof window.html2pdf!=='function'){
-   await new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.3/html2pdf.bundle.min.js';
-    script.async=true;
-    script.onload=resolve;
-    script.onerror=()=>reject(new Error('Pustaka PDF gagal dimuat. Periksa koneksi internet lalu coba lagi.'));
-    document.head.appendChild(script);
-   });
-  }
-  const html2pdf=window.html2pdf;
-  if(typeof html2pdf!=='function')throw new Error('Mesin pembuat PDF tidak berhasil dimuat.');
-  const filename='Paket-Lengkap-Surat-'+(items[0]?.no||'Dokumen')+'.pdf';
-  const options={
-   filename,
-   margin:0,
-   image:{type:'jpeg',quality:0.9},
-   html2canvas:{scale:1,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,windowWidth:794},
-   jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
-   pagebreak:{mode:['css','legacy'],avoid:'.docx'}
-  };
-  await html2pdf().set(options).from(wrapper||host).save();
+  await printWindow.document.fonts.ready;
+  await new Promise(resolve=>printWindow.requestAnimationFrame(()=>printWindow.requestAnimationFrame(resolve)));
+  printWindow.document.title='Paket Surat - Simpan sebagai PDF';
+  const status=printWindow.document.querySelector('.print-status');
+  if(status)status.textContent='Dokumen siap. Pilih “Simpan sebagai PDF” pada menu cetak browser.';
+  printWindow.focus();
+  printWindow.print();
   return true;
- }finally{
-  host.remove();
+ }catch(error){
+  try{printWindow.close()}catch(e){}
+  throw error;
  }
 }
 async function combinedDocx(items){
