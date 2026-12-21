@@ -54,29 +54,48 @@ function removeTabBeforeText(p,needle){for(const run of ownRuns(p)){const s=Arra
 const pad=s=>String(s).padStart(2,'0'),dmy=s=>{let [y,m,d]=String(s||'').split('-');return y&&m&&d?pad(d)+'.'+m+'.'+y:''};
 const bilangan=n=>{const a=['','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];n=Number(n);if(!Number.isInteger(n)||n<1||n>31)return String(n||'');if(n<12)return a[n];if(n<20)return a[n-10]+' belas';return a[Math.floor(n/10)]+' puluh'+(n%10?' '+a[n%10]:'')};
 function fixedIdentityRow(doc,p,label,value){
- if(!p)return;
- const source=ownRuns(p)[0],WNS=W,XNS=X;
- const makeRun=(content,kind)=>{
-  const run=source?source.cloneNode(false):doc.createElementNS(WNS,'w:r');
-  const props=source&&Array.from(source.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='rPr');
-  if(props)run.appendChild(props.cloneNode(true));
-  if(kind==='bold'){
-   let rp=Array.from(run.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='rPr');
-   if(!rp){rp=doc.createElementNS(WNS,'w:rPr');run.insertBefore(rp,run.firstChild)}
+ if(!p||!p.parentNode)return;
+ const WNS=W,XNS=X,source=ownRuns(p)[0],parent=p.parentNode;
+ const run=(content,bold=false)=>{
+  const r=source?source.cloneNode(false):doc.createElementNS(WNS,'w:r');
+  const oldPr=source&&Array.from(source.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='rPr');
+  if(oldPr)r.appendChild(oldPr.cloneNode(true));
+  if(bold){
+   let rp=Array.from(r.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='rPr');
+   if(!rp){rp=doc.createElementNS(WNS,'w:rPr');r.insertBefore(rp,r.firstChild)}
    ['b','bCs'].forEach(tag=>{let b=rp.getElementsByTagNameNS(WNS,tag)[0];if(!b){b=doc.createElementNS(WNS,'w:'+tag);rp.appendChild(b)}b.setAttributeNS(WNS,'w:val','1')});
   }
-  if(kind==='tab')run.appendChild(doc.createElementNS(WNS,'w:tab'));
-  else{const t=doc.createElementNS(WNS,'w:t');t.setAttributeNS(XNS,'xml:space','preserve');t.textContent=content;run.appendChild(t)}
-  return run;
+  const t=doc.createElementNS(WNS,'w:t');t.setAttributeNS(XNS,'xml:space','preserve');t.textContent=content;r.appendChild(t);return r;
  };
- let pPr=Array.from(p.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='pPr');
- Array.from(p.childNodes).filter(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName!=='pPr').forEach(n=>p.removeChild(n));
- if(!pPr){pPr=doc.createElementNS(WNS,'w:pPr');p.insertBefore(pPr,p.firstChild)}
- let tabs=pPr.getElementsByTagNameNS(WNS,'tabs')[0];
- if(!tabs){tabs=doc.createElementNS(WNS,'w:tabs');pPr.appendChild(tabs)}
- while(tabs.firstChild)tabs.removeChild(tabs.firstChild);
- [[4000,'left']].forEach(([pos,align])=>{const t=doc.createElementNS(WNS,'w:tab');t.setAttributeNS(WNS,'w:val',align);t.setAttributeNS(WNS,'w:pos',String(pos));tabs.appendChild(t)});
- p.appendChild(makeRun(label,'normal'));p.appendChild(makeRun('','tab'));p.appendChild(makeRun(':','normal'));p.appendChild(makeRun(' ','normal'));p.appendChild(makeRun(String(value??''),'bold'));
+ const el=(name,attrs={})=>{const n=doc.createElementNS(WNS,'w:'+name);for(const [k,v] of Object.entries(attrs))n.setAttributeNS(WNS,'w:'+k,String(v));return n};
+ const table=el('tbl'),tblPr=el('tblPr');
+ tblPr.appendChild(el('tblW',{w:9000,type:'dxa'}));
+ tblPr.appendChild(el('tblLayout',{type:'fixed'}));
+ const borders=el('tblBorders');
+ ['top','left','bottom','right','insideH','insideV'].forEach(side=>borders.appendChild(el(side,{val:'nil'})));
+ tblPr.appendChild(borders);
+ const indent=el('tblInd',{w:0,type:'dxa'});tblPr.appendChild(indent);
+ table.appendChild(tblPr);
+ const grid=el('tblGrid');[2800,180,6020].forEach(w=>grid.appendChild(el('gridCol',{w})));table.appendChild(grid);
+ const tr=el('tr');
+ const values=[label,':',String(value??'')];
+ [2800,180,6020].forEach((width,index)=>{
+  const tc=el('tc'),tcPr=el('tcPr');
+  tcPr.appendChild(el('tcW',{w:width,type:'dxa'}));
+  const margins=el('tcMar');
+  ['top','left','bottom','right'].forEach(side=>margins.appendChild(el(side,{w:0,type:'dxa'})));
+  tcPr.appendChild(margins);tc.appendChild(tcPr);
+  const para=el('p');
+  const originalPPr=Array.from(p.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='pPr');
+  if(originalPPr){
+   const pPr=originalPPr.cloneNode(true);
+   Array.from(pPr.childNodes).filter(n=>n.nodeType===1&&n.namespaceURI===WNS&&['tabs','ind'].includes(n.localName)).forEach(n=>pPr.removeChild(n));
+   para.appendChild(pPr);
+  }
+  para.appendChild(run(values[index],index===2));tc.appendChild(para);tr.appendChild(tc);
+ });
+ table.appendChild(tr);
+ parent.replaceChild(table,p);
 }
 function fillFixed(doc,type,d){
  const ps=Array.from(doc.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template tidak sesuai, bagian "'+w+'" tidak ditemukan. Pastikan berkas template di GitHub belum diubah.')},put=(p,r,v,w)=>need(p&&at(p,r,v),w),norm=s=>s.replace(/\s+/g,'');
