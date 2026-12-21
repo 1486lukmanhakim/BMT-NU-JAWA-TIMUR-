@@ -53,6 +53,31 @@ function removeTrailingTab(p){const runs=ownRuns(p);for(let i=runs.length-1;i>=0
 function removeTabBeforeText(p,needle){for(const run of ownRuns(p)){const s=Array.from(run.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('');if(s.includes(needle)){const tab=Array.from(run.getElementsByTagNameNS(W,'tab'))[0];if(tab){tab.parentNode.removeChild(tab);const t=Array.from(run.getElementsByTagNameNS(W,'t'))[0];if(t)t.setAttributeNS(X,'xml:space','preserve');return true}}}return false}
 const pad=s=>String(s).padStart(2,'0'),dmy=s=>{let [y,m,d]=String(s||'').split('-');return y&&m&&d?pad(d)+'.'+m+'.'+y:''};
 const bilangan=n=>{const a=['','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];n=Number(n);if(!Number.isInteger(n)||n<1||n>31)return String(n||'');if(n<12)return a[n];if(n<20)return a[n-10]+' belas';return a[Math.floor(n/10)]+' puluh'+(n%10?' '+a[n%10]:'')};
+function fixedIdentityRow(doc,p,label,value){
+ if(!p)return;
+ const source=ownRuns(p)[0],WNS=W,XNS=X;
+ const makeRun=(content,kind)=>{
+  const run=source?source.cloneNode(false):doc.createElementNS(WNS,'w:r');
+  const props=source&&Array.from(source.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='rPr');
+  if(props)run.appendChild(props.cloneNode(true));
+  if(kind==='bold'){
+   let rp=Array.from(run.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='rPr');
+   if(!rp){rp=doc.createElementNS(WNS,'w:rPr');run.insertBefore(rp,run.firstChild)}
+   ['b','bCs'].forEach(tag=>{let b=rp.getElementsByTagNameNS(WNS,tag)[0];if(!b){b=doc.createElementNS(WNS,'w:'+tag);rp.appendChild(b)}b.setAttributeNS(WNS,'w:val','1')});
+  }
+  if(kind==='tab')run.appendChild(doc.createElementNS(WNS,'w:tab'));
+  else{const t=doc.createElementNS(WNS,'w:t');t.setAttributeNS(XNS,'xml:space','preserve');t.textContent=content;run.appendChild(t)}
+  return run;
+ };
+ let pPr=Array.from(p.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName==='pPr');
+ Array.from(p.childNodes).filter(n=>n.nodeType===1&&n.namespaceURI===WNS&&n.localName!=='pPr').forEach(n=>p.removeChild(n));
+ if(!pPr){pPr=doc.createElementNS(WNS,'w:pPr');p.insertBefore(pPr,p.firstChild)}
+ let tabs=pPr.getElementsByTagNameNS(WNS,'tabs')[0];
+ if(!tabs){tabs=doc.createElementNS(WNS,'w:tabs');pPr.appendChild(tabs)}
+ while(tabs.firstChild)tabs.removeChild(tabs.firstChild);
+ [[2700,'left'],[3000,'left']].forEach(([pos,align])=>{const t=doc.createElementNS(WNS,'w:tab');t.setAttributeNS(WNS,'w:val',align);t.setAttributeNS(WNS,'w:pos',String(pos));tabs.appendChild(t)});
+ p.appendChild(makeRun(label,'normal'));p.appendChild(makeRun('','tab'));p.appendChild(makeRun(':','normal'));p.appendChild(makeRun('','tab'));p.appendChild(makeRun(String(value??''),'bold'));
+}
 function fillFixed(doc,type,d){
  const ps=Array.from(doc.getElementsByTagNameNS(W,'p')),find=r=>ps.find(p=>r.test(txt(p))),need=(v,w)=>{if(!v)throw Error('Template tidak sesuai, bagian "'+w+'" tidak ditemukan. Pastikan berkas template di GitHub belum diubah.')},put=(p,r,v,w)=>need(p&&at(p,r,v),w),norm=s=>s.replace(/\s+/g,'');
  const alignIdentity=p=>{
@@ -69,14 +94,14 @@ function fillFixed(doc,type,d){
    tabs.appendChild(tab);
   });
  };
- const ident=(l,v)=>{const p=ps.find(p=>norm(txt(p))===norm(l)+':');put(p,/:(?=\s*$)/,': '+upper(v),l);alignIdentity(p)},dots=/^\([….]+\)$/;
+ const ident=(l,v)=>{const p=ps.find(p=>norm(txt(p)).startsWith(norm(l)+':'));need(p,l);fixedIdentityRow(doc,p,l,upper(v))},dots=/^\([….]+\)$/;
  const sign=(p,v)=>at(p,/(?<=\()[….]+(?=\))/,upper(v));
  const sp=d.consentRole==='Pasangan',place=sp?d.temp:d.tempat,formatTanggalLahir=s=>{const [y,m,day]=String(s||'').split('-');return y&&m&&day?Number(day)+' '+(['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'][Number(m)-1]||m)+' '+y:''},ttl=(place||'')+(d.lahir?(place?', ':'')+formatTanggalLahir(d.lahir):'');
  const date=()=>{if(type==='bawah'){const v=sentenceCase(d.nama_cabang)+', '+sentenceCase(d.tanggal_lengkap),a=ps.filter(p=>/^Sukosari\s*,/.test(txt(p)));need(a.length,'tanggal surat');a.forEach(p=>put(p,/^Sukosari\s*,[….]+,[….]+/,v,'tanggal surat'))}else put(find(/^Sukosari\s*,/),/^Sukosari\s*,[….]+,[….]+/,sentenceCase(d.nama_cabang)+', '+sentenceCase(d.tanggal_lengkap),'tanggal surat')};
  if(type==='atas'||type==='bawah'){
   const boldValue=(p,value)=>boldExact(doc,p,value);
   const dotted=(p,re,value,label,maxSide=12,makeBold=true)=>{const v=sentenceCase(value);if(!v)return;const m=p&&re.exec(txt(p));need(m,label);const side=Math.max(3,Math.min(maxSide,Math.floor((m[0].length-v.length)/2)));put(p,re,'.'.repeat(side)+v+'.'.repeat(side),label);if(makeBold)boldValue(p,v)};
-  const identBold=(l,v)=>{const value=upper(v),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));put(p,/:\s*$/,': '+value,l);alignIdentity(p);boldValue(p,value)};
+  const identBold=(l,v)=>{const value=upper(v),p=ps.find(q=>norm(txt(q)).startsWith(norm(l)+':'));need(p,l);fixedIdentityRow(doc,p,l,value)};
   identBold('Nama',d.nama);identBold('Nomor Induk Anggota',d.no);identBold('Tempat/tgl lahir',ttl);identBold('NIK',d.nik);identBold('Alamat',d.alamat);
   let f=find(/melalui\s+kantor\s+cabang/);put(f,/Sukosari(?=\s+Sebesar)/,upper(d.nama_cabang),'cabang pembiayaan');boldValue(f,upper(d.nama_cabang));dotted(f,/(?<=Rp\.\s*)[….]+/,d.plafond,'plafon');dotted(f,/(?<=\()[….]+(?=\s*\))/,d.terbilang,'terbilang',12,true);
   date();
