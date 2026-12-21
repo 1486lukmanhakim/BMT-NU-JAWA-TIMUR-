@@ -9,17 +9,43 @@ function at(p,re,v){if(!p)return false;const a=ts(p),s=a.map(t=>t.textContent).j
 function atExact(p,re,v){if(!p)return false;const a=ts(p),s=a.map(t=>t.textContent).join(''),m=re.exec(s);if(!m||!m[0].length)return false;let x=m.index,y=x+m[0].length,pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<y){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':String(v))+q.slice(Math.min(y,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
 function boldExact(documentXml,p,value){
  const v=String(value??'').trim();if(!p||!v)return false;
- for(const t of ts(p)){
-  const source=t.textContent,index=source.indexOf(v);if(index<0)continue;
-  const run=t.parentNode;if(!run||run.localName!=='r')continue;
+ const nodes=ts(p),full=nodes.map(t=>t.textContent).join(''),start=full.indexOf(v);
+ if(start<0)return false;
+ const end=start+v.length;let offset=0,changed=false;
+ const setBold=(r,on)=>{
+  let props=Array.from(r.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');
+  if(!props){props=documentXml.createElementNS(W,'w:rPr');r.insertBefore(props,r.firstChild)}
+  for(const tag of ['b','bCs']){
+   let node=props.getElementsByTagNameNS(W,tag)[0];
+   if(!node){node=documentXml.createElementNS(W,'w:'+tag);props.appendChild(node)}
+   node.setAttributeNS(W,'w:val',on?'1':'0');
+  }
+ };
+ const makeRun=(sourceRun,part,bold)=>{
+  if(!part)return null;
+  const r=sourceRun.cloneNode(false);
+  const rp=Array.from(sourceRun.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');
+  if(rp)r.appendChild(rp.cloneNode(true));
+  const t=documentXml.createElementNS(W,'w:t');t.setAttributeNS(X,'xml:space','preserve');t.textContent=part;r.appendChild(t);
+  if(bold)setBold(r,true);
+  return r;
+ };
+ for(const t of nodes){
+  const source=t.textContent,from=offset,to=offset+source.length;offset=to;
+  const a=Math.max(start,from),b=Math.min(end,to);
+  if(a>=b)continue;
+  const run=t.parentNode;
+  if(!run||run.localName!=='r')continue;
   const parent=run.parentNode;if(!parent)continue;
-  const make=(part,bold)=>{if(!part)return null;const r=documentXml.createElementNS(W,'w:r');const rp=Array.from(run.childNodes).find(n=>n.nodeType===1&&n.namespaceURI===W&&n.localName==='rPr');if(rp)r.appendChild(rp.cloneNode(true));let props=r.getElementsByTagNameNS(W,'rPr')[0];if(!props){props=documentXml.createElementNS(W,'w:rPr');r.insertBefore(props,r.firstChild)}
-   for(const tag of ['b','bCs']){let node=props.getElementsByTagNameNS(W,tag)[0];if(!node){node=documentXml.createElementNS(W,'w:'+tag);props.appendChild(node)}node.setAttributeNS(W,'w:val',bold?'1':'0')}
-   const node=documentXml.createElementNS(W,'w:t');node.setAttributeNS(X,'xml:space','preserve');node.textContent=part;r.appendChild(node);return r};
-  const before=source.slice(0,index),middle=source.slice(index,index+v.length),after=source.slice(index+v.length);
-  const fragment=documentXml.createDocumentFragment();[make(before,false),make(middle,true),make(after,false)].filter(Boolean).forEach(n=>fragment.appendChild(n));parent.replaceChild(fragment,run);return true;
+  const runTexts=Array.from(run.getElementsByTagNameNS(W,'t'));
+  if(runTexts.length!==1){setBold(run,true);changed=true;continue}
+  const localA=a-from,localB=b-from;
+  const before=source.slice(0,localA),middle=source.slice(localA,localB),after=source.slice(localB);
+  const fragment=documentXml.createDocumentFragment();
+  [makeRun(run,before,false),makeRun(run,middle,true),makeRun(run,after,false)].filter(Boolean).forEach(n=>fragment.appendChild(n));
+  parent.replaceChild(fragment,run);changed=true;
  }
- return false;
+ return changed;
 }
 function atIndex(p,x,n,v){const a=ts(p);let pos=0,done=false;a.forEach(t=>{let q=t.textContent,e=pos+q.length;if(e>x&&pos<x+n){t.textContent=q.slice(0,Math.max(x,pos)-pos)+(done?'':v)+q.slice(Math.min(x+n,e)-pos);done=true;t.setAttributeNS(X,'xml:space','preserve')}pos=e});return done}
 function ownRuns(p){return Array.from(p.getElementsByTagNameNS(W,'r')).filter(r=>{let n=r.parentNode;while(n&&!isP(n))n=n.parentNode;return n===p})}
