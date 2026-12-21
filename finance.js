@@ -85,9 +85,18 @@ export async function renderFinancing(db,root,user,branch,members){
   const financing=allFinancings.find(x=>x.id===financingId),member=members.find(x=>x.id===financing?.anggota_id);
   if(!financing||!member){note(root,'Data anggota atau pembiayaan tidak ditemukan.',true);return}
   const now=new Date(),months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  // Pilih otomatis jadwal paling awal yang masih memiliki sisa tagihan.
+  // Bulan berjalan tetap dipakai bila memang memiliki jadwal belum lunas.
+  const reminderSchedules=allScheduleRows.filter(s=>s.pembiayaan_id===financingId).sort((a,b)=>String(a.tanggal_jatuh_tempo).localeCompare(String(b.tanggal_jatuh_tempo)));
+  const firstUnpaid=reminderSchedules.find(s=>s.status!=='lunas'&&Number(s.jumlah_tagihan||0)>Number(s.jumlah_terbayar||0));
+  const currentMonthSchedule=reminderSchedules.find(s=>String(s.tanggal_jatuh_tempo||'').slice(0,7)===now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')&&s.status!=='lunas'&&Number(s.jumlah_tagihan||0)>Number(s.jumlah_terbayar||0));
+  const defaultSchedule=currentMonthSchedule||firstUnpaid;
+  const initialYear=defaultSchedule?Number(String(defaultSchedule.tanggal_jatuh_tempo).slice(0,4)):now.getFullYear();
+  const initialMonth=defaultSchedule?Number(String(defaultSchedule.tanggal_jatuh_tempo).slice(5,7))-1:now.getMonth();
+  const reminderYears=Array.from(new Set([...Array.from({length:11},(_,i)=>now.getFullYear()-5+i),initialYear])).sort((a,b)=>a-b);
   const box=document.createElement('div');box.className='finance-modal-backdrop';
-  box.innerHTML='<section class="finance-modal"><h3>Ingatkan Angsuran · '+esc(member.nama)+'</h3><p class="finance-muted">Pilih bulan dan tahun, periksa pesan, lalu kirim jika angsuran belum lunas.</p>'+
-   '<div class="finance-reminder-controls"><label>Bulan<select id="rmMonth" class="finance-input">'+months.map((x,i)=>'<option value="'+(i+1)+'" '+(i===now.getMonth()?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Tahun<select id="rmYear" class="finance-input">'+Array.from({length:11},(_,i)=>now.getFullYear()-5+i).map(y=>'<option value="'+y+'" '+(y===now.getFullYear()?'selected':'')+'>'+y+'</option>').join('')+'</select></label></div>'+
+  box.innerHTML='<section class="finance-modal"><h3>Ingatkan Angsuran · '+esc(member.nama)+'</h3><p class="finance-muted">Jadwal belum lunas terdekat dipilih otomatis. Periksa pesan sebelum mengirim.</p>'+
+   '<div class="finance-reminder-controls"><label>Bulan<select id="rmMonth" class="finance-input">'+months.map((x,i)=>'<option value="'+(i+1)+'" '+(i===initialMonth?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Tahun<select id="rmYear" class="finance-input">'+reminderYears.map(y=>'<option value="'+y+'" '+(y===initialYear?'selected':'')+'>'+y+'</option>').join('')+'</select></label></div>'+
    '<label style="display:block;margin-top:10px">Jadwal angsuran<select id="rmSchedule" class="finance-input"></select></label><div id="rmNotice" class="notice" hidden style="margin:10px 0"></div><h4>Pratinjau pesan</h4><pre id="rmPreview" class="finance-reminder-preview"></pre><h4>Riwayat pengingat</h4><div id="rmHistory"><p class="finance-muted">Memuat riwayat…</p></div><div class="finance-actions"><button type="button" id="rmSend">Kirim pengingat</button><button type="button" class="secondary" id="rmClose">Tutup</button></div></section>';
   root.appendChild(box);const q=s=>box.querySelector(s),close=()=>box.remove();box.onclick=e=>{if(e.target===box)close()};q('#rmClose').onclick=close;
   let selected=null;
