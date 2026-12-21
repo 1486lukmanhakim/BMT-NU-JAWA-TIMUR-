@@ -92,23 +92,30 @@ function showOutputs(items){
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500)}
 async function combinedPdf(items){
  if(!items?.length)throw new Error('Tidak ada surat yang bisa digabung.');
- // Render dokumen DOCX di halaman sementara tersembunyi, lalu ekspor langsung sebagai file PDF.
- // Tidak membuka tab baru dan tidak memanggil dialog cetak browser.
+ // Render pada area halaman yang dapat ditangkap browser (bukan di luar viewport).
  const docx=await combinedDocx(items);
  const host=document.createElement('div');
  host.id='pdfRenderHost';
- host.style.cssText='position:fixed;left:-12000px;top:0;width:794px;background:#fff;z-index:-1;overflow:visible';
+ host.style.cssText='position:fixed;left:0;top:0;width:794px;max-width:794px;background:#fff;color:#000;z-index:-1;pointer-events:none;overflow:visible';
  document.body.appendChild(host);
  try{
   const previewModule=await import('https://esm.sh/docx-preview@0.3.6');
   const renderAsync=previewModule.renderAsync;
   if(typeof renderAsync!=='function')throw new Error('Mesin pembaca dokumen tidak berhasil dimuat.');
   await renderAsync(docx,host,host,{className:'docx',inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,ignoreLastRenderedPageBreak:false});
+  const wrapper=host.querySelector('.docx-wrapper');
   const pages=host.querySelectorAll('.docx');
   if(!pages.length)throw new Error('Halaman dokumen tidak berhasil disiapkan.');
+  if(wrapper){wrapper.style.padding='0';wrapper.style.margin='0';wrapper.style.background='#fff';}
+  pages.forEach(page=>{
+   page.style.margin='0';
+   page.style.boxShadow='none';
+   page.style.background='#fff';
+   page.style.breakAfter='page';
+   page.style.pageBreakAfter='always';
+  });
   await document.fonts.ready;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  // Muat build browser UMD dari CDN statis; hindari dynamic import esm.sh yang gagal pada sebagian browser.
   if(typeof window.html2pdf!=='function'){
    await new Promise((resolve,reject)=>{
     const script=document.createElement('script');
@@ -125,12 +132,12 @@ async function combinedPdf(items){
   const options={
    filename,
    margin:0,
-   image:{type:'jpeg',quality:0.94},
-   html2canvas:{scale:1.35,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0},
+   image:{type:'jpeg',quality:0.9},
+   html2canvas:{scale:1,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,windowWidth:794},
    jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
-   pagebreak:{mode:['css','legacy'],before:'.pdf-page-break',after:'.docx',avoid:'.docx'}
+   pagebreak:{mode:['css','legacy'],avoid:'.docx'}
   };
-  await html2pdf().set(options).from(host).save();
+  await html2pdf().set(options).from(wrapper||host).save();
   return true;
  }finally{
   host.remove();
