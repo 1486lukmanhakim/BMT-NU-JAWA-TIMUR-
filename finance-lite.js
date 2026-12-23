@@ -142,7 +142,7 @@ export async function renderDashboard(db,root,user,branch){
  <div class="reminder-home">
   <section class="reminder-home-card">
    <div class="eyebrow">RINGKASAN PENGINGAT</div><h2>Aktivitas Pengingat</h2>
-   <p class="reminder-home-muted">Ringkasan khusus cabang <b>${esc(branch?.nama||'aktif')}</b>. Daftar mengikuti tanggal pengingat, yaitu satu bulan sebelum tanggal jatuh tempo. Tahun tetap diperhitungkan.</p>
+   <p class="reminder-home-muted">Ringkasan khusus cabang <b>${esc(branch?.nama||'aktif')}</b>. Daftar mengikuti hari pengingat (tanggal saja); bulan dan tahun tidak menjadi syarat pencocokan.</p>
    <div class="excel-grid" style="align-items:end"><label class="excel-field">Pilih tanggal<input id="rhDate" type="date" value="${initialDate}"></label><label class="excel-field">Kelompok data<select id="rhProduct"><option value="all">Keduanya</option><option value="mgb">MGB</option><option value="lainnya">Lain-lainnya</option></select></label></div>
    <div class="reminder-home-grid"><div class="reminder-home-stat" id="rhJatuhCard"><small>JATUH TEMPO LAIN-LAINNYA</small><strong id="rhJatuh">—</strong></div><div class="reminder-home-stat" id="rhTunggakanCard"><small>TUNGGAKAN LAIN-LAINNYA</small><strong id="rhTunggakan">—</strong></div><div class="reminder-home-stat" id="rhMgbCard"><small>JATUH TEMPO MGB</small><strong id="rhMgb">—</strong></div></div>
    <div class="rh-quota"><div><small style="font-weight:800;color:#557361">SISA KUOTA FONNTE · ${esc(branch?.nama||'CABANG AKTIF')}</small><strong id="rhQuota">Memuat…</strong><span class="reminder-home-muted" id="rhQuotaInfo">Mengambil kuota khusus cabang ini</span></div><button type="button" id="rhRefreshQuota" aria-label="Perbarui kuota">↻ Perbarui</button></div>
