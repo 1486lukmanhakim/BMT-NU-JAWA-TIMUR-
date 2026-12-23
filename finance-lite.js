@@ -100,10 +100,9 @@ const cardStyle = `<style>
 </style>`;
 
 export async function renderDashboard(db,root,user,branch){
- const branchId=branch?.id;
- const now=today();
- root.innerHTML=cardStyle+'<div class="reminder-home"><section class="reminder-home-card"><div class="eyebrow">RINGKASAN HARI INI · '+dateId(now)+'</div><h2>Aktivitas Pengingat Hari Ini</h2><p class="reminder-home-muted">Ringkasan khusus cabang '+esc(branch?.nama||'aktif')+'. Data MGB, Jatuh Tempo, dan Tunggakan dihitung dari data impor yang digunakan pada menu Pembiayaan.</p><div class="reminder-home-grid"><div class="reminder-home-stat"><small>JATUH TEMPO LAIN-LAINNYA</small><strong id="rhJatuh">—</strong></div><div class="reminder-home-stat"><small>TUNGGAKAN LAIN-LAINNYA</small><strong id="rhTunggakan">—</strong></div><div class="reminder-home-stat"><small>JATUH TEMPO MGB</small><strong id="rhMgb">—</strong></div></div></section><section class="reminder-home-card"><h3>Daftar yang perlu diperhatikan hari ini</h3><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th></tr></thead><tbody id="rhRows"><tr><td colspan="4">Memuat data…</td></tr></tbody></table></div><p class="reminder-home-muted" id="rhFoot">Memuat ringkasan…</p></section></div>';
- const body=root.querySelector('#rhRows');
+ const branchId=branch?.id,initialDate=today();
+ root.innerHTML=cardStyle+'<div class="reminder-home"><section class="reminder-home-card"><div class="eyebrow">RINGKASAN PENGINGAT</div><h2>Aktivitas Pengingat</h2><p class="reminder-home-muted">Ringkasan khusus cabang '+esc(branch?.nama||'aktif')+'. Pilih tanggal dan kelompok data untuk melihat aktivitas yang diperlukan.</p><div class="excel-grid" style="align-items:end"><label class="excel-field">Pilih tanggal<input id="rhDate" type="date" value="'+initialDate+'"></label><label class="excel-field">Kelompok data<select id="rhProduct"><option value="all">Keduanya</option><option value="mgb">MGB</option><option value="lainnya">Lain-lainnya</option></select></label></div><div class="reminder-home-grid"><div class="reminder-home-stat" id="rhJatuhCard"><small>JATUH TEMPO LAIN-LAINNYA</small><strong id="rhJatuh">—</strong></div><div class="reminder-home-stat" id="rhTunggakanCard"><small>TUNGGAKAN LAIN-LAINNYA</small><strong id="rhTunggakan">—</strong></div><div class="reminder-home-stat" id="rhMgbCard"><small>JATUH TEMPO MGB</small><strong id="rhMgb">—</strong></div></div></section><section class="reminder-home-card"><h3 id="rhListTitle">Daftar yang perlu diperhatikan</h3><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th></tr></thead><tbody id="rhRows"><tr><td colspan="4">Memuat data…</td></tr></tbody></table></div><p class="reminder-home-muted" id="rhFoot">Memuat ringkasan…</p></section></div>';
+ const $=s=>root.querySelector(s),body=$('#rhRows');
  if(!branchId){body.innerHTML='<tr><td colspan="4">Cabang aktif belum dipilih.</td></tr>';return}
  async function readCategory(kategori){
   const all=[];
@@ -117,21 +116,33 @@ export async function renderDashboard(db,root,user,branch){
  }
  try{
   const [jatuhRows,tunggakanRows]=await Promise.all([readCategory('jatuh_tempo'),readCategory('tunggakan')]);
-  const isToday=x=>String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10)===now;
+  const isDate=(x,date)=>String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10)===date;
   const lainnya=x=>(x?.data?._produk||'lainnya')==='lainnya';
   const mgb=x=>x?.data?._produk==='mgb';
-  const jatuh=jatuhRows.filter(x=>lainnya(x)&&isToday(x));
-  const tunggakan=tunggakanRows.filter(x=>lainnya(x)&&isToday(x));
-  const mgbHariIni=jatuhRows.filter(x=>mgb(x)&&isToday(x));
-  root.querySelector('#rhJatuh').textContent=jatuh.length.toLocaleString('id-ID');
-  root.querySelector('#rhTunggakan').textContent=tunggakan.length.toLocaleString('id-ID');
-  root.querySelector('#rhMgb').textContent=mgbHariIni.length.toLocaleString('id-ID');
-  const detail=[...jatuh.map(x=>({kind:'Jatuh Tempo Lainnya',data:x.data})),...tunggakan.map(x=>({kind:'Tunggakan Lainnya',data:x.data})),...mgbHariIni.map(x=>({kind:'Jatuh Tempo MGB',data:x.data}))];
-  body.innerHTML=detail.map(x=>'<tr><td><b>'+esc(x.kind)+'</b></td><td>'+esc(x.data?.nama||'—')+'</td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td></tr>').join('')||'<tr><td colspan="4">Tidak ada data jatuh tempo atau tunggakan untuk hari ini.</td></tr>';
-  root.querySelector('#rhFoot').textContent='Total '+detail.length.toLocaleString('id-ID')+' data untuk '+dateId(now)+'. Semua data dibatasi pada cabang aktif.';
+  const render=()=>{
+   const date=$('#rhDate').value,product=$('#rhProduct').value;
+   if(!date){body.innerHTML='<tr><td colspan="4">Silakan pilih tanggal.</td></tr>';return}
+   const jatuh=product!=='mgb'?jatuhRows.filter(x=>lainnya(x)&&isDate(x,date)):[];
+   const tunggakan=product!=='mgb'?tunggakanRows.filter(x=>lainnya(x)&&isDate(x,date)):[];
+   const mgbHariIni=product!=='lainnya'?jatuhRows.filter(x=>mgb(x)&&isDate(x,date)):[];
+   $('#rhJatuh').textContent=jatuh.length.toLocaleString('id-ID');
+   $('#rhTunggakan').textContent=tunggakan.length.toLocaleString('id-ID');
+   $('#rhMgb').textContent=mgbHariIni.length.toLocaleString('id-ID');
+   $('#rhJatuhCard').hidden=product==='mgb';
+   $('#rhTunggakanCard').hidden=product==='mgb';
+   $('#rhMgbCard').hidden=product==='lainnya';
+   const detail=[...jatuh.map(x=>({kind:'Jatuh Tempo Lainnya',data:x.data})),...tunggakan.map(x=>({kind:'Tunggakan Lainnya',data:x.data})),...mgbHariIni.map(x=>({kind:'Jatuh Tempo MGB',data:x.data}))];
+   body.innerHTML=detail.map(x=>'<tr><td><b>'+esc(x.kind)+'</b></td><td>'+esc(x.data?.nama||'—')+'</td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td></tr>').join('')||'<tr><td colspan="4">Tidak ada data untuk tanggal dan kelompok yang dipilih.</td></tr>';
+   const groupName=product==='all'?'MGB dan Lain-lainnya':product==='mgb'?'MGB':'Lain-lainnya';
+   $('#rhListTitle').textContent='Daftar '+groupName+' · '+dateId(date);
+   $('#rhFoot').textContent='Total '+detail.length.toLocaleString('id-ID')+' data · '+groupName+' · '+dateId(date)+'. Data dibatasi pada cabang aktif.';
+  };
+  $('#rhDate').addEventListener('change',render);
+  $('#rhProduct').addEventListener('change',render);
+  render();
  }catch(error){
   body.innerHTML='<tr><td colspan="4">'+esc(error.message||String(error))+'</td></tr>';
-  root.querySelector('#rhFoot').textContent='Ringkasan gagal dimuat dari data Pembiayaan.';
+  $('#rhFoot').textContent='Ringkasan gagal dimuat dari data Pembiayaan.';
  }
 }
 
