@@ -5,6 +5,69 @@ const dateId = v => v ? new Date(String(v).slice(0,10)+'T00:00:00').toLocaleDate
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const cardStyle = `<style>
 .reminder-home{display:grid;gap:16px}.reminder-home-card{background:#fff;border:1px solid #e2ebe4;border-radius:16px;padding:18px;box-shadow:0 8px 24px #173b2810}.reminder-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.reminder-home-stat{background:#f4faf6;border:1px solid #e0ece3;border-radius:12px;padding:14px}.reminder-home-stat small{display:block;color:#718178;font-weight:700}.reminder-home-stat strong{display:block;color:#14573b;font-size:26px;margin-top:5px}.reminder-home-muted{font-size:13px;color:#718178;line-height:1.5}.reminder-home-table{width:100%;border-collapse:collapse;min-width:760px}.reminder-home-table th,.reminder-home-table td{padding:10px;border-bottom:1px solid #e7eee8;text-align:left;font-size:13px}.reminder-home-table th{background:#f3f8f4;color:#496452}.reminder-home-scroll{overflow:auto}.excel-tabs{display:flex;gap:22px;flex-wrap:wrap;margin:14px 0 18px;border-bottom:1px solid #dfe8e1}.excel-tabs button{background:transparent;color:#5d6b62;border-radius:0;padding:12px 5px;border-bottom:3px solid transparent}.excel-tabs button.active{background:transparent;color:#16845a;border-bottom-color:#27a16c}.excel-tabs button:disabled{opacity:.45;cursor:not-allowed}.excel-page-nav{display:flex;flex-direction:column;gap:6px;width:100%;max-width:190px;padding:10px;margin:12px 0;background:#f0f8f2;border:1px solid #dcebe0;border-radius:13px}.excel-page-nav button{background:transparent!important;color:#315b43!important;text-align:left;border-radius:9px;padding:12px 13px}.excel-page-nav button.active{background:#d5efdf!important;color:#104b32!important;box-shadow:inset 3px 0 #229b78}.excel-page-nav .eyebrow{padding:4px 8px}.excel-note{padding:12px;border-radius:10px;background:#eef7f0;color:#24583b;margin:12px 0;line-height:1.5}.excel-config-field{display:block;font-size:12px;font-weight:700;color:#42574a;margin:5px 0 10px}.excel-config-field input{display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid #dce6de;border-radius:9px;margin-top:5px;background:#fbfdfb;font:14px Arial}.excel-note.error{background:#fff0ed;color:#913d2f}.excel-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.excel-field{display:block;font-weight:bold;font-size:12px;color:#42574a;margin:12px 0}.excel-field select,.excel-field textarea,.excel-field input{display:block;width:100%;padding:11px;border:1px solid #dce6de;border-radius:9px;margin-top:6px;background:#fbfdfb;font:14px Arial}.excel-table{width:100%;border-collapse:collapse;min-width:850px}.excel-table th,.excel-table td{padding:9px;border-bottom:1px solid #e7eee8;text-align:left;font-size:12px;white-space:nowrap}.excel-table th{background:#f3f8f4;color:#496452}.excel-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.excel-actions button{min-height:42px}.excel-delete-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.excel-delete-tools button{min-height:40px}.excel-row-check{width:38px;text-align:center!important}.excel-row-check input{width:18px;height:18px;vertical-align:middle}.excel-delete-confirm{padding:12px;border:1px solid #f0d2ce;border-radius:10px;background:#fff7f5;color:#873b32;margin:10px 0}.excel-preview{max-height:360px;overflow:auto}.excel-muted{color:#718178;font-size:13px;line-height:1.5}@media(max-width:650px){.reminder-home-grid,.excel-grid{grid-template-columns:1fr}.reminder-home-card{padding:14px}.excel-actions{flex-direction:column}.excel-actions button{width:100%}}
+/* Polesan visual responsif */
+.reminder-home{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#20372b;gap:14px}
+.reminder-home-card{border:1px solid #e2ece5;border-radius:18px;padding:18px;background:linear-gradient(155deg,#fff 0%,#fbfefc 100%);box-shadow:0 7px 24px rgba(26,74,48,.07);min-width:0}
+.reminder-home-card h2{font-size:clamp(21px,2vw,27px);letter-spacing:-.65px;color:#174b34;margin:5px 0 7px}
+.reminder-home-card h3{font-size:17px;letter-spacing:-.25px;color:#214b36;margin:4px 0 8px}
+.reminder-home .eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:1.35px;font-weight:800;color:#26815a;background:#eaf6ee;border:1px solid #d8ecdf;border-radius:30px;padding:6px 10px}
+.reminder-home-muted,.excel-muted{color:#718176;line-height:1.55}
+.reminder-home-card:first-child{background:radial-gradient(ellipse at 100% 0%,rgba(184,226,196,.38),transparent 48%),linear-gradient(145deg,#fff 0%,#f6fbf7 100%);border-color:#dcebe0}
+#excelBranch{border:1px solid #d7e5da;border-radius:11px;background:#fff;color:#294a36;padding:11px 12px;font-size:14px;outline:none;box-shadow:0 2px 5px rgba(30,75,49,.04)}
+.excel-tabs{gap:7px;margin:12px 0 13px;border:0;background:#edf5ef;padding:5px;border-radius:13px}
+.excel-tabs button{flex:1;border:0!important;border-radius:9px!important;padding:10px 14px!important;font-weight:750;color:#65786a!important;transition:background .18s,box-shadow .18s}
+.excel-tabs button.active{background:#fff!important;color:#17623f!important;box-shadow:0 2px 8px rgba(32,83,52,.12)!important}
+.excel-actions{gap:9px;margin:10px 0}
+.excel-actions button,.excel-delete-tools button{border-radius:10px!important;font-weight:700;letter-spacing:.05px;transition:transform .15s,box-shadow .15s}
+.excel-actions button:not(.secondary),#excelDeleteSelected,#excelConfirmDelete{background:linear-gradient(135deg,#168454,#0f6843)!important;box-shadow:0 4px 10px rgba(20,121,77,.17)}
+.excel-actions button.secondary,.excel-delete-tools button.secondary{background:#f3f8f4!important;border:1px solid #dce9df!important;color:#315c42!important}
+.excel-actions button:hover,.excel-delete-tools button:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(30,75,49,.12)}
+#excelUpload{padding:11px 18px!important}#excelHelp{margin:4px 0 0}#excelStatus{border-radius:12px}
+.excel-delete-tools{padding:9px;background:#f5f9f6;border:1px solid #e6eee8;border-radius:13px;margin:8px 0 12px}
+.excel-delete-tools button{padding:9px 13px!important}
+.excel-delete-confirm{border-radius:13px;box-shadow:0 5px 16px rgba(128,56,44,.07)}
+.excel-table{border-collapse:separate;border-spacing:0;min-width:780px}
+.excel-table th{position:sticky;top:0;z-index:1;background:#edf6ef;color:#315d42;font-size:11px;text-transform:uppercase;letter-spacing:.45px}
+.excel-table td{background:#fff;color:#34483a;font-size:12px}
+.excel-table tbody tr:nth-child(even) td{background:#f9fcfa}
+.excel-table tbody tr:hover td{background:#eff8f1}
+.excel-table th,.excel-table td{padding:11px 12px;border-bottom:1px solid #e9f0eb}
+.excel-preview,.reminder-home-scroll{border:1px solid #e5eee7;border-radius:12px}
+.excel-preview{background:#fff}
+.excel-config-field input,.excel-field select,.excel-field textarea,.excel-field input{border-color:#dbe8de;border-radius:10px;background:#fff}
+.excel-note{border:1px solid #dceee1;border-radius:12px}.excel-note.error{border-color:#f4d9d3}
+@media(min-width:1000px){
+ .reminder-home{height:calc(100dvh - 220px);min-height:500px;max-height:900px;overflow:hidden;grid-template-columns:minmax(290px,.72fr) minmax(0,1.55fr);grid-template-rows:repeat(6,minmax(0,1fr));align-items:stretch}
+ .reminder-home>section:first-child{grid-column:1;grid-row:1;align-self:stretch;overflow:auto}
+ .reminder-home>section:nth-child(2){grid-column:1;grid-row:2 / span 2;max-height:100%;overflow:auto}
+ .reminder-home>section:nth-child(3){grid-column:1;grid-row:4;max-height:100%;overflow:auto}
+ .reminder-home>section:nth-child(4){grid-column:1;grid-row:5 / span 2;max-height:100%;overflow:auto}
+ .reminder-home>section:last-child{grid-column:2;grid-row:1 / span 6;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+ .reminder-home>section:last-child .reminder-home-scroll{flex:1;min-height:0;max-height:none;overflow:auto}
+ .reminder-home>section:last-child #excelCount{margin:5px 0 8px}
+ .reminder-home>section:last-child .excel-delete-tools{flex-shrink:0}
+ .reminder-home>section:last-child .excel-table{min-width:760px}
+ .reminder-home>section:first-child .excel-actions{gap:7px}
+ .reminder-home>section:first-child .excel-actions button{font-size:12px;padding:10px 11px}
+}
+@media(max-width:999px){
+ .reminder-home{height:auto;min-height:0;max-height:none;overflow:visible;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+ .reminder-home>section:first-child,.reminder-home>section:nth-child(2),.reminder-home>section:nth-child(3),.reminder-home>section:nth-child(4),.reminder-home>section:last-child{grid-column:1;grid-row:auto;max-height:none;overflow:visible}
+ .reminder-home-card{padding:16px;border-radius:15px}
+ .reminder-home-scroll{max-width:100%;overflow:auto}
+ .excel-table{min-width:780px}
+ .excel-delete-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .excel-delete-tools button{width:100%}
+}
+@media(max-width:520px){
+ .reminder-home{gap:11px}.reminder-home-card{padding:14px}
+ .reminder-home-card h2{font-size:22px}.reminder-home-card h3{font-size:16px}
+ .reminder-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .reminder-home-stat{padding:11px}.reminder-home-stat strong{font-size:22px}
+ .excel-tabs button{padding:10px 7px!important}
+ .excel-delete-tools{grid-template-columns:1fr 1fr}
+ .excel-actions{flex-direction:column}.excel-actions button{width:100%}
+}
 </style>`;
 
 export async function renderDashboard(db,root,user,branch){
