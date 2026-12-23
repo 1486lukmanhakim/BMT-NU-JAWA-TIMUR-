@@ -190,7 +190,7 @@ export async function renderDashboard(db,root,user,branch){
    // Dashboard menampilkan data berdasarkan angka hari jatuh tempo saja.
    // Bulan dan tahun tidak menjadi syarat pencocokan pada Dashboard.
    const dueDay=x=>{
-    const raw=String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10),m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    const raw=String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10),m=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     return m?m[3]:'';
    };
    const isDate=(x,date)=>dueDay(x)===String(date).slice(8,10);
