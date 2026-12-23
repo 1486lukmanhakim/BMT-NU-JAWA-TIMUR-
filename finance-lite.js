@@ -1,35 +1,370 @@
 import { renderBranchSettings } from './finance.js';
-import { renderReminderMembers } from './reminder.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateId = v => v ? new Date(String(v).slice(0,10)+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}) : '—';
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const cardStyle = `<style>
-.reminder-home{display:grid;gap:16px}.reminder-home-card{background:#fff;border:1px solid #e2ebe4;border-radius:16px;padding:18px;box-shadow:0 8px 24px #173b2810}.reminder-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.reminder-home-stat{background:#f4faf6;border:1px solid #e0ece3;border-radius:12px;padding:14px}.reminder-home-stat small{display:block;color:#718178;font-weight:700}.reminder-home-stat strong{display:block;color:#14573b;font-size:26px;margin-top:5px}.reminder-home-muted{font-size:13px;color:#718178;line-height:1.5}.reminder-home-table{width:100%;border-collapse:collapse;min-width:520px}.reminder-home-table th,.reminder-home-table td{padding:10px;border-bottom:1px solid #e7eee8;text-align:left;font-size:13px}.reminder-home-table th{background:#f3f8f4;color:#496452}.reminder-home-scroll{overflow:auto}@media(max-width:650px){.reminder-home-grid{grid-template-columns:1fr}.reminder-home-card{padding:14px}}
+.reminder-home{display:grid;gap:16px}.reminder-home-card{background:#fff;border:1px solid #e2ebe4;border-radius:16px;padding:18px;box-shadow:0 8px 24px #173b2810}.reminder-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.reminder-home-stat{background:#f4faf6;border:1px solid #e0ece3;border-radius:12px;padding:14px}.reminder-home-stat small{display:block;color:#718178;font-weight:700}.reminder-home-stat strong{display:block;color:#14573b;font-size:26px;margin-top:5px}.reminder-home-muted{font-size:13px;color:#718178;line-height:1.5}.reminder-home-table{width:100%;border-collapse:collapse;min-width:760px}.reminder-home-table th,.reminder-home-table td{padding:10px;border-bottom:1px solid #e7eee8;text-align:left;font-size:13px}.reminder-home-table th{background:#f3f8f4;color:#496452}.reminder-home-scroll{overflow:auto}.excel-tabs{display:flex;gap:22px;flex-wrap:wrap;margin:14px 0 18px;border-bottom:1px solid #dfe8e1}.excel-tabs button{background:transparent;color:#5d6b62;border-radius:0;padding:12px 5px;border-bottom:3px solid transparent}.excel-tabs button.active{background:transparent;color:#16845a;border-bottom-color:#27a16c}.excel-tabs button:disabled{opacity:.45;cursor:not-allowed}.excel-page-nav{display:flex;flex-direction:column;gap:6px;width:100%;max-width:190px;padding:10px;margin:12px 0;background:#f0f8f2;border:1px solid #dcebe0;border-radius:13px}.excel-page-nav button{background:transparent!important;color:#315b43!important;text-align:left;border-radius:9px;padding:12px 13px}.excel-page-nav button.active{background:#d5efdf!important;color:#104b32!important;box-shadow:inset 3px 0 #229b78}.excel-page-nav .eyebrow{padding:4px 8px}.excel-note{padding:12px;border-radius:10px;background:#eef7f0;color:#24583b;margin:12px 0;line-height:1.5}.excel-config-field{display:block;font-size:12px;font-weight:700;color:#42574a;margin:5px 0 10px}.excel-config-field input{display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid #dce6de;border-radius:9px;margin-top:5px;background:#fbfdfb;font:14px Arial}.excel-note.error{background:#fff0ed;color:#913d2f}.excel-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.excel-field{display:block;font-weight:bold;font-size:12px;color:#42574a;margin:12px 0}.excel-field select,.excel-field textarea,.excel-field input{display:block;width:100%;padding:11px;border:1px solid #dce6de;border-radius:9px;margin-top:6px;background:#fbfdfb;font:14px Arial}.excel-table{width:100%;border-collapse:collapse;min-width:850px}.excel-table th,.excel-table td{padding:9px;border-bottom:1px solid #e7eee8;text-align:left;font-size:12px;white-space:nowrap}.excel-table th{background:#f3f8f4;color:#496452}.excel-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.excel-actions button{min-height:42px}.excel-delete-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.excel-delete-tools button{min-height:40px}.excel-row-check{width:38px;text-align:center!important}.excel-row-check input{width:18px;height:18px;vertical-align:middle}.excel-delete-confirm{padding:12px;border:1px solid #f0d2ce;border-radius:10px;background:#fff7f5;color:#873b32;margin:10px 0}.excel-preview{max-height:360px;overflow:auto}.excel-muted{color:#718178;font-size:13px;line-height:1.5}@media(max-width:650px){.reminder-home-grid,.excel-grid{grid-template-columns:1fr}.reminder-home-card{padding:14px}.excel-actions{flex-direction:column}.excel-actions button{width:100%}}
+/* Polesan visual responsif */
+.reminder-home{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#20372b;gap:14px}
+.reminder-home-card{border:1px solid #e2ece5;border-radius:18px;padding:18px;background:linear-gradient(155deg,#fff 0%,#fbfefc 100%);box-shadow:0 7px 24px rgba(26,74,48,.07);min-width:0}
+.reminder-home-card h2{font-size:clamp(21px,2vw,27px);letter-spacing:-.65px;color:#174b34;margin:5px 0 7px}
+.reminder-home-card h3{font-size:17px;letter-spacing:-.25px;color:#214b36;margin:4px 0 8px}
+.reminder-home .eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:1.35px;font-weight:800;color:#26815a;background:#eaf6ee;border:1px solid #d8ecdf;border-radius:30px;padding:6px 10px}
+.reminder-home-muted,.excel-muted{color:#718176;line-height:1.55}
+.reminder-home-card:first-child{background:radial-gradient(ellipse at 100% 0%,rgba(184,226,196,.38),transparent 48%),linear-gradient(145deg,#fff 0%,#f6fbf7 100%);border-color:#dcebe0}
+#excelBranch{border:1px solid #d7e5da;border-radius:11px;background:#fff;color:#294a36;padding:11px 12px;font-size:14px;outline:none;box-shadow:0 2px 5px rgba(30,75,49,.04)}
+.excel-tabs{gap:7px;margin:12px 0 13px;border:0;background:#edf5ef;padding:5px;border-radius:13px}
+.excel-tabs button{flex:1;border:0!important;border-radius:9px!important;padding:10px 14px!important;font-weight:750;color:#65786a!important;transition:background .18s,box-shadow .18s}
+.excel-tabs button.active{background:#fff!important;color:#17623f!important;box-shadow:0 2px 8px rgba(32,83,52,.12)!important}
+.excel-actions{gap:9px;margin:10px 0}
+.excel-actions button,.excel-delete-tools button{border-radius:10px!important;font-weight:700;letter-spacing:.05px;transition:transform .15s,box-shadow .15s}
+.excel-actions button:not(.secondary),#excelDeleteSelected,#excelConfirmDelete{background:linear-gradient(135deg,#168454,#0f6843)!important;box-shadow:0 4px 10px rgba(20,121,77,.17)}
+.excel-actions button.secondary,.excel-delete-tools button.secondary{background:#f3f8f4!important;border:1px solid #dce9df!important;color:#315c42!important}
+.excel-actions button:hover,.excel-delete-tools button:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(30,75,49,.12)}
+#excelUpload{padding:11px 18px!important}#excelHelp{margin:4px 0 0}#excelStatus{border-radius:12px}
+.excel-delete-tools{padding:9px;background:#f5f9f6;border:1px solid #e6eee8;border-radius:13px;margin:8px 0 12px}
+.excel-delete-tools button{padding:9px 13px!important}
+.excel-delete-confirm{border-radius:13px;box-shadow:0 5px 16px rgba(128,56,44,.07)}
+.excel-table{border-collapse:separate;border-spacing:0;min-width:780px}
+.excel-table th{position:sticky;top:0;z-index:1;background:#edf6ef;color:#315d42;font-size:11px;text-transform:uppercase;letter-spacing:.45px}
+.excel-table td{background:#fff;color:#34483a;font-size:12px}
+.excel-table tbody tr:nth-child(even) td{background:#f9fcfa}
+.excel-table tbody tr:hover td{background:#eff8f1}
+.excel-table th,.excel-table td{padding:11px 12px;border-bottom:1px solid #e9f0eb}
+.excel-preview,.reminder-home-scroll{border:1px solid #e5eee7;border-radius:12px}
+.excel-preview{background:#fff}
+.excel-config-field input,.excel-field select,.excel-field textarea,.excel-field input{border-color:#dbe8de;border-radius:10px;background:#fff}
+.excel-note{border:1px solid #dceee1;border-radius:12px}.excel-note.error{border-color:#f4d9d3}
+
+/* Konfigurasi dan format pesan tampil sebagai modal, bukan panel di alur halaman */
+#excelConfigCard:not([hidden]),#excelTemplateCard:not([hidden]){
+ display:block!important;position:fixed!important;z-index:10050!important;
+ top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;
+ width:min(820px,calc(100vw - 36px))!important;
+ max-width:calc(100vw - 36px)!important;
+ max-height:calc(100dvh - 36px)!important;
+ overflow:auto!important;overscroll-behavior:contain;
+ background:#fff!important;border:1px solid #dce9df!important;
+ border-radius:18px!important;padding:22px!important;
+ box-shadow:0 0 0 100vmax rgba(13,31,21,.58),0 22px 70px rgba(0,0,0,.28)!important;
+}
+#excelConfigCard:not([hidden]) h3,#excelTemplateCard:not([hidden]) h3{margin-top:8px}
+#excelConfigCard:not([hidden]),#excelTemplateCard:not([hidden]){position:fixed!important}
+#excelConfigCard .excel-modal-close,#excelTemplateCard .excel-modal-close{position:sticky;top:0;float:right;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;margin:-8px -8px 4px 12px;border:1px solid #dce8df;border-radius:50%;background:#f4f8f5;color:#315b43;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(20,60,35,.1)}
+#excelConfigCard .excel-modal-close:hover,#excelTemplateCard .excel-modal-close:hover{background:#e5f2e9;color:#145c3a}
+#excelConfigCard:not([hidden]) .excel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){
+ #excelConfigCard:not([hidden]),#excelTemplateCard:not([hidden]){
+  width:calc(100vw - 24px)!important;max-width:calc(100vw - 24px)!important;
+  max-height:calc(100dvh - 24px)!important;padding:16px!important;border-radius:15px!important
+ }
+ #excelConfigCard:not([hidden]) .excel-grid{grid-template-columns:1fr}
+}
+
+/* Tata letak ringkas: hindari panel terpotong dan scrollbar bersarang */
+@media(min-width:1000px){
+ .reminder-home{height:auto;min-height:0;max-height:none;overflow:visible;grid-template-columns:minmax(250px,.78fr) minmax(0,1.55fr);grid-auto-rows:max-content;align-items:start;gap:14px}
+ .reminder-home>section:first-child{grid-column:1;grid-row:1;overflow:visible;max-height:none}
+ .reminder-home>section:nth-child(2){grid-column:1;grid-row:2;overflow:visible;max-height:none}
+ .reminder-home>section:nth-child(3){grid-column:1 / -1;grid-row:3;overflow:visible;max-height:none}
+ .reminder-home>section:nth-child(4){grid-column:1;grid-row:4;overflow:visible;max-height:none}
+ .reminder-home>section:last-child{grid-column:2;grid-row:1 / span 2;min-width:0;min-height:0;display:block;overflow:visible}
+ .reminder-home>section:last-child .reminder-home-scroll{max-height:none;overflow:visible;min-width:0}
+ .reminder-home>section:last-child .excel-table{width:100%;min-width:0;table-layout:fixed}
+ .reminder-home>section:last-child .excel-table th,.reminder-home>section:last-child .excel-table td{padding:8px 7px;font-size:10px;white-space:normal;overflow-wrap:anywhere}
+ .reminder-home-card{padding:15px}
+ .excel-field{margin:8px 0}
+ .excel-actions{gap:7px}
+ .excel-actions button{font-size:12px;padding:9px 10px}
+}
+@media(max-width:999px){
+ .reminder-home{height:auto;min-height:0;max-height:none;overflow:visible;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+ .reminder-home>section:first-child,.reminder-home>section:nth-child(2),.reminder-home>section:nth-child(3),.reminder-home>section:nth-child(4),.reminder-home>section:last-child{grid-column:1;grid-row:auto;max-height:none;overflow:visible}
+ .reminder-home-card{padding:16px;border-radius:15px}
+ .reminder-home-scroll{max-width:100%;overflow-x:auto;overflow-y:visible}
+ .excel-table{min-width:780px}
+ .excel-delete-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .excel-delete-tools button{width:100%}
+}
+@media(max-width:520px){
+ .reminder-home{gap:11px}.reminder-home-card{padding:14px}
+ .reminder-home-card h2{font-size:22px}.reminder-home-card h3{font-size:16px}
+ .reminder-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .reminder-home-stat{padding:11px}.reminder-home-stat strong{font-size:22px}
+ .excel-tabs button{padding:10px 7px!important}
+ .excel-delete-tools{grid-template-columns:1fr 1fr}
+ .excel-actions{flex-direction:column}.excel-actions button{width:100%}
+}
 </style>`;
 
 export async function renderDashboard(db,root,user,branch){
- const branchId=branch?.id;
- root.innerHTML=cardStyle+'<div class="reminder-home"><section class="reminder-home-card"><div class="eyebrow">RINGKASAN PENGINGAT</div><h2>Pengingat Jatuh Tempo</h2><p class="reminder-home-muted">Ringkasan anggota pengingat pada cabang '+esc(branch?.nama||'aktif')+'. Data anggota dokumen tetap tersimpan terpisah.</p><div class="reminder-home-grid"><div class="reminder-home-stat"><small>TOTAL ANGGOTA</small><strong id="rhTotal">—</strong></div><div class="reminder-home-stat"><small>SUDAH JATUH TEMPO</small><strong id="rhLate">—</strong></div><div class="reminder-home-stat"><small>JATUH TEMPO 7 HARI</small><strong id="rhSoon">—</strong></div></div></section><section class="reminder-home-card"><h3>Jatuh tempo terdekat</h3><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Nama</th><th>Nomor HP</th><th>Tanggal jatuh tempo</th></tr></thead><tbody id="rhRows"><tr><td colspan="3">Memuat data…</td></tr></tbody></table></div></section></div>';
- const {data,error}=await db.from('pengingat_anggota').select('nama,nomor_hp,tanggal_jatuh_tempo').eq('cabang_id',branchId).order('tanggal_jatuh_tempo');
- if(error){root.querySelector('#rhRows').innerHTML='<tr><td colspan="3">'+esc(error.message)+'</td></tr>';return}
- const rows=data||[],now=today(),limit=new Date(now+'T00:00:00');limit.setDate(limit.getDate()+7);const end=limit.toISOString().slice(0,10);
- root.querySelector('#rhTotal').textContent=rows.length.toLocaleString('id-ID');
- root.querySelector('#rhLate').textContent=rows.filter(x=>x.tanggal_jatuh_tempo<now).length.toLocaleString('id-ID');
- root.querySelector('#rhSoon').textContent=rows.filter(x=>x.tanggal_jatuh_tempo>=now&&x.tanggal_jatuh_tempo<=end).length.toLocaleString('id-ID');
- root.querySelector('#rhRows').innerHTML=rows.slice(0,20).map(x=>'<tr><td><b>'+esc(x.nama)+'</b></td><td>'+esc(x.nomor_hp)+'</td><td>'+dateId(x.tanggal_jatuh_tempo)+'</td></tr>').join('')||'<tr><td colspan="3">Belum ada data anggota pengingat.</td></tr>';
+ const branchId=branch?.id,initialDate=today();
+ root.innerHTML=cardStyle+`
+ <style>
+ .rh-quota{display:flex;align-items:center;justify-content:space-between;gap:14px;background:linear-gradient(130deg,#eaf7ee,#f7fbf8);border:1px solid #d7eadc;border-radius:14px;padding:14px 16px;margin-top:14px}
+ .rh-quota strong{display:block;font-size:25px;letter-spacing:-.5px;color:#145b3b;margin-top:3px}
+ .rh-quota button,.rh-action{border:1px solid #d9e8dd!important;background:#f6faf7!important;color:#245a3b!important;border-radius:9px!important;padding:8px 10px!important;font-weight:750!important;cursor:pointer}
+ .rh-actions{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:205px}
+ .rh-actions .rh-action{width:100%;min-height:44px;min-width:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;padding:10px 12px!important}
+ .rh-actions .rh-send{background:#e9f5ed!important;color:#17613d!important}
+ .rh-actions .rh-promise{background:#fff7e8!important;color:#855514!important;border-color:#f0e1c1!important}
+ .rh-actions .rh-contact{background:#edf5ff!important;color:#245b9b!important;border-color:#dce9f8!important;text-decoration:none}
+ .rh-modal[hidden]{display:none}.rh-modal{position:fixed;z-index:10060;inset:0;background:#10251bb8;display:grid;place-items:center;padding:18px}
+ .rh-modal-card{width:min(420px,100%);background:#fff;border-radius:17px;padding:20px;box-shadow:0 20px 70px #0004}
+ .rh-modal-card input{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #dce8df;border-radius:10px;margin:8px 0 14px}
+ .rh-modal-actions{display:flex;gap:8px}.rh-modal-actions button{flex:1;min-height:42px;border-radius:9px;border:1px solid #dce8df;font-weight:700}
+ @media(max-width:650px){.rh-quota{align-items:flex-start}.rh-actions{min-width:0}.rh-actions .rh-action{font-size:11px;padding:7px!important}.reminder-home-table{min-width:920px}}
+ </style>
+ <div class="reminder-home">
+  <section class="reminder-home-card">
+   <div class="eyebrow">RINGKASAN PENGINGAT</div><h2>Aktivitas Pengingat</h2>
+   <p class="reminder-home-muted">Ringkasan khusus cabang <b>${esc(branch?.nama||'aktif')}</b>. Pilih tanggal dan kelompok data untuk melihat aktivitas yang diperlukan.</p>
+   <div class="excel-grid" style="align-items:end"><label class="excel-field">Pilih tanggal<input id="rhDate" type="date" value="${initialDate}"></label><label class="excel-field">Kelompok data<select id="rhProduct"><option value="all">Keduanya</option><option value="mgb">MGB</option><option value="lainnya">Lain-lainnya</option></select></label></div>
+   <div class="reminder-home-grid"><div class="reminder-home-stat" id="rhJatuhCard"><small>JATUH TEMPO LAIN-LAINNYA</small><strong id="rhJatuh">—</strong></div><div class="reminder-home-stat" id="rhTunggakanCard"><small>TUNGGAKAN LAIN-LAINNYA</small><strong id="rhTunggakan">—</strong></div><div class="reminder-home-stat" id="rhMgbCard"><small>JATUH TEMPO MGB</small><strong id="rhMgb">—</strong></div></div>
+   <div class="rh-quota"><div><small style="font-weight:800;color:#557361">SISA KUOTA FONNTE · ${esc(branch?.nama||'CABANG AKTIF')}</small><strong id="rhQuota">Memuat…</strong><span class="reminder-home-muted" id="rhQuotaInfo">Mengambil kuota khusus cabang ini</span></div><button type="button" id="rhRefreshQuota" aria-label="Perbarui kuota">↻ Perbarui</button></div>
+   <p class="reminder-home-muted" style="margin-bottom:0">Kuota diambil menggunakan token Fonnte cabang ini. Kuota cabang lain tidak digabungkan.</p>
+  </section>
+  <section class="reminder-home-card">
+   <h3 id="rhListTitle">Daftar yang perlu diperhatikan</h3>
+   <div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Aksi</th><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr></thead><tbody id="rhRows"><tr><td colspan="7">Memuat data…</td></tr></tbody></table></div>
+   <p class="reminder-home-muted" id="rhFoot">Memuat ringkasan…</p>
+  </section>
+ </div>
+ <div class="rh-modal" id="rhPromiseModal" hidden><div class="rh-modal-card"><h3>Catat Janji Bayar</h3><p id="rhPromiseName" class="reminder-home-muted"></p><label class="excel-field">Tanggal janji bayar<input id="rhPromiseDate" type="date"></label><div class="rh-modal-actions"><button type="button" id="rhPromiseSave">Simpan Janji</button><button type="button" id="rhPromiseCancel">Batal</button></div></div></div>`;
+ const $=s=>root.querySelector(s),body=$('#rhRows');
+ if(!branchId){body.innerHTML='<tr><td colspan="7">Cabang aktif belum dipilih.</td></tr>';return}
+ let quotaTimer=null,promiseTarget=null,quotaBusy=false;
+ const formatQuota=v=>{if(v===null||v===undefined||v==='')return 'Belum tersedia';const n=Number(v);return Number.isFinite(n)?n.toLocaleString('id-ID'):String(v)};
+ async function refreshQuota(schedule=true){
+  if(quotaBusy)return;quotaBusy=true;
+  const button=$('#rhRefreshQuota'),value=$('#rhQuota'),info=$('#rhQuotaInfo');
+  button.disabled=true;value.textContent='Memeriksa…';info.textContent='Meminta data kuota dari Fonnte cabang '+(branch?.nama||'aktif')+'…';
+  try{
+   const {data,error}=await db.rpc('ambil_kuota_fonnte',{p_cabang_id:branchId});
+   if(error)throw error;
+   if(!data?.ok){value.textContent='Tidak tersedia';info.textContent=data?.message||'Fonnte belum aktif pada cabang ini.'}
+   else{
+    value.textContent=formatQuota(data.sisa_kuota);
+    info.textContent=data.refreshing?'Permintaan pembaruan sedang diproses. Kuota ditampilkan dari cache cabang ini.':'Kuota cabang berhasil diperiksa.';
+   }
+  }catch(error){value.textContent='Gagal diperbarui';info.textContent=error.message||'Tidak dapat menghubungi Fonnte.'}
+  finally{button.disabled=false;quotaBusy=false}
+  if(quotaTimer)clearTimeout(quotaTimer);
+  if(schedule)quotaTimer=setTimeout(()=>refreshQuota(false),65000);
+ }
+ async function readCategory(kategori){
+  const all=[];
+  for(let offset=0;;offset+=1000){const page=await db.from('pengingat_excel_lainnya').select('id,data,kategori').eq('cabang_id',branchId).eq('kategori',kategori).range(offset,offset+999);if(page.error)throw page.error;all.push(...(page.data||[]));if(!page.data||page.data.length<1000)break}
+  return all;
+ }
+ try{
+  const [jatuhRows,tunggakanRows,history]=await Promise.all([readCategory('jatuh_tempo'),readCategory('tunggakan'),db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,failed_reason').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(3000)]);
+  const lastReminder=new Map();(history.data||[]).forEach(x=>{if(x.source_row_id&&!lastReminder.has(x.source_row_id))lastReminder.set(x.source_row_id,x)});
+  const isDate=(x,date)=>String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10)===date;
+  const lainnya=x=>(x?.data?._produk||'lainnya')==='lainnya',mgb=x=>x?.data?._produk==='mgb';
+  const render=()=>{
+   const date=$('#rhDate').value,product=$('#rhProduct').value;
+   if(!date){body.innerHTML='<tr><td colspan="7">Silakan pilih tanggal.</td></tr>';return}
+   const jatuh=product!=='mgb'?jatuhRows.filter(x=>lainnya(x)&&isDate(x,date)):[];
+   const tunggakan=product!=='mgb'?tunggakanRows.filter(x=>lainnya(x)&&isDate(x,date)):[];
+   const mgbHariIni=product!=='lainnya'?jatuhRows.filter(x=>mgb(x)&&isDate(x,date)):[];
+   $('#rhJatuh').textContent=jatuh.length.toLocaleString('id-ID');$('#rhTunggakan').textContent=tunggakan.length.toLocaleString('id-ID');$('#rhMgb').textContent=mgbHariIni.length.toLocaleString('id-ID');
+   $('#rhJatuhCard').hidden=product==='mgb';$('#rhTunggakanCard').hidden=product==='mgb';$('#rhMgbCard').hidden=product==='lainnya';
+   const detail=[...jatuh.map(x=>({id:x.id,kind:'Jatuh Tempo Lainnya',kategori:'jatuh_tempo',data:x.data})),...tunggakan.map(x=>({id:x.id,kind:'Tunggakan Lainnya',kategori:'tunggakan',data:x.data})),...mgbHariIni.map(x=>({id:x.id,kind:'Jatuh Tempo MGB',kategori:'jatuh_tempo',data:x.data}))];
+   body.innerHTML=detail.map(x=>{
+    const h=lastReminder.get(x.id),st=h?.status||'belum',label=st==='dibaca'?'✓✓ Dibaca':st==='sampai'?'✓✓ Diterima':st==='terkirim'?'✓ Terkirim':st==='gagal'?'Gagal':st==='pending'?'Menunggu':'Belum diingatkan';
+    const color=st==='dibaca'?'#1677df':st==='sampai'||st==='terkirim'?'#66736c':st==='gagal'?'#b42318':'#68796f';
+    const last=h?.sent_at||h?.created_at,phone=String(x.data?.nomor_hp||'').replace(/\D/g,'');
+    const wa=phone?(phone.startsWith('0')?'62'+phone.slice(1):phone.startsWith('62')?phone:'62'+phone):'';
+    return '<tr><td><div class="rh-actions"><button type="button" class="rh-action rh-send" data-rh-send="'+esc(x.id)+'">Ingatkan</button><button type="button" class="rh-action rh-promise" data-rh-promise="'+esc(x.id)+'">Janji Bayar</button>'+(wa?'<a class="rh-action rh-contact" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">Hubungi</a>':'<span class="reminder-home-muted">Nomor kosong</span>')+'</div></td><td><b>'+esc(x.kind)+'</b></td><td>'+esc(x.data?.nama||'—')+'</td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td><td><b style="color:'+color+'">'+label+'</b>'+(st==='gagal'&&h?.failed_reason?'<small style="display:block;color:#b42318">'+esc(h.failed_reason)+'</small>':'')+'</td><td>'+esc(last?new Date(last).toLocaleString('id-ID'):'—')+'</td></tr>';
+   }).join('')||'<tr><td colspan="7">Tidak ada data untuk tanggal dan kelompok yang dipilih.</td></tr>';
+   const groupName=product==='all'?'MGB dan Lain-lainnya':product==='mgb'?'MGB':'Lain-lainnya';
+   $('#rhListTitle').textContent='Daftar '+groupName+' · '+dateId(date);
+   $('#rhFoot').textContent='Total '+detail.length.toLocaleString('id-ID')+' data · '+groupName+' · '+dateId(date)+'. Semua aksi dan data dibatasi pada cabang '+(branch?.nama||'aktif')+'.';
+  };
+  $('#rhDate').addEventListener('change',render);$('#rhProduct').addEventListener('change',render);
+  body.addEventListener('click',async e=>{
+   const send=e.target.closest('[data-rh-send]'),promise=e.target.closest('[data-rh-promise]');
+   if(promise){promiseTarget=detailRows().find(x=>x.id===promise.dataset.rhPromise);if(!promiseTarget)return;$('#rhPromiseName').textContent=promiseTarget.data?.nama||'Anggota';$('#rhPromiseDate').min=today();$('#rhPromiseDate').value='';$('#rhPromiseModal').hidden=false;return}
+   if(send){const row=detailRows().find(x=>x.id===send.dataset.rhSend);if(!row)return;if(!confirm('Kirim pengingat WhatsApp kepada '+(row.data?.nama||'anggota')+' dari cabang '+(branch?.nama||'aktif')+'?'))return;send.disabled=true;send.textContent='Mengirim…';const {error}=await db.rpc('kirim_pengingat_excel',{p_cabang_id:branchId,p_source_row_id:row.id});if(error){send.disabled=false;send.textContent='Ingatkan';alert('Pengingat gagal dikirim: '+error.message);return}send.textContent='Diproses…';setTimeout(()=>refreshDashboardRows(),1800);}
+  });
+  function detailRows(){const date=$('#rhDate').value,product=$('#rhProduct').value;return [...(product!=='mgb'?jatuhRows.filter(x=>lainnya(x)&&isDate(x,date)).map(x=>({...x,kategori:'jatuh_tempo'})):[]),...(product!=='mgb'?tunggakanRows.filter(x=>lainnya(x)&&isDate(x,date)).map(x=>({...x,kategori:'tunggakan'})):[]),...(product!=='lainnya'?jatuhRows.filter(x=>mgb(x)&&isDate(x,date)).map(x=>({...x,kategori:'jatuh_tempo'})):[])];}
+  async function refreshDashboardRows(){const h=await db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,failed_reason').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(3000);if(!h.error){lastReminder.clear();(h.data||[]).forEach(x=>{if(x.source_row_id&&!lastReminder.has(x.source_row_id))lastReminder.set(x.source_row_id,x)});render()}}
+  $('#rhPromiseCancel').onclick=()=>{$('#rhPromiseModal').hidden=true;promiseTarget=null};
+  $('#rhPromiseSave').onclick=async()=>{if(!promiseTarget)return;const date=$('#rhPromiseDate').value;if(!date){alert('Pilih tanggal janji bayar terlebih dahulu.');return}const btn=$('#rhPromiseSave');btn.disabled=true;const {error}=await db.rpc('buat_janji_bayar_excel',{p_cabang_id:branchId,p_source_row_id:promiseTarget.id,p_tanggal_janji:date});btn.disabled=false;if(error){alert('Janji bayar gagal disimpan: '+error.message);return}$('#rhPromiseModal').hidden=true;promiseTarget=null;alert('Janji bayar berhasil dicatat. Pengingat otomatis dijadwalkan H-1.');};
+  render();
+ }catch(error){body.innerHTML='<tr><td colspan="7">'+esc(error.message||String(error))+'</td></tr>';$('#rhFoot').textContent='Ringkasan gagal dimuat dari data Pembiayaan.'}
+ refreshQuota(true);
 }
 
-export async function renderFinancing(db,root,user,branch,members,branches=[]){
- return renderReminderMembers(db,root,user,branch,branches.length?branches:[branch].filter(Boolean));
+export async function renderFinancing(db,root,user,branch,members,branches=[],page='jatuh_tempo'){
+ const fixedBranch=user?.app_metadata?.cabang_id||null;
+ const allowed=(branches||[]).filter(b=>!fixedBranch||b.id===fixedBranch);
+ let active=allowed.find(b=>b.id===branch?.id)||allowed[0];
+ if(!active){root.innerHTML=cardStyle+'<section class="reminder-home-card"><h2>Pembiayaan</h2><p class="excel-note error">Tidak ada cabang yang dapat diakses oleh akun ini.</p></section>';return}
+ root.innerHTML=cardStyle+`
+ <style>
+ .rh-actions{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:150px}
+ .rh-actions .rh-action{width:100%;min-height:44px;min-width:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;padding:10px 12px!important;border:1px solid #d9e8dd!important;background:#f6faf7!important;color:#245a3b!important;border-radius:9px!important;font-weight:750!important;cursor:pointer;text-decoration:none}
+ .rh-actions .rh-send{background:#e9f5ed!important;color:#17613d!important}
+ .rh-actions .rh-promise{background:#fff7e8!important;color:#855514!important;border-color:#f0e1c1!important}
+ .rh-actions .rh-contact{background:#edf5ff!important;color:#245b9b!important;border-color:#dce9f8!important}
+ @media(max-width:650px){.rh-actions{min-width:125px}.rh-actions .rh-action{font-size:11px;padding:7px!important}}
+ </style>
+ <div class="reminder-home">
+  <section class="reminder-home-card">
+   <div class="eyebrow">PENGINGAT PEMBIAYAAN</div><h2>Pembiayaan</h2>
+   <p class="reminder-home-muted">${page==='mgb'?'Pengingat jatuh tempo MGB.':'Pengingat Jatuh Tempo dan Tunggakan Lain-lainnya.'} Pilih jenis data melalui tab di bawah.</p>
+   <label class="excel-field">Cabang aktif<select id="excelBranch">${allowed.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.nama)+' ('+esc(b.kode)+')</option>').join('')}</select></label>
+   <div class="excel-tabs" id="excelKindTabs"><button type="button" id="excelKindJatuh" class="active">Jatuh Tempo</button><button type="button" id="excelKindTunggakan">Tunggakan</button></div>
+   <div id="excelStatus" class="excel-note" hidden role="status"></div><div class="excel-note" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span>Sisa Kuota Pesan</span><b id="excelQuota">Memuat…</b><button type="button" class="secondary" id="excelRefreshQuota">↻</button></div><div id="excelPromiseModal" class="reminder-home-card" hidden style="position:fixed;z-index:10020;inset:12% 4%;max-width:420px;margin:auto;box-shadow:0 20px 70px #0004;height:max-content"><h3>Catat Janji Bayar</h3><p id="excelPromiseName" class="excel-muted"></p><label class="excel-field">Tanggal janji bayar<input id="excelPromiseDate" type="date"></label><div class="excel-actions"><button type="button" id="excelPromiseSave">Simpan Janji</button><button type="button" class="secondary" id="excelPromiseCancel">Batal</button></div></div>
+   <div class="excel-actions excel-tools"><button type="button" id="excelToggleConfig" class="secondary" aria-expanded="false">⚙️ Pengaturan Konfigurasi</button><button type="button" id="excelToggleTemplate" class="secondary" aria-expanded="false">💬 Format Pesan WhatsApp</button></div>
+   <div class="excel-actions"><button type="button" id="excelUpload">↑ Unggah Excel</button><input type="file" id="excelFile" accept=".xls,.xlsx,.xlsm" hidden></div>
+   <p class="excel-muted" id="excelHelp">Format Excel mengikuti konfigurasi baris dan kolom yang Anda simpan.</p>
+  </section>
+  <section class="reminder-home-card" id="excelConfigCard" hidden>
+   <button type="button" class="excel-modal-close" id="excelCloseConfig" aria-label="Tutup konfigurasi" title="Tutup">✕</button><div class="eyebrow">PENGATURAN IMPOR EXCEL</div><h3>Konfigurasi baris dan kolom</h3>
+   <p class="excel-muted">Atur posisi judul, awal data, dan huruf kolom untuk setiap jenis data. Konfigurasi disimpan terpisah berdasarkan cabang, kelompok MGB/Lainnya, dan halaman Jatuh Tempo/Tunggakan.</p>
+   <div class="excel-grid">
+    <label class="excel-field">Baris judul kolom<input id="cfgHeaderRow" type="number" min="1" value="1"></label>
+    <label class="excel-field">Baris awal data<input id="cfgStartRow" type="number" min="1" value="2"></label>
+   </div>
+   <div class="excel-grid" id="excelConfigFields"></div>
+   <div class="excel-actions"><button type="button" id="excelSaveConfig">Simpan konfigurasi</button><button type="button" class="secondary" id="excelResetConfig">Kembalikan default</button></div>
+   <p class="excel-muted" id="excelConfigStatus" aria-live="polite"></p>
+  </section>
+  </section>
+  <section class="reminder-home-card" id="excelPreviewCard" hidden>
+   <div class="eyebrow">PEMERIKSAAN IMPOR</div><h3>Pratinjau Excel</h3><p id="excelSummary" class="excel-muted"></p>
+   <div class="excel-preview"><table class="excel-table"><thead id="excelPreviewHead"></thead><tbody id="excelPreviewBody"></tbody></table></div>
+   <div class="excel-actions"><button type="button" id="excelConfirm">Simpan data cabang ini</button><button type="button" class="secondary" id="excelCancel">Batal</button></div>
+  </section>
+  <section class="reminder-home-card" id="excelTemplateCard" hidden>
+   <button type="button" class="excel-modal-close" id="excelCloseTemplate" aria-label="Tutup format pesan" title="Tutup">✕</button><div class="eyebrow">FORMAT PESAN WHATSAPP CABANG</div><h3 id="excelTemplateTitle">Format Jatuh Tempo Lainnya</h3>
+   <p class="excel-muted">Gunakan variabel sesuai data: {nama}, {no_rekening}, {jenis_barang}, {tanggal_transaksi}, {tanggal_jatuh_tempo}, {sejumlah}, {jumlah_tunggakan}, {jumlah_angsuran}, {pokok}, {jasa}, {tanggal_janji} (khusus pengingat Janji Bayar). Untuk Tunggakan Lain-lainnya, {angsuran_tertunggak} menunjukkan lama tunggakan dalam bulan.</p>
+   <textarea id="excelTemplate" rows="5" class="excel-field" style="width:100%;padding:12px;border:1px solid #dce6de;border-radius:9px;font:14px Arial" placeholder="Tempel format pesan WhatsApp untuk kategori ini…"></textarea>
+   <div class="excel-actions"><button type="button" id="excelSaveTemplate">Simpan Format Pesan</button></div>
+  </section>
+  <section class="reminder-home-card">
+   <div class="eyebrow">DATA IMPOR</div><h3 id="excelRowsTitle">Data Jatuh Tempo Lainnya</h3>
+   <p class="excel-muted" id="excelCount">Memuat data…</p>
+   <div class="excel-delete-tools"><button type="button" id="excelDeleteMode" class="secondary">🗑️ Hapus Anggota</button><button type="button" id="excelSelectAll" class="secondary" hidden>Pilih Semua</button><button type="button" id="excelDeleteSelected" hidden disabled>Hapus Terpilih (0)</button><button type="button" id="excelDeleteAll" class="secondary" hidden>Hapus Semua</button><button type="button" id="excelCancelDelete" class="secondary" hidden>Batal</button></div>
+   <div id="excelDeleteConfirm" class="excel-delete-confirm" hidden role="alert"></div>
+   <div class="reminder-home-scroll"><table class="excel-table"><thead id="excelRowsHead"></thead><tbody id="excelRowsBody"><tr><td>Memuat data…</td></tr></tbody></table></div>
+  </section>
+ </div>`;
+ const $=s=>root.querySelector(s), status=(t,err=false)=>{const e=$('#excelStatus');e.hidden=!t;e.textContent=t;e.className='excel-note'+(err?' error':'')};
+ let category=page==='mgb'?'mgb':'lainnya',kind='jatuh_tempo',pending=null,records=[],activeConfig=null,deleteMode=false,selectedDeleteIds=new Set(),deleteTarget=null;
+ const selectedBranch=()=>allowed.find(b=>b.id===$('#excelBranch').value)||active;
+ const formatMoney=n=>Number(n||0).toLocaleString('id-ID');
+ const formatMonths=v=>{const n=Number(v);if(!Number.isFinite(n)||n<=0)return '0 bulan';const whole=Math.floor(n+1e-9);if(whole===0)return 'Kurang dari 1 bulan';return whole+' bulan'+(n-whole>1e-9?' lebih':'')};
+ const asNum=v=>{if(v===null||v===undefined||v==='')return 0;if(typeof v==='number')return Number.isFinite(v)?v:0;let s=String(v).trim().replace(/Rp/gi,'').replace(/\s/g,'');if(s.includes(',')&&s.includes('.'))s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(s.includes(','))s=s.replace(',','.');else if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,'');const n=Number(s);return Number.isFinite(n)?n:0};
+ const phone=v=>{let n=String(v??'').trim().replace(/\D/g,'');if(!n)return '';if(n.startsWith('00'))n=n.slice(2);if(n.startsWith('0'))n='62'+n.slice(1);else if(!n.startsWith('62'))n='62'+n;return /^62\d{8,13}$/.test(n)?n:''};
+ const dateVal=(v,XLSX)=>{if(v instanceof Date&&!Number.isNaN(v.getTime()))return [v.getFullYear(),String(v.getMonth()+1).padStart(2,'0'),String(v.getDate()).padStart(2,'0')].join('-');if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);if(d)return d.y+'-'+String(d.m).padStart(2,'0')+'-'+String(d.d).padStart(2,'0')}const s=String(v??'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;let m=s.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');return ''};
+ const cell=(row,i)=>row?.[i]??'';
+ const letters=s=>s.split('').reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)-1;
+ const sheetDate=v=>dateVal(v,window.__excelXLSX);
+ async function parseFile(file){
+  const mod=await import('https://esm.sh/xlsx@0.18.5?bundle'),XLSX=mod.default||mod;window.__excelXLSX=XLSX;
+  const buf=await file.arrayBuffer(),wb=XLSX.read(buf,{type:'array',cellDates:true,raw:true});const ws=wb.Sheets[wb.SheetNames[0]];if(!ws)throw new Error('Lembar kerja Excel tidak ditemukan.');
+  const matrix=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+  const cfg=activeConfig||defaultConfig(),start=Math.max(0,Number(cfg.startRow||2)-1),map=cfg.columns||{};
+  const data=[],issues=[];
+  for(let i=start;i<matrix.length;i++){const row=matrix[i];if(!row||row.every(v=>String(v??'').trim()===''))continue;
+   const d={};for(const [k,col] of Object.entries(map))d[k]=cell(row,columnIndex(col));
+   const nama=String(d.nama??'').trim(),no=String(d.no_rekening??'').trim();
+   // Lembar sumber berisi subtotal, judul kelompok, legenda CT/M, dan tanda tangan.
+   // Baris hanya dianggap anggota jika nomor rekening, nama, dan tanggal jatuh tempo lengkap.
+   if(!no||!nama)continue;
+   d.nama=nama;d.no_rekening=no;d.alamat=String(d.alamat??'').trim();d.nomor_hp=phone(d.nomor_hp);d.tanggal_jatuh_tempo=sheetDate(d.tanggal_jatuh_tempo);if(d.tanggal_transaksi)d.tanggal_transaksi=sheetDate(d.tanggal_transaksi);
+   if(!d.tanggal_jatuh_tempo){issues.push('Baris '+(i+1)+': nomor rekening '+no+' memiliki tanggal jatuh tempo kosong/tidak valid');continue;}
+   d.jenis_barang=String(d.jenis_barang??'').trim();for(const k of ['plafond','angsuran_tertunggak','pokok','jasa','pokok_terbayarkan','tunggakan_pokok','tunggakan_jasa','jumlah_tunggakan','total_angsuran_excel'])if(d[k]!==undefined)d[k]=asNum(d[k]);if(category==='mgb')d.sejumlah=d.jumlah_tunggakan;
+   d.jumlah_angsuran=asNum(d.pokok)+asNum(d.jasa);
+   data.push(d);
+  }
+  if(!data.length)throw new Error('Tidak ditemukan data mulai baris '+(start+1)+'. Periksa apakah file yang dipilih sesuai dengan submenu '+(kind==='tunggakan'?'Tunggakan':'Jatuh Tempo')+'.');
+  if(issues.length)throw new Error('Ada '+issues.length+' baris yang perlu diperbaiki. '+issues.slice(0,6).join(' · '));
+  return data;
+ }
+ const cols=()=>category==='mgb'?['no_rekening','nama','alamat','nomor_hp','jenis_barang','tanggal_transaksi','tanggal_jatuh_tempo','jumlah_tunggakan']:kind==='tunggakan'?['no_rekening','nama','alamat','nomor_hp','tanggal_jatuh_tempo','plafond','angsuran_tertunggak','pokok','jasa','pokok_terbayarkan','tunggakan_pokok','tunggakan_jasa','jumlah_tunggakan','jumlah_angsuran']:['no_rekening','nama','alamat','nomor_hp','tanggal_jatuh_tempo','pokok','jasa','jumlah_angsuran','tunggakan_pokok','tunggakan_jasa'];
+ const labels={no_rekening:'No. Rekening',nama:'Nama',alamat:'Alamat',nomor_hp:'No. HP',jenis_barang:'Jenis Barang',tanggal_transaksi:'Tanggal Transaksi',tanggal_jatuh_tempo:'Jatuh Tempo',plafond:'Plafond',angsuran_tertunggak:'Angsuran Tertunggak',pokok:'Pokok',jasa:'Jasa',pokok_terbayarkan:'Pokok Terbayarkan',tunggakan_pokok:'Tunggakan Pokok',tunggakan_jasa:'Tunggakan Jasa',jumlah_tunggakan:'Jumlah Tunggakan',jumlah_angsuran:'Jumlah Angsuran'};
+ const configFields=['no_rekening','nama','alamat','nomor_hp','jenis_barang','tanggal_transaksi','tanggal_jatuh_tempo','jumlah_tunggakan','plafond','angsuran_tertunggak','pokok','jasa','pokok_terbayarkan','tunggakan_pokok','tunggakan_jasa','total_angsuran_excel'];
+ const configLabels={no_rekening:'Nomor rekening',nama:'Nama anggota',alamat:'Alamat',nomor_hp:'Nomor HP/WhatsApp',jenis_barang:'Jenis barang',tanggal_transaksi:'Tanggal transaksi',tanggal_jatuh_tempo:'Tanggal jatuh tempo',jumlah_tunggakan:'Jumlah tunggakan',plafond:'Plafond',angsuran_tertunggak:'Angsuran tertunggak',pokok:'Pokok',jasa:'Jasa',pokok_terbayarkan:'Pokok terbayarkan',tunggakan_pokok:'Tunggakan pokok',tunggakan_jasa:'Tunggakan jasa',total_angsuran_excel:'Total angsuran Excel'};
+ const defaultConfig=()=>category==='mgb'?({headerRow:4,startRow:5,columns:{no_rekening:'B',nama:'D',alamat:'G',nomor_hp:'K',jenis_barang:'L',tanggal_transaksi:'P',tanggal_jatuh_tempo:'Q',jumlah_tunggakan:'T'}}):({headerRow:kind==='tunggakan'?5:6,startRow:kind==='tunggakan'?10:8,columns:kind==='tunggakan'?{no_rekening:'B',nama:'C',alamat:'G',tanggal_jatuh_tempo:'I',nomor_hp:'J',plafond:'L',angsuran_tertunggak:'M',pokok:'N',jasa:'O',pokok_terbayarkan:'Q',tunggakan_pokok:'R',tunggakan_jasa:'T',jumlah_tunggakan:'U'}:{no_rekening:'B',nama:'D',alamat:'H',nomor_hp:'K',tanggal_transaksi:'M',tanggal_jatuh_tempo:'N',pokok:'P',jasa:'Q',tunggakan_pokok:'S',tunggakan_jasa:'T',total_angsuran_excel:'V'}});
+ const columnIndex=s=>{const v=String(s||'').trim().toUpperCase();if(!/^[A-Z]{1,3}$/.test(v))return -1;return v.split('').reduce((n,x)=>n*26+x.charCodeAt(0)-64,0)-1};
+ async function loadConfig(){const b=selectedBranch();const {data,error}=await db.from('pengingat_excel_konfigurasi').select('konfigurasi').eq('cabang_id',b.id).eq('produk',category).eq('jenis',kind).maybeSingle();activeConfig=error||!data?.konfigurasi?defaultConfig():data.konfigurasi;$('#cfgHeaderRow').value=activeConfig.headerRow||1;$('#cfgStartRow').value=activeConfig.startRow||2;$('#excelConfigFields').innerHTML=configFields.map(k=>'<label class="excel-config-field">'+esc(configLabels[k])+'<input data-config-field="'+k+'" maxlength="3" placeholder="Contoh: B" value="'+esc(activeConfig.columns?.[k]||'')+'"></label>').join('');$('#excelConfigStatus').textContent=error?'Konfigurasi default digunakan: '+error.message:'Konfigurasi '+(category==='mgb'?'MGB':'Lainnya')+' · '+(kind==='tunggakan'?'Tunggakan':'Jatuh Tempo')+' dimuat.';}
+ function readConfig(){const headerRow=Number($('#cfgHeaderRow').value),startRow=Number($('#cfgStartRow').value),columns={};root.querySelectorAll('[data-config-field]').forEach(el=>{const v=el.value.trim().toUpperCase();if(v)columns[el.dataset.configField]=v});if(!Number.isInteger(headerRow)||headerRow<1||!Number.isInteger(startRow)||startRow<1)throw new Error('Baris judul dan awal data harus berupa angka minimal 1.');if(startRow<=headerRow)throw new Error('Baris awal data harus berada setelah baris judul.');for(const [k,v] of Object.entries(columns))if(columnIndex(v)<0)throw new Error('Kolom '+configLabels[k]+' tidak valid. Gunakan huruf Excel seperti A, B, AA.');if(!columns.nama&&!columns.no_rekening)throw new Error('Isi minimal kolom Nama anggota atau Nomor rekening.');return {headerRow,startRow,columns};}
+ async function saveConfig(){try{const cfg=readConfig(),b=selectedBranch(),saved={...cfg,...(activeConfig?.template!==undefined?{template:activeConfig.template}:{})};const {error}=await db.from('pengingat_excel_konfigurasi').upsert({cabang_id:b.id,owner_id:user.id,produk:category,jenis:kind,konfigurasi:saved,updated_at:new Date().toISOString()},{onConflict:'cabang_id,produk,jenis'});if(error)throw error;activeConfig=saved;$('#excelConfigStatus').textContent='Konfigurasi berhasil disimpan untuk '+b.nama+' · '+(category==='mgb'?'MGB':'Lain-lainnya')+' · '+(kind==='tunggakan'?'Tunggakan':'Jatuh Tempo')+'.'}catch(e){$('#excelConfigStatus').textContent='Gagal menyimpan: '+e.message;}}
+
+ const display=(key,v)=>key==='angsuran_tertunggak'?formatMonths(v):key.includes('tanggal')?dateId(v):['plafond','pokok','jasa','pokok_terbayarkan','tunggakan_pokok','tunggakan_jasa','jumlah_tunggakan','jumlah_angsuran'].includes(key)?'Rp'+formatMoney(v):String(v??'—');
+ async function load(){
+  active=selectedBranch();const kindName=kind==='jatuh_tempo'?'Jatuh Tempo':'Tunggakan',productName=category==='mgb'?'MGB':'Lain-lainnya';$('#excelRowsTitle').textContent='Data '+kindName+' '+productName;$('#excelTemplateTitle').textContent='Format '+kindName+' '+productName;
+  const [r,t,h]=await Promise.all([db.from('pengingat_excel_lainnya').select('id,data,created_at,batch_impor').eq('cabang_id',active.id).eq('kategori',kind).order('created_at',{ascending:false}),category==='mgb'?Promise.resolve({data:null,error:null}):db.from('pengingat_template_pesan').select('template').eq('cabang_id',active.id).eq('kategori',kind).maybeSingle(),db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,delivered_at,read_at,failed_reason,detail').eq('cabang_id',active.id).order('created_at',{ascending:false}).limit(3000)]);
+  if(r.error){status('Gagal membaca data: '+r.error.message,true);records=[]}else records=(r.data||[]).filter(x=>(x.data?._produk||'lainnya')===category);
+  const latest=new Map();(h.data||[]).forEach(x=>{if(x.source_row_id&&!latest.has(x.source_row_id))latest.set(x.source_row_id,x)});
+  $('#excelTemplate').value=category==='mgb'?(activeConfig?.template||''):(t.data?.template||'');
+  const keys=cols();$('#excelRowsHead').innerHTML='<tr><th>Aksi</th>'+(deleteMode?'<th class="excel-row-check">Pilih</th>':'')+keys.map(k=>'<th>'+esc(labels[k]||k)+'</th>').join('')+'<th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr>';
+  $('#excelRowsBody').innerHTML=records.map(x=>{const h=latest.get(x.id),st=h?.status||'belum';const statusLabel=st==='dibaca'?'✓✓ Dibaca':st==='sampai'?'✓✓ Diterima':st==='terkirim'?'✓ Terkirim':st==='gagal'?'Gagal':st==='pending'?'Menunggu':'Belum diingatkan';const statusColor=st==='dibaca'?'#1677df':st==='sampai'||st==='terkirim'?'#66736c':st==='gagal'?'#b42318':'#68796f';const last=h?.sent_at||h?.created_at;return '<tr><td><div class="rh-actions"><button type="button" class="rh-action rh-send" data-send-id="'+esc(x.id)+'">Ingatkan</button><button type="button" class="rh-action rh-promise" data-promise-id="'+esc(x.id)+'">Janji Bayar</button><a class="rh-action rh-contact" target="_blank" rel="noopener" href="https://wa.me/'+esc(phone(x.data?.nomor_hp))+'">Hubungi</a></div></td>'+(deleteMode?'<td class="excel-row-check"><input type="checkbox" data-delete-id="'+esc(x.id)+'" '+(selectedDeleteIds.has(x.id)?'checked':'')+' aria-label="Pilih '+esc(x.data?.nama||'data')+'"></td>':'')+keys.map(k=>'<td>'+esc(display(k,x.data?.[k]))+'</td>').join('')+'<td><b style="color:'+statusColor+'">'+statusLabel+'</b>'+(st==='gagal'&&h?.failed_reason?'<small style="display:block;color:#b42318">'+esc(h.failed_reason)+'</small>':'')+'</td><td>'+esc(last?new Date(last).toLocaleString('id-ID'):'—')+'</td></tr>'}).join('')||'<tr><td colspan="'+(keys.length+(deleteMode?1:0)+3)+'">Belum ada data impor pada cabang ini.</td></tr>';
+  $('#excelCount').textContent=records.length.toLocaleString('id-ID')+' baris tersimpan pada cabang '+active.nama+'.'+(deleteMode?' Pilih data yang akan dihapus.':'');
+  syncDeleteControls();await refreshQuota();
+ }
+ function syncDeleteControls(){const count=selectedDeleteIds.size,canDelete=true;$('#excelDeleteMode').hidden=!canDelete||deleteMode||!records.length;$('#excelSelectAll').hidden=!canDelete||!deleteMode||!records.length;$('#excelDeleteSelected').hidden=!canDelete||!deleteMode;$('#excelDeleteSelected').disabled=count===0;$('#excelDeleteSelected').textContent='Hapus Terpilih ('+count.toLocaleString('id-ID')+')';$('#excelDeleteAll').hidden=!canDelete||!deleteMode||!records.length;$('#excelCancelDelete').hidden=!canDelete||!deleteMode;$('#excelDeleteConfirm').hidden=!deleteTarget;}
+ function exitDeleteMode(){deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelDeleteConfirm').hidden=true;load().catch(e=>status('Gagal memuat ulang data: '+e.message,true));}
+ async function deletePreviousBatches(branchId,categoryKey,currentBatch){const rows=[];for(let offset=0;;offset+=1000){const page=await db.from('pengingat_excel_lainnya').select('id,batch_impor,data').eq('cabang_id',branchId).eq('kategori',categoryKey).range(offset,offset+999);if(page.error)throw page.error;rows.push(...(page.data||[]));if(!page.data||page.data.length<1000)break;}const groups=new Map();for(const row of rows.filter(x=>(x.data?._produk||'lainnya')===category&&x.batch_impor!==currentBatch)){const key=row.batch_impor||'__tanpa_batch__';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row.id)}for(const [batch,ids] of groups){for(let i=0;i<ids.length;i+=250){let q=db.from('pengingat_excel_lainnya').delete().eq('cabang_id',branchId).eq('kategori',categoryKey);q=batch==='__tanpa_batch__'?q.is('batch_impor',null):q.eq('batch_impor',batch);const result=await q.in('id',ids.slice(i,i+250));if(result.error)throw result.error;}}return rows.length;}
+ async function deleteByBatches(target){const b=selectedBranch();let targets;if(target.all){targets=[];for(let offset=0;;offset+=1000){const page=await db.from('pengingat_excel_lainnya').select('id,batch_impor,data').eq('cabang_id',b.id).eq('kategori',kind).range(offset,offset+999);if(page.error)throw page.error;targets.push(...(page.data||[]));if(!page.data||page.data.length<1000)break;}targets=targets.filter(x=>(x.data?._produk||'lainnya')===category);}else targets=records.filter(x=>target.ids.includes(x.id));const groups=new Map();for(const row of targets){const key=row.batch_impor||'__tanpa_batch__';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row.id)}let deleted=0;for(const [batch,rowIds] of groups){for(let i=0;i<rowIds.length;i+=250){let q=db.from('pengingat_excel_lainnya').delete().eq('cabang_id',b.id).eq('kategori',kind);q=batch==='__tanpa_batch__'?q.is('batch_impor',null):q.eq('batch_impor',batch);const chunk=rowIds.slice(i,i+250);const res=await q.in('id',chunk);if(res.error)throw res.error;deleted+=chunk.length;}}return deleted;}
+ async function refreshQuota(schedule=true){const el=$('#excelQuota');el.textContent='Memperbarui…';const {data,error}=await db.rpc('ambil_kuota_fonnte',{p_cabang_id:selectedBranch().id});el.textContent=error?'Tidak tersedia':data?.ok?(data.sisa_kuota??'—').toLocaleString?.('id-ID')??String(data.sisa_kuota):data?.message||'Tidak tersedia';if(quotaTimer)clearTimeout(quotaTimer);if(schedule)quotaTimer=setTimeout(()=>refreshQuota(false).catch(()=>{}),65000);}
+ let promiseTarget=null,quotaTimer=null;
+ $('#excelRefreshQuota').onclick=refreshQuota;
+ $('#excelPromiseCancel').onclick=()=>{$('#excelPromiseModal').hidden=true;promiseTarget=null};
+ $('#excelPromiseSave').onclick=async()=>{if(!promiseTarget)return;const date=$('#excelPromiseDate').value;if(!date){status('Pilih tanggal janji bayar terlebih dahulu.',true);return}const btn=$('#excelPromiseSave');btn.disabled=true;const {data,error}=await db.rpc('buat_janji_bayar_excel',{p_cabang_id:selectedBranch().id,p_source_row_id:promiseTarget.id,p_tanggal_janji:date});btn.disabled=false;if(error){status('Janji bayar gagal disimpan: '+error.message,true);return}$('#excelPromiseModal').hidden=true;promiseTarget=null;status('Janji bayar berhasil dicatat. Pengingat otomatis dijadwalkan H-1.');}
+ $('#excelRowsBody').addEventListener('click',async e=>{const send=e.target.closest('[data-send-id]'),promise=e.target.closest('[data-promise-id]');if(promise){promiseTarget=records.find(x=>x.id===promise.dataset.promiseId);if(!promiseTarget)return;$('#excelPromiseName').textContent=promiseTarget.data?.nama||'Anggota';$('#excelPromiseDate').min=today();$('#excelPromiseDate').value='';$('#excelPromiseModal').hidden=false;return}if(send){const row=records.find(x=>x.id===send.dataset.sendId);if(!row)return;if(!confirm('Kirim ulang pengingat WhatsApp kepada '+(row.data?.nama||'anggota')+' menggunakan format pesan yang tersimpan?'))return;send.disabled=true;send.textContent='Mengirim…';const {data,error}=await db.rpc('kirim_pengingat_excel',{p_cabang_id:selectedBranch().id,p_source_row_id:row.id});send.disabled=false;send.textContent='Ingatkan';if(error){status('Pengingat gagal dikirim: '+error.message,true);return}status('Permintaan pengingat dikirim ke Fonnte. Status akan diperbarui setelah callback.');await load();}});
+ $('#excelDeleteMode').onclick=()=>{deleteMode=true;selectedDeleteIds.clear();load()};
+ $('#excelCancelDelete').onclick=exitDeleteMode;
+ $('#excelSelectAll').onclick=()=>{records.forEach(x=>selectedDeleteIds.add(x.id));load()};
+ $('#excelRowsBody').addEventListener('change',e=>{const el=e.target.closest('[data-delete-id]');if(!el)return;if(el.checked)selectedDeleteIds.add(el.dataset.deleteId);else selectedDeleteIds.delete(el.dataset.deleteId);syncDeleteControls()});
+ $('#excelDeleteSelected').onclick=()=>{if(!selectedDeleteIds.size)return;deleteTarget={ids:[...selectedDeleteIds],all:false};$('#excelDeleteConfirm').hidden=false;$('#excelDeleteConfirm').innerHTML='<b>Konfirmasi penghapusan</b><p>Anda akan menghapus '+deleteTarget.ids.length.toLocaleString('id-ID')+' data terpilih dari '+(kind==='jatuh_tempo'?'Jatuh Tempo':'Tunggakan')+' → '+(category==='mgb'?'MGB':'Lain-lainnya')+' pada cabang '+esc(selectedBranch().nama)+'.</p><div class="excel-actions"><button type="button" id="excelConfirmDelete">Ya, Hapus Data</button><button type="button" class="secondary" id="excelDismissDelete">Jangan Hapus</button></div>';bindDeleteConfirmation()};
+ $('#excelDeleteAll').onclick=()=>{if(!records.length)return;deleteTarget={ids:records.map(x=>x.id),all:true};$('#excelDeleteConfirm').hidden=false;$('#excelDeleteConfirm').innerHTML='<b>Konfirmasi Hapus Semua</b><p>Seluruh '+deleteTarget.ids.length.toLocaleString('id-ID')+' data pada '+(kind==='jatuh_tempo'?'Jatuh Tempo':'Tunggakan')+' → '+(category==='mgb'?'MGB':'Lain-lainnya')+' di cabang '+esc(selectedBranch().nama)+' akan dihapus. Data pada tab, kelompok, dan cabang lain tetap aman.</p><div class="excel-actions"><button type="button" id="excelConfirmDelete">Ya, Hapus Semua</button><button type="button" class="secondary" id="excelDismissDelete">Jangan Hapus</button></div>';bindDeleteConfirmation()};
+ function bindDeleteConfirmation(){$('#excelConfirmDelete').onclick=async()=>{const target=deleteTarget;if(!target?.ids.length)return;const btn=$('#excelConfirmDelete');btn.disabled=true;btn.textContent='Menghapus batch…';try{const n=await deleteByBatches(target);status('Berhasil menghapus '+n.toLocaleString('id-ID')+' data '+(category==='mgb'?'MGB':'Lain-lainnya')+' dalam batch. Data kategori dan cabang lain tetap aman.');deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;await load()}catch(err){status('Penghapusan batch gagal: '+err.message,true);btn.disabled=false;btn.textContent='Coba Hapus Lagi'}};$('#excelDismissDelete').onclick=()=>{deleteTarget=null;$('#excelDeleteConfirm').hidden=true;};}
+ async function setKind(next){kind=category==='mgb'?'jatuh_tempo':next;pending=null;deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelPreviewCard').hidden=true;$('#excelKindJatuh').classList.toggle('active',kind==='jatuh_tempo');$('#excelKindTunggakan').classList.toggle('active',kind==='tunggakan');status('');await loadConfig();await load()}
+ $('#excelBranch').value=active.id;$('#excelBranch').onchange=async()=>{pending=null;deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelPreviewCard').hidden=true;await loadConfig();await load()};
+ $('#excelKindJatuh').onclick=()=>setKind('jatuh_tempo');$('#excelKindTunggakan').onclick=()=>setKind('tunggakan');
+ function closeModal(cardId,buttonId,toggleId,label){$(cardId).hidden=true;$(toggleId).setAttribute('aria-expanded','false');$(toggleId).textContent=label;}
+ $('#excelCloseConfig').onclick=()=>closeModal('#excelConfigCard','#excelCloseConfig','#excelToggleConfig','⚙️ Pengaturan Konfigurasi');
+ $('#excelCloseTemplate').onclick=()=>closeModal('#excelTemplateCard','#excelCloseTemplate','#excelToggleTemplate','💬 Format Pesan WhatsApp');
+ $('#excelToggleConfig').onclick=()=>{const open=$('#excelConfigCard').hidden;$('#excelConfigCard').hidden=!open;$('#excelToggleConfig').setAttribute('aria-expanded',String(open));$('#excelToggleConfig').textContent=open?'✕ Tutup Pengaturan Konfigurasi':'⚙️ Pengaturan Konfigurasi';};
+ $('#excelToggleTemplate').onclick=()=>{const open=$('#excelTemplateCard').hidden;$('#excelTemplateCard').hidden=!open;$('#excelToggleTemplate').setAttribute('aria-expanded',String(open));$('#excelToggleTemplate').textContent=open?'✕ Tutup Format Pesan':'💬 Format Pesan WhatsApp';};
+ $('#excelSaveConfig').onclick=saveConfig;$('#excelResetConfig').onclick=async()=>{const cfg=defaultConfig();$('#cfgHeaderRow').value=cfg.headerRow;$('#cfgStartRow').value=cfg.startRow;root.querySelectorAll('[data-config-field]').forEach(el=>el.value=cfg.columns[el.dataset.configField]||'');await saveConfig()};
+ $('#excelUpload').onclick=()=>$('#excelFile').click();
+ $('#excelFile').onchange=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;try{pending=await parseFile(f);const keys=cols();$('#excelSummary').textContent=pending.length.toLocaleString('id-ID')+' baris terbaca dari '+f.name+'. Data lama belum diubah. Periksa pratinjau sebelum menyimpan.';$('#excelPreviewHead').innerHTML='<tr>'+keys.map(k=>'<th>'+esc(labels[k]||k)+'</th>').join('')+'</tr>';$('#excelPreviewBody').innerHTML=pending.slice(0,30).map(d=>'<tr>'+keys.map(k=>'<td>'+esc(display(k,d[k]))+'</td>').join('')+'</tr>').join('')+(pending.length>30?'<tr><td colspan="'+keys.length+'">… dan '+(pending.length-30)+' baris lainnya</td></tr>':'');$('#excelPreviewCard').hidden=false;status('File berhasil dibaca. Data lama tetap aman sampai Anda menekan Simpan.')}catch(err){pending=null;$('#excelPreviewCard').hidden=true;status(err.message||'File Excel gagal dibaca.',true)}};
+ $('#excelCancel').onclick=()=>{pending=null;$('#excelPreviewCard').hidden=true;status('Impor dibatalkan. Data sebelumnya tidak berubah.')};
+ $('#excelConfirm').onclick=async()=>{if(!pending?.length)return;const b=selectedBranch();if(!confirm('Simpan '+pending.length+' baris untuk '+b.nama+' – '+(kind==='jatuh_tempo'?'Jatuh Tempo':'Tunggakan')+' '+(category==='mgb'?'MGB':'Lain-lainnya')+'? Data kelompok dan cabang lain tidak berubah.'))return;const btn=$('#excelConfirm');btn.disabled=true;btn.textContent='Menyimpan…';const batch=crypto.randomUUID();const payload=pending.map(data=>({cabang_id:b.id,owner_id:user.id,kategori:kind,batch_impor:batch,data:{...data,_produk:category}}));let error=null;for(let i=0;i<payload.length;i+=250){const res=await db.from('pengingat_excel_lainnya').insert(payload.slice(i,i+250));if(res.error){error=res.error;break}}if(error){await db.from('pengingat_excel_lainnya').delete().eq('cabang_id',b.id).eq('kategori',kind).eq('batch_impor',batch);status('Penyimpanan batch gagal. Batch baru dibatalkan dan data sebelumnya tetap aman: '+error.message,true)}else{let cleanupError=null;try{await deletePreviousBatches(b.id,kind,batch)}catch(e){cleanupError=e}if(cleanupError)status('Batch baru berhasil disimpan, tetapi pembersihan batch lama belum tuntas: '+cleanupError.message,true);else status('Berhasil menyimpan '+pending.length+' baris sebagai batch baru untuk '+b.nama+'. Batch lama pada kategori ini sudah diganti; cabang dan kategori lain tetap aman.')}btn.disabled=false;btn.textContent='Simpan data cabang ini';pending=null;$('#excelPreviewCard').hidden=true;await load()};
+ $('#excelSaveTemplate').onclick=async()=>{const b=selectedBranch(),value=$('#excelTemplate').value;if(category==='mgb'){const cfg={...(activeConfig||defaultConfig()),template:value};const {error}=await db.from('pengingat_excel_konfigurasi').upsert({cabang_id:b.id,owner_id:user.id,produk:category,jenis:kind,konfigurasi:cfg,updated_at:new Date().toISOString()},{onConflict:'cabang_id,produk,jenis'});if(!error)activeConfig=cfg;status(error?'Gagal menyimpan format pesan: '+error.message:'Format pesan MGB berhasil disimpan untuk cabang '+b.nama+'.',!!error)}else{const {error}=await db.from('pengingat_template_pesan').upsert({cabang_id:b.id,owner_id:user.id,kategori:kind,template:value,updated_at:new Date().toISOString()},{onConflict:'cabang_id,kategori'});status(error?'Gagal menyimpan format pesan: '+error.message:'Format pesan '+(kind==='jatuh_tempo'?'Jatuh Tempo':'Tunggakan')+' Lain-lainnya berhasil disimpan untuk cabang '+b.nama+'.',!!error)}};
+$('#excelKindTunggakan').hidden=category==='mgb';$('#excelUpload').disabled=false;await loadConfig();await load();
 }
 
 export async function renderReport(db,root,user,branch){
  const branchId=branch?.id;
- root.innerHTML=cardStyle+'<section class="reminder-home-card"><div class="eyebrow">LAPORAN PENGIRIMAN</div><h2>Riwayat Pengingat WhatsApp</h2><p class="reminder-home-muted">Riwayat pengingat disimpan terpisah dari daftar anggota. Tidak ada pencatatan nominal pembiayaan atau transaksi.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Waktu</th><th>Nama</th><th>Nomor HP</th><th>Jatuh Tempo</th><th>Status</th><th>Catatan</th></tr></thead><tbody id="rhHistory"><tr><td colspan="6">Memuat riwayat…</td></tr></tbody></table></div></section>';
- const {data,error}=await db.from('pengingat_anggota_riwayat').select('created_at,dikirim_pada,nama,nomor_hp,tanggal_jatuh_tempo,status,detail').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(200);
- const body=root.querySelector('#rhHistory');
- if(error){body.innerHTML='<tr><td colspan="6">'+esc(error.message)+'</td></tr>';return}
- body.innerHTML=(data||[]).map(x=>'<tr><td>'+esc(new Date(x.dikirim_pada||x.created_at).toLocaleString('id-ID'))+'</td><td>'+esc(x.nama)+'</td><td>'+esc(x.nomor_hp)+'</td><td>'+dateId(x.tanggal_jatuh_tempo)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.detail||'—')+'</td></tr>').join('')||'<tr><td colspan="6">Belum ada riwayat pengiriman.</td></tr>';
+ root.innerHTML=cardStyle+`<section class="reminder-home-card"><div class="eyebrow">LAPORAN PENGIRIMAN</div><h2>Laporan Pengingat</h2><div class="excel-tabs"><button type="button" id="reportHistoryTab" class="active">Riwayat Pengingat WhatsApp</button><button type="button" id="reportPromiseTab">Janji Bayar</button></div><div id="reportHistoryPanel"><p class="reminder-home-muted">Riwayat pengiriman WhatsApp dari sistem lama dan pengingat Excel.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Waktu</th><th>Nama</th><th>Nomor HP</th><th>Jatuh Tempo</th><th>Status</th><th>Catatan</th></tr></thead><tbody id="rhHistory"><tr><td colspan="6">Memuat riwayat…</td></tr></tbody></table></div></div><div id="reportPromisePanel" hidden><p class="reminder-home-muted">Riwayat semua janji bayar dan status pesan pengingat H-1.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Tanggal Dicatat</th><th>Nama</th><th>Janji Bayar</th><th>Status Janji</th><th>Status WhatsApp</th><th>Waktu Kirim</th></tr></thead><tbody id="rhPromises"><tr><td colspan="6">Memuat janji bayar…</td></tr></tbody></table></div></div></section>`;
+ const $=x=>root.querySelector(x);
+ $('#reportHistoryTab').onclick=()=>{$('#reportHistoryPanel').hidden=false;$('#reportPromisePanel').hidden=true;$('#reportHistoryTab').classList.add('active');$('#reportPromiseTab').classList.remove('active')};
+ $('#reportPromiseTab').onclick=()=>{$('#reportHistoryPanel').hidden=true;$('#reportPromisePanel').hidden=false;$('#reportHistoryTab').classList.remove('active');$('#reportPromiseTab').classList.add('active')};
+ const [legacy,current,promises]=await Promise.all([
+  db.from('pengingat_anggota_riwayat').select('created_at,dikirim_pada,nama,nomor_hp,tanggal_jatuh_tempo,status,detail').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(300),
+  db.from('pengingat_excel_riwayat').select('created_at,sent_at,nama,nomor_hp,tanggal_jatuh_tempo,tanggal_janji,promise_id,status,detail,failed_reason,jenis,delivered_at,read_at').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(500),
+  db.from('pengingat_excel_janji_bayar').select('id,nama,nomor_hp,tanggal_janji,status,created_at').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(1000)
+ ]);
+ const statusIcon=x=>x==='dibaca'?'<b style="color:#1677df">✓✓ Dibaca</b>':x==='sampai'?'<b style="color:#66736c">✓✓ Diterima</b>':x==='terkirim'?'<b style="color:#66736c">✓ Terkirim</b>':x==='gagal'?'<b style="color:#b42318">Gagal</b>':x==='pending'||x==='queued'?'Menunggu':'—';
+ const body=$('#rhHistory');
+ if(legacy.error&&current.error)body.innerHTML='<tr><td colspan="6">'+esc(legacy.error.message||current.error.message)+'</td></tr>';
+ else {
+  const rows=[...(legacy.data||[]).map(x=>({...x,jenis:'otomatis'})),...(current.data||[])].sort((a,b)=>new Date(b.sent_at||b.dikirim_pada||b.created_at)-new Date(a.sent_at||a.dikirim_pada||a.created_at));
+  body.innerHTML=rows.map(x=>'<tr><td>'+esc(new Date(x.sent_at||x.dikirim_pada||x.created_at).toLocaleString('id-ID'))+'</td><td>'+esc(x.nama)+'</td><td>'+esc(x.nomor_hp)+'</td><td>'+dateId(x.tanggal_jatuh_tempo)+'</td><td>'+statusIcon(x.status)+'</td><td>'+esc(x.failed_reason||x.detail||x.jenis||'—')+'</td></tr>').join('')||'<tr><td colspan="6">Belum ada riwayat pengiriman.</td></tr>';
+ }
+ const historyPromise=current.data||[];
+ const promiseBody=$('#rhPromises');
+ if(promises.error)promiseBody.innerHTML='<tr><td colspan="6">'+esc(promises.error.message)+'</td></tr>';
+ else promiseBody.innerHTML=(promises.data||[]).map(p=>{const h=historyPromise.find(x=>x.promise_id===p.id)||null;return '<tr><td>'+esc(new Date(p.created_at).toLocaleDateString('id-ID'))+'</td><td>'+esc(p.nama)+'<small style="display:block">'+esc(p.nomor_hp)+'</small></td><td>'+dateId(p.tanggal_janji)+'</td><td>'+esc(p.status==='aktif'?'Aktif':p.status==='terpenuhi'?'Terpenuhi':'Dibatalkan')+'</td><td>'+statusIcon(h?.status)+'</td><td>'+esc(h?.sent_at?new Date(h.sent_at).toLocaleString('id-ID'):'Belum dikirim')+'</td></tr>'}).join('')||'<tr><td colspan="6">Belum ada janji bayar yang dicatat.</td></tr>';
 }
 export { renderBranchSettings };
