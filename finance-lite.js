@@ -36,25 +36,27 @@ const cardStyle = `<style>
 .excel-preview{background:#fff}
 .excel-config-field input,.excel-field select,.excel-field textarea,.excel-field input{border-color:#dbe8de;border-radius:10px;background:#fff}
 .excel-note{border:1px solid #dceee1;border-radius:12px}.excel-note.error{border-color:#f4d9d3}
+/* Tata letak ringkas: hindari panel terpotong dan scrollbar bersarang */
 @media(min-width:1000px){
- .reminder-home{height:calc(100dvh - 220px);min-height:500px;max-height:900px;overflow:hidden;grid-template-columns:minmax(290px,.72fr) minmax(0,1.55fr);grid-template-rows:repeat(6,minmax(0,1fr));align-items:stretch}
- .reminder-home>section:first-child{grid-column:1;grid-row:1;align-self:stretch;overflow:auto}
- .reminder-home>section:nth-child(2){grid-column:1;grid-row:2 / span 2;max-height:100%;overflow:auto}
- .reminder-home>section:nth-child(3){grid-column:1;grid-row:4;max-height:100%;overflow:auto}
- .reminder-home>section:nth-child(4){grid-column:1;grid-row:5 / span 2;max-height:100%;overflow:auto}
- .reminder-home>section:last-child{grid-column:2;grid-row:1 / span 6;min-height:0;display:flex;flex-direction:column;overflow:hidden}
- .reminder-home>section:last-child .reminder-home-scroll{flex:1;min-height:0;max-height:none;overflow:auto}
- .reminder-home>section:last-child #excelCount{margin:5px 0 8px}
- .reminder-home>section:last-child .excel-delete-tools{flex-shrink:0}
- .reminder-home>section:last-child .excel-table{min-width:760px}
- .reminder-home>section:first-child .excel-actions{gap:7px}
- .reminder-home>section:first-child .excel-actions button{font-size:12px;padding:10px 11px}
+ .reminder-home{height:auto;min-height:0;max-height:none;overflow:visible;grid-template-columns:minmax(250px,.78fr) minmax(0,1.55fr);grid-auto-rows:max-content;align-items:start;gap:14px}
+ .reminder-home>section:first-child{grid-column:1;grid-row:1;overflow:visible;max-height:none}
+ .reminder-home>section:nth-child(2){grid-column:1;grid-row:2;overflow:visible;max-height:none}
+ .reminder-home>section:nth-child(3){grid-column:1 / -1;grid-row:3;overflow:visible;max-height:none}
+ .reminder-home>section:nth-child(4){grid-column:1;grid-row:4;overflow:visible;max-height:none}
+ .reminder-home>section:last-child{grid-column:2;grid-row:1 / span 2;min-width:0;min-height:0;display:block;overflow:visible}
+ .reminder-home>section:last-child .reminder-home-scroll{max-height:none;overflow:visible;min-width:0}
+ .reminder-home>section:last-child .excel-table{width:100%;min-width:0;table-layout:fixed}
+ .reminder-home>section:last-child .excel-table th,.reminder-home>section:last-child .excel-table td{padding:8px 7px;font-size:10px;white-space:normal;overflow-wrap:anywhere}
+ .reminder-home-card{padding:15px}
+ .excel-field{margin:8px 0}
+ .excel-actions{gap:7px}
+ .excel-actions button{font-size:12px;padding:9px 10px}
 }
 @media(max-width:999px){
  .reminder-home{height:auto;min-height:0;max-height:none;overflow:visible;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
  .reminder-home>section:first-child,.reminder-home>section:nth-child(2),.reminder-home>section:nth-child(3),.reminder-home>section:nth-child(4),.reminder-home>section:last-child{grid-column:1;grid-row:auto;max-height:none;overflow:visible}
  .reminder-home-card{padding:16px;border-radius:15px}
- .reminder-home-scroll{max-width:100%;overflow:auto}
+ .reminder-home-scroll{max-width:100%;overflow-x:auto;overflow-y:visible}
  .excel-table{min-width:780px}
  .excel-delete-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .excel-delete-tools button{width:100%}
