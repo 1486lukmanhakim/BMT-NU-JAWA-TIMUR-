@@ -82,12 +82,14 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
   const data=[],issues=[];
   for(let i=start;i<matrix.length;i++){const row=matrix[i];if(!row||row.every(v=>String(v??'').trim()===''))continue;
    const d={};for(const [k,col] of Object.entries(map))d[k]=cell(row,columnIndex(col));
-   const nama=String(d.nama??'').trim(),no=String(d.no_rekening??'').trim();if(!nama&&!no)continue;
+   const nama=String(d.nama??'').trim(),no=String(d.no_rekening??'').trim();
+   // Lembar sumber berisi subtotal, judul kelompok, legenda CT/M, dan tanda tangan.
+   // Baris hanya dianggap anggota jika nomor rekening, nama, dan tanggal jatuh tempo lengkap.
+   if(!no||!nama)continue;
    d.nama=nama;d.no_rekening=no;d.alamat=String(d.alamat??'').trim();d.nomor_hp=phone(d.nomor_hp);d.tanggal_jatuh_tempo=sheetDate(d.tanggal_jatuh_tempo);if(d.tanggal_transaksi)d.tanggal_transaksi=sheetDate(d.tanggal_transaksi);
+   if(!d.tanggal_jatuh_tempo){issues.push('Baris '+(i+1)+': nomor rekening '+no+' memiliki tanggal jatuh tempo kosong/tidak valid');continue;}
    for(const k of ['plafond','angsuran_tertunggak','pokok','jasa','pokok_terbayarkan','tunggakan_pokok','tunggakan_jasa','jumlah_tunggakan','total_angsuran_excel'])if(d[k]!==undefined)d[k]=asNum(d[k]);
    d.jumlah_angsuran=asNum(d.pokok)+asNum(d.jasa);
-   if(!d.nama)issues.push('Baris '+(i+1)+': nama kosong');
-   if(!d.tanggal_jatuh_tempo)issues.push('Baris '+(i+1)+': tanggal jatuh tempo tidak terbaca');
    data.push(d);
   }
   if(!data.length)throw new Error('Tidak ditemukan data mulai baris '+(start+1)+'. Periksa apakah file yang dipilih sesuai dengan submenu '+(kind==='tunggakan'?'Tunggakan':'Jatuh Tempo')+'.');
