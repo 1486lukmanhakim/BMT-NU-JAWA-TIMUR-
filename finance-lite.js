@@ -51,6 +51,9 @@ const cardStyle = `<style>
  box-shadow:0 0 0 100vmax rgba(13,31,21,.58),0 22px 70px rgba(0,0,0,.28)!important;
 }
 #excelConfigCard:not([hidden]) h3,#excelTemplateCard:not([hidden]) h3{margin-top:8px}
+#excelConfigCard:not([hidden]),#excelTemplateCard:not([hidden]){position:fixed!important}
+#excelConfigCard .excel-modal-close,#excelTemplateCard .excel-modal-close{position:sticky;top:0;float:right;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;margin:-8px -8px 4px 12px;border:1px solid #dce8df;border-radius:50%;background:#f4f8f5;color:#315b43;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(20,60,35,.1)}
+#excelConfigCard .excel-modal-close:hover,#excelTemplateCard .excel-modal-close:hover{background:#e5f2e9;color:#145c3a}
 #excelConfigCard:not([hidden]) .excel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:600px){
  #excelConfigCard:not([hidden]),#excelTemplateCard:not([hidden]){
@@ -126,7 +129,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
    <p class="excel-muted" id="excelHelp">Format Excel mengikuti konfigurasi baris dan kolom yang Anda simpan.</p>
   </section>
   <section class="reminder-home-card" id="excelConfigCard" hidden>
-   <div class="eyebrow">PENGATURAN IMPOR EXCEL</div><h3>Konfigurasi baris dan kolom</h3>
+   <button type="button" class="excel-modal-close" id="excelCloseConfig" aria-label="Tutup konfigurasi" title="Tutup">✕</button><div class="eyebrow">PENGATURAN IMPOR EXCEL</div><h3>Konfigurasi baris dan kolom</h3>
    <p class="excel-muted">Atur posisi judul, awal data, dan huruf kolom untuk setiap jenis data. Konfigurasi disimpan terpisah berdasarkan cabang, kelompok MGB/Lainnya, dan halaman Jatuh Tempo/Tunggakan.</p>
    <div class="excel-grid">
     <label class="excel-field">Baris judul kolom<input id="cfgHeaderRow" type="number" min="1" value="1"></label>
@@ -143,7 +146,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
    <div class="excel-actions"><button type="button" id="excelConfirm">Simpan data cabang ini</button><button type="button" class="secondary" id="excelCancel">Batal</button></div>
   </section>
   <section class="reminder-home-card" id="excelTemplateCard" hidden>
-   <div class="eyebrow">FORMAT PESAN WHATSAPP CABANG</div><h3 id="excelTemplateTitle">Format Jatuh Tempo Lainnya</h3>
+   <button type="button" class="excel-modal-close" id="excelCloseTemplate" aria-label="Tutup format pesan" title="Tutup">✕</button><div class="eyebrow">FORMAT PESAN WHATSAPP CABANG</div><h3 id="excelTemplateTitle">Format Jatuh Tempo Lainnya</h3>
    <p class="excel-muted">Format pesan dapat ditempel atau diedit sendiri. Gunakan variabel yang tersedia: {nama}, {tanggal_jatuh_tempo}, {jumlah_angsuran}, {pokok}, {jasa}, {jumlah_tunggakan}, {no_rekening}. Untuk data Tunggakan, {angsuran_tertunggak} menunjukkan lama tunggakan dalam bulan, misalnya 1,50 menjadi “1 bulan lebih” dan 2,00 menjadi “2 bulan”.</p>
    <textarea id="excelTemplate" rows="5" class="excel-field" style="width:100%;padding:12px;border:1px solid #dce6de;border-radius:9px;font:14px Arial" placeholder="Tempel format pesan WhatsApp untuk kategori ini…"></textarea>
    <div class="excel-actions"><button type="button" id="excelSaveTemplate">Simpan Format Pesan</button></div>
@@ -225,6 +228,9 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  $('#excelBranch').value=active.id;$('#excelBranch').onchange=async()=>{pending=null;deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelPreviewCard').hidden=true;await loadConfig();await load()};
  $('#excelMgb').onclick=async()=>{category='mgb';deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelDeleteMode').hidden=true;$('#excelSelectAll').hidden=true;$('#excelDeleteSelected').hidden=true;$('#excelDeleteAll').hidden=true;$('#excelCancelDelete').hidden=true;$('#excelDeleteConfirm').hidden=true;$('#excelMgb').classList.add('active');$('#excelLainnya').classList.remove('active');$('#excelUpload').disabled=true;$('#excelPreviewCard').hidden=true;$('#excelTemplate').disabled=true;$('#excelSaveTemplate').disabled=true;$('#excelTemplateTitle').textContent='Format MGB';$('#excelRowsTitle').textContent='Data MGB';$('#excelCount').textContent='Template dan data MGB akan ditambahkan setelah file MGB tersedia.';$('#excelRowsHead').innerHTML='';$('#excelRowsBody').innerHTML='<tr><td>Data MGB belum tersedia.</td></tr>';await loadConfig();status('Konfigurasi MGB dapat disimpan. Impor MGB menunggu template MGB.');};
  $('#excelLainnya').onclick=async()=>{category='lainnya';$('#excelLainnya').classList.add('active');$('#excelMgb').classList.remove('active');$('#excelUpload').disabled=false;$('#excelTemplate').disabled=false;$('#excelSaveTemplate').disabled=false;await loadConfig();await load()};
+ function closeModal(cardId,buttonId,toggleId,label){$(cardId).hidden=true;$(toggleId).setAttribute('aria-expanded','false');$(toggleId).textContent=label;}
+ $('#excelCloseConfig').onclick=()=>closeModal('#excelConfigCard','#excelCloseConfig','#excelToggleConfig','⚙️ Pengaturan Konfigurasi');
+ $('#excelCloseTemplate').onclick=()=>closeModal('#excelTemplateCard','#excelCloseTemplate','#excelToggleTemplate','💬 Format Pesan WhatsApp');
  $('#excelToggleConfig').onclick=()=>{const open=$('#excelConfigCard').hidden;$('#excelConfigCard').hidden=!open;$('#excelToggleConfig').setAttribute('aria-expanded',String(open));$('#excelToggleConfig').textContent=open?'✕ Tutup Pengaturan Konfigurasi':'⚙️ Pengaturan Konfigurasi';};
  $('#excelToggleTemplate').onclick=()=>{const open=$('#excelTemplateCard').hidden;$('#excelTemplateCard').hidden=!open;$('#excelToggleTemplate').setAttribute('aria-expanded',String(open));$('#excelToggleTemplate').textContent=open?'✕ Tutup Format Pesan':'💬 Format Pesan WhatsApp';};
  $('#excelSaveConfig').onclick=saveConfig;$('#excelResetConfig').onclick=async()=>{const cfg=defaultConfig();$('#cfgHeaderRow').value=cfg.headerRow;$('#cfgStartRow').value=cfg.startRow;root.querySelectorAll('[data-config-field]').forEach(el=>el.value=cfg.columns[el.dataset.configField]||'');await saveConfig()};
