@@ -37,7 +37,13 @@ async function buildReminderPreview(db,branchId,userId,row){
  };
  let message=String(template);
  for(const [token,value] of Object.entries(replacements))message=message.split(token).join(String(value??''));
- return {message,phone:String(data.nomor_hp||''),name:String(data.nama||'Anggota')};
+ if(!message.trim())throw new Error('Isi pesan WhatsApp kosong. Lengkapi format pesan sebelum mengirim pengingat.');
+ let phone=String(data.nomor_hp||'').replace(/\\D/g,'');
+ if(phone.startsWith('00'))phone=phone.slice(2);
+ if(phone.startsWith('0'))phone='62'+phone.slice(1);
+ else if(!phone.startsWith('62'))phone='62'+phone;
+ if(!/^62[0-9]{8,13}$/.test(phone))throw new Error('Nomor WhatsApp anggota kosong atau tidak valid. Periksa nomor anggota sebelum mengirim pengingat.');
+ return {message,phone,name:String(data.nama||'Anggota')};
 }
 function showReminderPreview({name,phone,message}){
  return new Promise(resolve=>{
