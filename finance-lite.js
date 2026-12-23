@@ -3,6 +3,62 @@ import { renderBranchSettings } from './finance.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateId = v => v ? new Date(String(v).slice(0,10)+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}) : '—';
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+
+async function buildReminderPreview(db,branchId,userId,row){
+ const data=row?.data||{},product=data._produk||'lainnya',kategori=row.kategori||'jatuh_tempo';
+ let template='';
+ if(product==='mgb'){
+  const {data:cfg,error}=await db.from('pengingat_excel_konfigurasi').select('konfigurasi').eq('cabang_id',branchId).eq('owner_id',userId).eq('produk','mgb').eq('jenis',kategori).maybeSingle();
+  if(error)throw error;template=cfg?.konfigurasi?.template||'';
+ }else{
+  const {data:cfg,error}=await db.from('pengingat_template_pesan').select('template').eq('cabang_id',branchId).eq('owner_id',userId).eq('kategori',kategori).maybeSingle();
+  if(error)throw error;template=cfg?.template||'';
+ }
+ if(!String(template).trim())throw new Error('Format pesan WhatsApp untuk kelompok ini belum diisi.');
+ const date=String(data.tanggal_jatuh_tempo||'').slice(0,10);
+ const validDate=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T00:00:00Z'):null;
+ const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const part=k=>Number(parts.find(x=>x.type===k)?.value||0);
+ const ty=part('year'),tm=part('month'),td=part('day');
+ const [dy,dm,dd]=date.split('-').map(Number);
+ const monthsOverdue=validDate?Math.max(0,(ty-dy)*12+(tm-dm)-(td<dd?1:0)):0;
+ const monthText=monthsOverdue<=0?'Kurang dari 1 bulan':monthsOverdue+' bulan';
+ const dateText=validDate?String(dd).padStart(2,'0')+'/'+String(dm).padStart(2,'0')+'/'+dy:'';
+ const replacements={
+  '{nama}':data.nama??'','{no_rekening}':data.no_rekening??'','{alamat}':data.alamat??'',
+  '{jenis_barang}':data.jenis_barang??'','{tanggal_transaksi}':data.tanggal_transaksi??'',
+  '{tanggal_jatuh_tempo}':kategori==='tunggakan'?'':dateText,
+  '{sejumlah}':data.sejumlah??data.jumlah_tunggakan??'','{jumlah_tunggakan}':data.jumlah_tunggakan??'',
+  '{jumlah_angsuran}':data.jumlah_angsuran??'','{pokok}':data.pokok??'','{jasa}':data.jasa??'',
+  '{angsuran_tertunggak}':kategori==='tunggakan'?monthText:(data.angsuran_tertunggak??''),
+  '{bulan_tunggakan}':kategori==='tunggakan'?monthText:(data.angsuran_tertunggak??''),
+  '{tanggal_janji}':''
+ };
+ let message=String(template);
+ for(const [token,value] of Object.entries(replacements))message=message.split(token).join(String(value??''));
+ return {message,phone:String(data.nomor_hp||''),name:String(data.nama||'Anggota')};
+}
+function showReminderPreview({name,phone,message}){
+ return new Promise(resolve=>{
+  const overlay=document.createElement('div');overlay.setAttribute('role','presentation');
+  overlay.style.cssText='position:fixed;inset:0;z-index:11050;background:rgba(10,25,17,.62);display:grid;place-items:center;padding:16px;box-sizing:border-box';
+  const card=document.createElement('section');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','reminderPreviewTitle');
+  card.style.cssText='width:min(520px,100%);max-height:min(82dvh,760px);overflow:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 24px 80px #0005;color:#20372b;box-sizing:border-box';
+  const title=document.createElement('h3');title.id='reminderPreviewTitle';title.textContent='Pratinjau Pesan WhatsApp';title.style.cssText='margin:0 0 8px;font-size:19px;color:#174b34';
+  const recipient=document.createElement('p');recipient.textContent='Penerima: '+name+' · '+phone;recipient.style.cssText='margin:0 0 14px;color:#718176;font-size:13px;overflow-wrap:anywhere';
+  const body=document.createElement('div');body.textContent=message;body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f8f4;border:1px solid #e0ece3;border-radius:12px;padding:15px;line-height:1.6;font-size:14px;max-height:48dvh;overflow:auto;color:#243b2d';
+  const note=document.createElement('p');note.textContent='Pesan belum dikirim. Periksa isi pesan sebelum melanjutkan.';note.style.cssText='font-size:12px;color:#718176;margin:12px 0';
+  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:9px;margin-top:16px';
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Batal';cancel.style.cssText='flex:1;min-height:44px;border:1px solid #d8e3da;border-radius:10px;background:#f5f8f5;color:#405448;font-weight:700';
+  const send=document.createElement('button');send.type='button';send.textContent='Kirimkan';send.style.cssText='flex:1;min-height:44px;border:0;border-radius:10px;background:#176c4b;color:white;font-weight:700';
+  actions.append(cancel,send);card.append(title,recipient,body,note,actions);overlay.append(card);document.body.append(overlay);
+  const finish=value=>{overlay.remove();document.removeEventListener('keydown',onKey);resolve(value)};
+  const onKey=e=>{if(e.key==='Escape')finish(false)};
+  cancel.onclick=()=>finish(false);send.onclick=()=>finish(true);overlay.onclick=e=>{if(e.target===overlay)finish(false)};
+  document.addEventListener('keydown',onKey);send.focus();
+ });
+}
+
 const cardStyle = `<style>
 .reminder-home{display:grid;gap:16px}.reminder-home-card{background:#fff;border:1px solid #e2ebe4;border-radius:16px;padding:18px;box-shadow:0 8px 24px #173b2810}.reminder-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.reminder-home-stat{background:#f4faf6;border:1px solid #e0ece3;border-radius:12px;padding:14px}.reminder-home-stat small{display:block;color:#718178;font-weight:700}.reminder-home-stat strong{display:block;color:#14573b;font-size:26px;margin-top:5px}.reminder-home-muted{font-size:13px;color:#718178;line-height:1.5}.reminder-home-table{width:100%;border-collapse:collapse;min-width:760px}.reminder-home-table th,.reminder-home-table td{padding:10px;border-bottom:1px solid #e7eee8;text-align:left;font-size:13px}.reminder-home-table th{background:#f3f8f4;color:#496452}.reminder-home-scroll{overflow:auto}.excel-tabs{display:flex;gap:22px;flex-wrap:wrap;margin:14px 0 18px;border-bottom:1px solid #dfe8e1}.excel-tabs button{background:transparent;color:#5d6b62;border-radius:0;padding:12px 5px;border-bottom:3px solid transparent}.excel-tabs button.active{background:transparent;color:#16845a;border-bottom-color:#27a16c}.excel-tabs button:disabled{opacity:.45;cursor:not-allowed}.excel-page-nav{display:flex;flex-direction:column;gap:6px;width:100%;max-width:190px;padding:10px;margin:12px 0;background:#f0f8f2;border:1px solid #dcebe0;border-radius:13px}.excel-page-nav button{background:transparent!important;color:#315b43!important;text-align:left;border-radius:9px;padding:12px 13px}.excel-page-nav button.active{background:#d5efdf!important;color:#104b32!important;box-shadow:inset 3px 0 #229b78}.excel-page-nav .eyebrow{padding:4px 8px}.excel-note{padding:12px;border-radius:10px;background:#eef7f0;color:#24583b;margin:12px 0;line-height:1.5}.excel-config-field{display:block;font-size:12px;font-weight:700;color:#42574a;margin:5px 0 10px}.excel-config-field input{display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid #dce6de;border-radius:9px;margin-top:5px;background:#fbfdfb;font:14px Arial}.excel-note.error{background:#fff0ed;color:#913d2f}.excel-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.excel-field{display:block;font-weight:bold;font-size:12px;color:#42574a;margin:12px 0}.excel-field select,.excel-field textarea,.excel-field input{display:block;width:100%;padding:11px;border:1px solid #dce6de;border-radius:9px;margin-top:6px;background:#fbfdfb;font:14px Arial}.excel-table{width:100%;border-collapse:collapse;min-width:850px}.excel-table th,.excel-table td{padding:9px;border-bottom:1px solid #e7eee8;text-align:left;font-size:12px;white-space:nowrap}.excel-table th{background:#f3f8f4;color:#496452}.excel-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.excel-actions button{min-height:42px}.excel-delete-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.excel-delete-tools button{min-height:40px}.excel-row-check{width:38px;text-align:center!important}.excel-row-check input{width:18px;height:18px;vertical-align:middle}.excel-delete-confirm{padding:12px;border:1px solid #f0d2ce;border-radius:10px;background:#fff7f5;color:#873b32;margin:10px 0}.excel-preview{max-height:360px;overflow:auto}.excel-muted{color:#718178;font-size:13px;line-height:1.5}@media(max-width:650px){.reminder-home-grid,.excel-grid{grid-template-columns:1fr}.reminder-home-card{padding:14px}.excel-actions{flex-direction:column}.excel-actions button{width:100%}}
 /* Polesan visual responsif */
@@ -219,7 +275,7 @@ export async function renderDashboard(db,root,user,branch){
   body.addEventListener('click',async e=>{
    const send=e.target.closest('[data-rh-send]'),promise=e.target.closest('[data-rh-promise]');
    if(promise){promiseTarget=detailRows().find(x=>x.id===promise.dataset.rhPromise);if(!promiseTarget)return;$('#rhPromiseName').textContent=promiseTarget.data?.nama||'Anggota';$('#rhPromiseDate').min=today();$('#rhPromiseDate').value='';$('#rhPromiseModal').hidden=false;return}
-   if(send){const row=detailRows().find(x=>x.id===send.dataset.rhSend);if(!row)return;if(!confirm('Kirim pengingat WhatsApp kepada '+(row.data?.nama||'anggota')+' dari cabang '+(branch?.nama||'aktif')+'?'))return;send.disabled=true;send.textContent='Mengirim…';const {error}=await db.rpc('kirim_pengingat_excel',{p_cabang_id:branchId,p_source_row_id:row.id});if(error){send.disabled=false;send.textContent='Ingatkan';alert('Pengingat gagal dikirim: '+error.message);return}send.textContent='Diproses…';setTimeout(()=>refreshDashboardRows(),1800);}
+   if(send){const row=detailRows().find(x=>x.id===send.dataset.rhSend);if(!row)return;try{const preview=await buildReminderPreview(db,branchId,user.id,row);const approved=await showReminderPreview(preview);if(!approved)return;send.disabled=true;send.textContent='Mengirim…';const {error}=await db.rpc('kirim_pengingat_excel',{p_cabang_id:branchId,p_source_row_id:row.id});if(error)throw error;send.textContent='Diproses…';setTimeout(()=>refreshDashboardRows(),1800)}catch(error){send.disabled=false;send.textContent='Ingatkan';alert('Pengingat gagal dikirim: '+(error.message||String(error)));}}
   });
   function detailRows(){const date=$('#rhDate').value,product=$('#rhProduct').value;return [...(product!=='mgb'?jatuhRows.filter(x=>lainnya(x)&&isDate(x,date)).map(x=>({...x,kategori:'jatuh_tempo'})):[]),...(product!=='mgb'?tunggakanRows.filter(x=>lainnya(x)&&isDate(x,date)).map(x=>({...x,kategori:'tunggakan'})):[]),...(product!=='lainnya'?jatuhRows.filter(x=>mgb(x)&&isDate(x,date)).map(x=>({...x,kategori:'jatuh_tempo'})):[])];}
   async function refreshDashboardRows(){const h=await db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,failed_reason').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(3000);if(!h.error){lastReminder.clear();(h.data||[]).forEach(x=>{if(x.source_row_id&&!lastReminder.has(x.source_row_id))lastReminder.set(x.source_row_id,x)});render()}}
@@ -361,7 +417,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  $('#excelRefreshQuota').onclick=refreshQuota;
  $('#excelPromiseCancel').onclick=()=>{$('#excelPromiseModal').hidden=true;promiseTarget=null};
  $('#excelPromiseSave').onclick=async()=>{if(!promiseTarget)return;const date=$('#excelPromiseDate').value;if(!date){status('Pilih tanggal janji bayar terlebih dahulu.',true);return}const btn=$('#excelPromiseSave');btn.disabled=true;const {data,error}=await db.rpc('buat_janji_bayar_excel',{p_cabang_id:selectedBranch().id,p_source_row_id:promiseTarget.id,p_tanggal_janji:date});btn.disabled=false;if(error){status('Janji bayar gagal disimpan: '+error.message,true);return}$('#excelPromiseModal').hidden=true;promiseTarget=null;status('Janji bayar berhasil dicatat. Pengingat otomatis dijadwalkan H-1.');}
- $('#excelRowsBody').addEventListener('click',async e=>{const send=e.target.closest('[data-send-id]'),promise=e.target.closest('[data-promise-id]');if(promise){promiseTarget=records.find(x=>x.id===promise.dataset.promiseId);if(!promiseTarget)return;$('#excelPromiseName').textContent=promiseTarget.data?.nama||'Anggota';$('#excelPromiseDate').min=today();$('#excelPromiseDate').value='';$('#excelPromiseModal').hidden=false;return}if(send){const row=records.find(x=>x.id===send.dataset.sendId);if(!row)return;if(!confirm('Kirim ulang pengingat WhatsApp kepada '+(row.data?.nama||'anggota')+' menggunakan format pesan yang tersimpan?'))return;send.disabled=true;send.textContent='Mengirim…';const {data,error}=await db.rpc('kirim_pengingat_excel',{p_cabang_id:selectedBranch().id,p_source_row_id:row.id});send.disabled=false;send.textContent='Ingatkan';if(error){status('Pengingat gagal dikirim: '+error.message,true);return}status('Permintaan pengingat dikirim ke Fonnte. Status akan diperbarui setelah callback.');await load();}});
+ $('#excelRowsBody').addEventListener('click',async e=>{const send=e.target.closest('[data-send-id]'),promise=e.target.closest('[data-promise-id]');if(promise){promiseTarget=records.find(x=>x.id===promise.dataset.promiseId);if(!promiseTarget)return;$('#excelPromiseName').textContent=promiseTarget.data?.nama||'Anggota';$('#excelPromiseDate').min=today();$('#excelPromiseDate').value='';$('#excelPromiseModal').hidden=false;return}if(send){const row=records.find(x=>x.id===send.dataset.sendId);if(!row)return;try{const preview=await buildReminderPreview(db,selectedBranch().id,user.id,{...row,kategori:kind});const approved=await showReminderPreview(preview);if(!approved)return;send.disabled=true;send.textContent='Mengirim…';const {error}=await db.rpc('kirim_pengingat_excel',{p_cabang_id:selectedBranch().id,p_source_row_id:row.id});if(error)throw error;status('Permintaan pengingat dikirim ke Fonnte. Status akan diperbarui setelah callback.');await load()}catch(error){send.disabled=false;send.textContent='Ingatkan';status('Pengingat gagal dikirim: '+(error.message||String(error)),true)}}});
  $('#excelDeleteMode').onclick=()=>{deleteMode=true;selectedDeleteIds.clear();load()};
  $('#excelCancelDelete').onclick=exitDeleteMode;
  $('#excelSelectAll').onclick=()=>{records.forEach(x=>selectedDeleteIds.add(x.id));load()};
