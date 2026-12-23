@@ -106,10 +106,11 @@ export async function renderDashboard(db,root,user,branch){
  .rh-quota{display:flex;align-items:center;justify-content:space-between;gap:14px;background:linear-gradient(130deg,#eaf7ee,#f7fbf8);border:1px solid #d7eadc;border-radius:14px;padding:14px 16px;margin-top:14px}
  .rh-quota strong{display:block;font-size:25px;letter-spacing:-.5px;color:#145b3b;margin-top:3px}
  .rh-quota button,.rh-action{border:1px solid #d9e8dd!important;background:#f6faf7!important;color:#245a3b!important;border-radius:9px!important;padding:8px 10px!important;font-weight:750!important;cursor:pointer}
- .rh-actions{display:flex;flex-wrap:wrap;gap:5px;min-width:205px}
+ .rh-actions{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:205px}
+ .rh-actions .rh-action{width:100%;min-height:44px;min-width:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;padding:10px 12px!important}
  .rh-actions .rh-send{background:#e9f5ed!important;color:#17613d!important}
  .rh-actions .rh-promise{background:#fff7e8!important;color:#855514!important;border-color:#f0e1c1!important}
- .rh-actions .rh-contact{background:#edf5ff!important;color:#245b9b!important;border-color:#dce9f8!important;text-decoration:none;display:inline-flex;align-items:center}
+ .rh-actions .rh-contact{background:#edf5ff!important;color:#245b9b!important;border-color:#dce9f8!important;text-decoration:none}
  .rh-modal[hidden]{display:none}.rh-modal{position:fixed;z-index:10060;inset:0;background:#10251bb8;display:grid;place-items:center;padding:18px}
  .rh-modal-card{width:min(420px,100%);background:#fff;border-radius:17px;padding:20px;box-shadow:0 20px 70px #0004}
  .rh-modal-card input{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #dce8df;border-radius:10px;margin:8px 0 14px}
