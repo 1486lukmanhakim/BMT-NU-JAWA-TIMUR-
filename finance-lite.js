@@ -101,50 +101,101 @@ const cardStyle = `<style>
 
 export async function renderDashboard(db,root,user,branch){
  const branchId=branch?.id,initialDate=today();
- root.innerHTML=cardStyle+'<div class="reminder-home"><section class="reminder-home-card"><div class="eyebrow">RINGKASAN PENGINGAT</div><h2>Aktivitas Pengingat</h2><p class="reminder-home-muted">Ringkasan khusus cabang '+esc(branch?.nama||'aktif')+'. Pilih tanggal dan kelompok data untuk melihat aktivitas yang diperlukan.</p><div class="excel-grid" style="align-items:end"><label class="excel-field">Pilih tanggal<input id="rhDate" type="date" value="'+initialDate+'"></label><label class="excel-field">Kelompok data<select id="rhProduct"><option value="all">Keduanya</option><option value="mgb">MGB</option><option value="lainnya">Lain-lainnya</option></select></label></div><div class="reminder-home-grid"><div class="reminder-home-stat" id="rhJatuhCard"><small>JATUH TEMPO LAIN-LAINNYA</small><strong id="rhJatuh">—</strong></div><div class="reminder-home-stat" id="rhTunggakanCard"><small>TUNGGAKAN LAIN-LAINNYA</small><strong id="rhTunggakan">—</strong></div><div class="reminder-home-stat" id="rhMgbCard"><small>JATUH TEMPO MGB</small><strong id="rhMgb">—</strong></div></div></section><section class="reminder-home-card"><h3 id="rhListTitle">Daftar yang perlu diperhatikan</h3><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr></thead><tbody id="rhRows"><tr><td colspan="4">Memuat data…</td></tr></tbody></table></div><p class="reminder-home-muted" id="rhFoot">Memuat ringkasan…</p></section></div>';
+ root.innerHTML=cardStyle+`
+ <style>
+ .rh-quota{display:flex;align-items:center;justify-content:space-between;gap:14px;background:linear-gradient(130deg,#eaf7ee,#f7fbf8);border:1px solid #d7eadc;border-radius:14px;padding:14px 16px;margin-top:14px}
+ .rh-quota strong{display:block;font-size:25px;letter-spacing:-.5px;color:#145b3b;margin-top:3px}
+ .rh-quota button,.rh-action{border:1px solid #d9e8dd!important;background:#f6faf7!important;color:#245a3b!important;border-radius:9px!important;padding:8px 10px!important;font-weight:750!important;cursor:pointer}
+ .rh-actions{display:flex;flex-wrap:wrap;gap:5px;min-width:205px}
+ .rh-actions .rh-send{background:#e9f5ed!important;color:#17613d!important}
+ .rh-actions .rh-promise{background:#fff7e8!important;color:#855514!important;border-color:#f0e1c1!important}
+ .rh-actions .rh-contact{background:#edf5ff!important;color:#245b9b!important;border-color:#dce9f8!important;text-decoration:none;display:inline-flex;align-items:center}
+ .rh-modal[hidden]{display:none}.rh-modal{position:fixed;z-index:10060;inset:0;background:#10251bb8;display:grid;place-items:center;padding:18px}
+ .rh-modal-card{width:min(420px,100%);background:#fff;border-radius:17px;padding:20px;box-shadow:0 20px 70px #0004}
+ .rh-modal-card input{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #dce8df;border-radius:10px;margin:8px 0 14px}
+ .rh-modal-actions{display:flex;gap:8px}.rh-modal-actions button{flex:1;min-height:42px;border-radius:9px;border:1px solid #dce8df;font-weight:700}
+ @media(max-width:650px){.rh-quota{align-items:flex-start}.rh-actions{min-width:0}.rh-actions .rh-action{font-size:11px;padding:7px!important}.reminder-home-table{min-width:920px}}
+ </style>
+ <div class="reminder-home">
+  <section class="reminder-home-card">
+   <div class="eyebrow">RINGKASAN PENGINGAT</div><h2>Aktivitas Pengingat</h2>
+   <p class="reminder-home-muted">Ringkasan khusus cabang <b>${esc(branch?.nama||'aktif')}</b>. Pilih tanggal dan kelompok data untuk melihat aktivitas yang diperlukan.</p>
+   <div class="excel-grid" style="align-items:end"><label class="excel-field">Pilih tanggal<input id="rhDate" type="date" value="${initialDate}"></label><label class="excel-field">Kelompok data<select id="rhProduct"><option value="all">Keduanya</option><option value="mgb">MGB</option><option value="lainnya">Lain-lainnya</option></select></label></div>
+   <div class="reminder-home-grid"><div class="reminder-home-stat" id="rhJatuhCard"><small>JATUH TEMPO LAIN-LAINNYA</small><strong id="rhJatuh">—</strong></div><div class="reminder-home-stat" id="rhTunggakanCard"><small>TUNGGAKAN LAIN-LAINNYA</small><strong id="rhTunggakan">—</strong></div><div class="reminder-home-stat" id="rhMgbCard"><small>JATUH TEMPO MGB</small><strong id="rhMgb">—</strong></div></div>
+   <div class="rh-quota"><div><small style="font-weight:800;color:#557361">SISA KUOTA FONNTE · ${esc(branch?.nama||'CABANG AKTIF')}</small><strong id="rhQuota">Memuat…</strong><span class="reminder-home-muted" id="rhQuotaInfo">Mengambil kuota khusus cabang ini</span></div><button type="button" id="rhRefreshQuota" aria-label="Perbarui kuota">↻ Perbarui</button></div>
+   <p class="reminder-home-muted" style="margin-bottom:0">Kuota diambil menggunakan token Fonnte cabang ini. Kuota cabang lain tidak digabungkan.</p>
+  </section>
+  <section class="reminder-home-card">
+   <h3 id="rhListTitle">Daftar yang perlu diperhatikan</h3>
+   <div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th><th>Aksi</th></tr></thead><tbody id="rhRows"><tr><td colspan="7">Memuat data…</td></tr></tbody></table></div>
+   <p class="reminder-home-muted" id="rhFoot">Memuat ringkasan…</p>
+  </section>
+ </div>
+ <div class="rh-modal" id="rhPromiseModal" hidden><div class="rh-modal-card"><h3>Catat Janji Bayar</h3><p id="rhPromiseName" class="reminder-home-muted"></p><label class="excel-field">Tanggal janji bayar<input id="rhPromiseDate" type="date"></label><div class="rh-modal-actions"><button type="button" id="rhPromiseSave">Simpan Janji</button><button type="button" id="rhPromiseCancel">Batal</button></div></div></div>`;
  const $=s=>root.querySelector(s),body=$('#rhRows');
- if(!branchId){body.innerHTML='<tr><td colspan="4">Cabang aktif belum dipilih.</td></tr>';return}
+ if(!branchId){body.innerHTML='<tr><td colspan="7">Cabang aktif belum dipilih.</td></tr>';return}
+ let quotaTimer=null,promiseTarget=null,quotaBusy=false;
+ const formatQuota=v=>{if(v===null||v===undefined||v==='')return 'Belum tersedia';const n=Number(v);return Number.isFinite(n)?n.toLocaleString('id-ID'):String(v)};
+ async function refreshQuota(schedule=true){
+  if(quotaBusy)return;quotaBusy=true;
+  const button=$('#rhRefreshQuota'),value=$('#rhQuota'),info=$('#rhQuotaInfo');
+  button.disabled=true;value.textContent='Memeriksa…';info.textContent='Meminta data kuota dari Fonnte cabang '+(branch?.nama||'aktif')+'…';
+  try{
+   const {data,error}=await db.rpc('ambil_kuota_fonnte',{p_cabang_id:branchId});
+   if(error)throw error;
+   if(!data?.ok){value.textContent='Tidak tersedia';info.textContent=data?.message||'Fonnte belum aktif pada cabang ini.'}
+   else{
+    value.textContent=formatQuota(data.sisa_kuota);
+    info.textContent=data.refreshing?'Permintaan pembaruan sedang diproses. Kuota ditampilkan dari cache cabang ini.':'Kuota cabang berhasil diperiksa.';
+   }
+  }catch(error){value.textContent='Gagal diperbarui';info.textContent=error.message||'Tidak dapat menghubungi Fonnte.'}
+  finally{button.disabled=false;quotaBusy=false}
+  if(quotaTimer)clearTimeout(quotaTimer);
+  if(schedule)quotaTimer=setTimeout(()=>refreshQuota(false),65000);
+ }
  async function readCategory(kategori){
   const all=[];
-  for(let offset=0;;offset+=1000){
-   const page=await db.from('pengingat_excel_lainnya').select('data').eq('cabang_id',branchId).eq('kategori',kategori).range(offset,offset+999);
-   if(page.error)throw page.error;
-   all.push(...(page.data||[]));
-   if(!page.data||page.data.length<1000)break;
-  }
+  for(let offset=0;;offset+=1000){const page=await db.from('pengingat_excel_lainnya').select('id,data,kategori').eq('cabang_id',branchId).eq('kategori',kategori).range(offset,offset+999);if(page.error)throw page.error;all.push(...(page.data||[]));if(!page.data||page.data.length<1000)break}
   return all;
  }
  try{
   const [jatuhRows,tunggakanRows,history]=await Promise.all([readCategory('jatuh_tempo'),readCategory('tunggakan'),db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,failed_reason').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(3000)]);
   const lastReminder=new Map();(history.data||[]).forEach(x=>{if(x.source_row_id&&!lastReminder.has(x.source_row_id))lastReminder.set(x.source_row_id,x)});
   const isDate=(x,date)=>String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10)===date;
-  const lainnya=x=>(x?.data?._produk||'lainnya')==='lainnya';
-  const mgb=x=>x?.data?._produk==='mgb';
+  const lainnya=x=>(x?.data?._produk||'lainnya')==='lainnya',mgb=x=>x?.data?._produk==='mgb';
   const render=()=>{
    const date=$('#rhDate').value,product=$('#rhProduct').value;
-   if(!date){body.innerHTML='<tr><td colspan="4">Silakan pilih tanggal.</td></tr>';return}
+   if(!date){body.innerHTML='<tr><td colspan="7">Silakan pilih tanggal.</td></tr>';return}
    const jatuh=product!=='mgb'?jatuhRows.filter(x=>lainnya(x)&&isDate(x,date)):[];
    const tunggakan=product!=='mgb'?tunggakanRows.filter(x=>lainnya(x)&&isDate(x,date)):[];
    const mgbHariIni=product!=='lainnya'?jatuhRows.filter(x=>mgb(x)&&isDate(x,date)):[];
-   $('#rhJatuh').textContent=jatuh.length.toLocaleString('id-ID');
-   $('#rhTunggakan').textContent=tunggakan.length.toLocaleString('id-ID');
-   $('#rhMgb').textContent=mgbHariIni.length.toLocaleString('id-ID');
-   $('#rhJatuhCard').hidden=product==='mgb';
-   $('#rhTunggakanCard').hidden=product==='mgb';
-   $('#rhMgbCard').hidden=product==='lainnya';
-   const detail=[...jatuh.map(x=>({id:x.id,kind:'Jatuh Tempo Lainnya',data:x.data})),...tunggakan.map(x=>({id:x.id,kind:'Tunggakan Lainnya',data:x.data})),...mgbHariIni.map(x=>({id:x.id,kind:'Jatuh Tempo MGB',data:x.data}))];
-   body.innerHTML=detail.map(x=>{const h=lastReminder.get(x.id),st=h?.status||'belum';const label=st==='dibaca'?'✓✓ Dibaca':st==='sampai'?'✓✓ Diterima':st==='terkirim'?'✓ Terkirim':st==='gagal'?'Gagal':st==='pending'?'Menunggu':'Belum diingatkan';const color=st==='dibaca'?'#1677df':st==='sampai'||st==='terkirim'?'#66736c':st==='gagal'?'#b42318':'#68796f';const last=h?.sent_at||h?.created_at;return '<tr><td><b>'+esc(x.kind)+'</b></td><td>'+esc(x.data?.nama||'—')+'</td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td><td><b style="color:'+color+'">'+label+'</b>'+(st==='gagal'&&h?.failed_reason?'<small style="display:block;color:#b42318">'+esc(h.failed_reason)+'</small>':'')+'</td><td>'+esc(last?new Date(last).toLocaleString('id-ID'):'—')+'</td></tr>'}).join('')||'<tr><td colspan="6">Tidak ada data untuk tanggal dan kelompok yang dipilih.</td></tr>';
+   $('#rhJatuh').textContent=jatuh.length.toLocaleString('id-ID');$('#rhTunggakan').textContent=tunggakan.length.toLocaleString('id-ID');$('#rhMgb').textContent=mgbHariIni.length.toLocaleString('id-ID');
+   $('#rhJatuhCard').hidden=product==='mgb';$('#rhTunggakanCard').hidden=product==='mgb';$('#rhMgbCard').hidden=product==='lainnya';
+   const detail=[...jatuh.map(x=>({id:x.id,kind:'Jatuh Tempo Lainnya',kategori:'jatuh_tempo',data:x.data})),...tunggakan.map(x=>({id:x.id,kind:'Tunggakan Lainnya',kategori:'tunggakan',data:x.data})),...mgbHariIni.map(x=>({id:x.id,kind:'Jatuh Tempo MGB',kategori:'jatuh_tempo',data:x.data}))];
+   body.innerHTML=detail.map(x=>{
+    const h=lastReminder.get(x.id),st=h?.status||'belum',label=st==='dibaca'?'✓✓ Dibaca':st==='sampai'?'✓✓ Diterima':st==='terkirim'?'✓ Terkirim':st==='gagal'?'Gagal':st==='pending'?'Menunggu':'Belum diingatkan';
+    const color=st==='dibaca'?'#1677df':st==='sampai'||st==='terkirim'?'#66736c':st==='gagal'?'#b42318':'#68796f';
+    const last=h?.sent_at||h?.created_at,phone=String(x.data?.nomor_hp||'').replace(/\D/g,'');
+    const wa=phone?(phone.startsWith('0')?'62'+phone.slice(1):phone.startsWith('62')?phone:'62'+phone):'';
+    return '<tr><td><b>'+esc(x.kind)+'</b></td><td>'+esc(x.data?.nama||'—')+'</td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td><td><b style="color:'+color+'">'+label+'</b>'+(st==='gagal'&&h?.failed_reason?'<small style="display:block;color:#b42318">'+esc(h.failed_reason)+'</small>':'')+'</td><td>'+esc(last?new Date(last).toLocaleString('id-ID'):'—')+'</td><td><div class="rh-actions"><button type="button" class="rh-action rh-send" data-rh-send="'+esc(x.id)+'">Ingatkan</button><button type="button" class="rh-action rh-promise" data-rh-promise="'+esc(x.id)+'">Janji Bayar</button>'+(wa?'<a class="rh-action rh-contact" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">Hubungi</a>':'<span class="reminder-home-muted">Nomor kosong</span>')+'</div></td></tr>';
+   }).join('')||'<tr><td colspan="7">Tidak ada data untuk tanggal dan kelompok yang dipilih.</td></tr>';
    const groupName=product==='all'?'MGB dan Lain-lainnya':product==='mgb'?'MGB':'Lain-lainnya';
    $('#rhListTitle').textContent='Daftar '+groupName+' · '+dateId(date);
-   $('#rhFoot').textContent='Total '+detail.length.toLocaleString('id-ID')+' data · '+groupName+' · '+dateId(date)+'. Data dibatasi pada cabang aktif.';
+   $('#rhFoot').textContent='Total '+detail.length.toLocaleString('id-ID')+' data · '+groupName+' · '+dateId(date)+'. Semua aksi dan data dibatasi pada cabang '+(branch?.nama||'aktif')+'.';
   };
-  $('#rhDate').addEventListener('change',render);
-  $('#rhProduct').addEventListener('change',render);
+  $('#rhDate').addEventListener('change',render);$('#rhProduct').addEventListener('change',render);
+  body.addEventListener('click',async e=>{
+   const send=e.target.closest('[data-rh-send]'),promise=e.target.closest('[data-rh-promise]');
+   if(promise){promiseTarget=detailRows().find(x=>x.id===promise.dataset.rhPromise);if(!promiseTarget)return;$('#rhPromiseName').textContent=promiseTarget.data?.nama||'Anggota';$('#rhPromiseDate').min=today();$('#rhPromiseDate').value='';$('#rhPromiseModal').hidden=false;return}
+   if(send){const row=detailRows().find(x=>x.id===send.dataset.rhSend);if(!row)return;if(!confirm('Kirim pengingat WhatsApp kepada '+(row.data?.nama||'anggota')+' dari cabang '+(branch?.nama||'aktif')+'?'))return;send.disabled=true;send.textContent='Mengirim…';const {error}=await db.rpc('kirim_pengingat_excel',{p_cabang_id:branchId,p_source_row_id:row.id});if(error){send.disabled=false;send.textContent='Ingatkan';alert('Pengingat gagal dikirim: '+error.message);return}send.textContent='Diproses…';setTimeout(()=>refreshDashboardRows(),1800);}
+  });
+  function detailRows(){const date=$('#rhDate').value,product=$('#rhProduct').value;return [...(product!=='mgb'?jatuhRows.filter(x=>lainnya(x)&&isDate(x,date)).map(x=>({...x,kategori:'jatuh_tempo'})):[]),...(product!=='mgb'?tunggakanRows.filter(x=>lainnya(x)&&isDate(x,date)).map(x=>({...x,kategori:'tunggakan'})):[]),...(product!=='lainnya'?jatuhRows.filter(x=>mgb(x)&&isDate(x,date)).map(x=>({...x,kategori:'jatuh_tempo'})):[])];}
+  async function refreshDashboardRows(){const h=await db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,failed_reason').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(3000);if(!h.error){lastReminder.clear();(h.data||[]).forEach(x=>{if(x.source_row_id&&!lastReminder.has(x.source_row_id))lastReminder.set(x.source_row_id,x)});render()}}
+  $('#rhPromiseCancel').onclick=()=>{$('#rhPromiseModal').hidden=true;promiseTarget=null};
+  $('#rhPromiseSave').onclick=async()=>{if(!promiseTarget)return;const date=$('#rhPromiseDate').value;if(!date){alert('Pilih tanggal janji bayar terlebih dahulu.');return}const btn=$('#rhPromiseSave');btn.disabled=true;const {error}=await db.rpc('buat_janji_bayar_excel',{p_cabang_id:branchId,p_source_row_id:promiseTarget.id,p_tanggal_janji:date});btn.disabled=false;if(error){alert('Janji bayar gagal disimpan: '+error.message);return}$('#rhPromiseModal').hidden=true;promiseTarget=null;alert('Janji bayar berhasil dicatat. Pengingat otomatis dijadwalkan H-1.');};
   render();
- }catch(error){
-  body.innerHTML='<tr><td colspan="4">'+esc(error.message||String(error))+'</td></tr>';
-  $('#rhFoot').textContent='Ringkasan gagal dimuat dari data Pembiayaan.';
- }
+ }catch(error){body.innerHTML='<tr><td colspan="7">'+esc(error.message||String(error))+'</td></tr>';$('#rhFoot').textContent='Ringkasan gagal dimuat dari data Pembiayaan.'}
+ refreshQuota(true);
 }
 
 export async function renderFinancing(db,root,user,branch,members,branches=[],page='jatuh_tempo'){
