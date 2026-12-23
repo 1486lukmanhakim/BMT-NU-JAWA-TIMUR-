@@ -32,10 +32,11 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
    <label class="excel-field">Cabang aktif<select id="excelBranch">${allowed.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.nama)+' ('+esc(b.kode)+')</option>').join('')}</select></label>
    <div class="excel-tabs"><button type="button" id="excelMgb">MGB</button><button type="button" id="excelLainnya" class="active">Lainnya</button></div>
    <div id="excelStatus" class="excel-note" hidden role="status"></div>
+   <div class="excel-actions excel-tools"><button type="button" id="excelToggleConfig" class="secondary" aria-expanded="false">⚙️ Pengaturan Konfigurasi</button><button type="button" id="excelToggleTemplate" class="secondary" aria-expanded="false">💬 Format Pesan WhatsApp</button></div>
    <div class="excel-actions"><button type="button" id="excelUpload">↑ Unggah Excel</button><input type="file" id="excelFile" accept=".xls,.xlsx,.xlsm" hidden></div>
    <p class="excel-muted" id="excelHelp">Format Excel mengikuti konfigurasi baris dan kolom yang Anda simpan.</p>
   </section>
-  <section class="reminder-home-card" id="excelConfigCard">
+  <section class="reminder-home-card" id="excelConfigCard" hidden>
    <div class="eyebrow">PENGATURAN IMPOR EXCEL</div><h3>Konfigurasi baris dan kolom</h3>
    <p class="excel-muted">Atur posisi judul, awal data, dan huruf kolom untuk setiap jenis data. Konfigurasi disimpan terpisah berdasarkan cabang, kelompok MGB/Lainnya, dan halaman Jatuh Tempo/Tunggakan.</p>
    <div class="excel-grid">
@@ -52,7 +53,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
    <div class="excel-preview"><table class="excel-table"><thead id="excelPreviewHead"></thead><tbody id="excelPreviewBody"></tbody></table></div>
    <div class="excel-actions"><button type="button" id="excelConfirm">Simpan data cabang ini</button><button type="button" class="secondary" id="excelCancel">Batal</button></div>
   </section>
-  <section class="reminder-home-card">
+  <section class="reminder-home-card" id="excelTemplateCard" hidden>
    <div class="eyebrow">FORMAT PESAN WHATSAPP CABANG</div><h3 id="excelTemplateTitle">Format Jatuh Tempo Lainnya</h3>
    <p class="excel-muted">Format pesan dapat ditempel atau diedit sendiri. Gunakan variabel yang tersedia: {nama}, {tanggal_jatuh_tempo}, {jumlah_angsuran}, {pokok}, {jasa}, {jumlah_tunggakan}, {no_rekening}.</p>
    <textarea id="excelTemplate" rows="5" class="excel-field" style="width:100%;padding:12px;border:1px solid #dce6de;border-radius:9px;font:14px Arial" placeholder="Tempel format pesan WhatsApp untuk kategori ini…"></textarea>
@@ -120,6 +121,8 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  $('#excelBranch').value=active.id;$('#excelBranch').onchange=async()=>{pending=null;$('#excelPreviewCard').hidden=true;await loadConfig();await load()};
  $('#excelMgb').onclick=async()=>{category='mgb';$('#excelMgb').classList.add('active');$('#excelLainnya').classList.remove('active');$('#excelUpload').disabled=true;$('#excelPreviewCard').hidden=true;$('#excelTemplate').disabled=true;$('#excelSaveTemplate').disabled=true;$('#excelTemplateTitle').textContent='Format MGB';$('#excelRowsTitle').textContent='Data MGB';$('#excelCount').textContent='Template dan data MGB akan ditambahkan setelah file MGB tersedia.';$('#excelRowsHead').innerHTML='';$('#excelRowsBody').innerHTML='<tr><td>Data MGB belum tersedia.</td></tr>';await loadConfig();status('Konfigurasi MGB dapat disimpan. Impor MGB menunggu template MGB.');};
  $('#excelLainnya').onclick=async()=>{category='lainnya';$('#excelLainnya').classList.add('active');$('#excelMgb').classList.remove('active');$('#excelUpload').disabled=false;$('#excelTemplate').disabled=false;$('#excelSaveTemplate').disabled=false;await loadConfig();await load()};
+ $('#excelToggleConfig').onclick=()=>{const open=$('#excelConfigCard').hidden;$('#excelConfigCard').hidden=!open;$('#excelToggleConfig').setAttribute('aria-expanded',String(open));$('#excelToggleConfig').textContent=open?'✕ Tutup Pengaturan Konfigurasi':'⚙️ Pengaturan Konfigurasi';};
+ $('#excelToggleTemplate').onclick=()=>{const open=$('#excelTemplateCard').hidden;$('#excelTemplateCard').hidden=!open;$('#excelToggleTemplate').setAttribute('aria-expanded',String(open));$('#excelToggleTemplate').textContent=open?'✕ Tutup Format Pesan':'💬 Format Pesan WhatsApp';};
  $('#excelSaveConfig').onclick=saveConfig;$('#excelResetConfig').onclick=async()=>{const cfg=defaultConfig();$('#cfgHeaderRow').value=cfg.headerRow;$('#cfgStartRow').value=cfg.startRow;root.querySelectorAll('[data-config-field]').forEach(el=>el.value=cfg.columns[el.dataset.configField]||'');await saveConfig()};
  $('#excelUpload').onclick=()=>$('#excelFile').click();
  $('#excelFile').onchange=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;try{pending=await parseFile(f);const keys=cols();$('#excelSummary').textContent=pending.length.toLocaleString('id-ID')+' baris terbaca dari '+f.name+'. Data lama belum diubah. Periksa pratinjau sebelum menyimpan.';$('#excelPreviewHead').innerHTML='<tr>'+keys.map(k=>'<th>'+esc(labels[k]||k)+'</th>').join('')+'</tr>';$('#excelPreviewBody').innerHTML=pending.slice(0,30).map(d=>'<tr>'+keys.map(k=>'<td>'+esc(display(k,d[k]))+'</td>').join('')+'</tr>').join('')+(pending.length>30?'<tr><td colspan="'+keys.length+'">… dan '+(pending.length-30)+' baris lainnya</td></tr>':'');$('#excelPreviewCard').hidden=false;status('File berhasil dibaca. Data lama tetap aman sampai Anda menekan Simpan.')}catch(err){pending=null;$('#excelPreviewCard').hidden=true;status(err.message||'File Excel gagal dibaca.',true)}};
