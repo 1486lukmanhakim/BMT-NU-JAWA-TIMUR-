@@ -78,7 +78,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
   const mod=await import('https://esm.sh/xlsx@0.18.5?bundle'),XLSX=mod.default||mod;window.__excelXLSX=XLSX;
   const buf=await file.arrayBuffer(),wb=XLSX.read(buf,{type:'array',cellDates:true,raw:true});const ws=wb.Sheets[wb.SheetNames[0]];if(!ws)throw new Error('Lembar kerja Excel tidak ditemukan.');
   const matrix=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
-  const cfg=activeConfig||defaultConfig(),start=Math.max(0,Number(cfg.startRow||2)-1),map=cfg.columns||{},
+  const cfg=activeConfig||defaultConfig(),start=Math.max(0,Number(cfg.startRow||2)-1),map=cfg.columns||{};
   const data=[],issues=[];
   for(let i=start;i<matrix.length;i++){const row=matrix[i];if(!row||row.every(v=>String(v??'').trim()===''))continue;
    const d={};for(const [k,col] of Object.entries(map))d[k]=cell(row,columnIndex(col));
