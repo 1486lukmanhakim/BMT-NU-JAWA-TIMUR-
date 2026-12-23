@@ -127,7 +127,7 @@ export async function renderDashboard(db,root,user,branch){
   </section>
   <section class="reminder-home-card">
    <h3 id="rhListTitle">Daftar yang perlu diperhatikan</h3>
-   <div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th><th>Aksi</th></tr></thead><tbody id="rhRows"><tr><td colspan="7">Memuat data…</td></tr></tbody></table></div>
+   <div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Aksi</th><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr></thead><tbody id="rhRows"><tr><td colspan="7">Memuat data…</td></tr></tbody></table></div>
    <p class="reminder-home-muted" id="rhFoot">Memuat ringkasan…</p>
   </section>
  </div>
@@ -177,7 +177,7 @@ export async function renderDashboard(db,root,user,branch){
     const color=st==='dibaca'?'#1677df':st==='sampai'||st==='terkirim'?'#66736c':st==='gagal'?'#b42318':'#68796f';
     const last=h?.sent_at||h?.created_at,phone=String(x.data?.nomor_hp||'').replace(/\D/g,'');
     const wa=phone?(phone.startsWith('0')?'62'+phone.slice(1):phone.startsWith('62')?phone:'62'+phone):'';
-    return '<tr><td><b>'+esc(x.kind)+'</b></td><td>'+esc(x.data?.nama||'—')+'</td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td><td><b style="color:'+color+'">'+label+'</b>'+(st==='gagal'&&h?.failed_reason?'<small style="display:block;color:#b42318">'+esc(h.failed_reason)+'</small>':'')+'</td><td>'+esc(last?new Date(last).toLocaleString('id-ID'):'—')+'</td><td><div class="rh-actions"><button type="button" class="rh-action rh-send" data-rh-send="'+esc(x.id)+'">Ingatkan</button><button type="button" class="rh-action rh-promise" data-rh-promise="'+esc(x.id)+'">Janji Bayar</button>'+(wa?'<a class="rh-action rh-contact" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">Hubungi</a>':'<span class="reminder-home-muted">Nomor kosong</span>')+'</div></td></tr>';
+    return '<tr><td><div class="rh-actions"><button type="button" class="rh-action rh-send" data-rh-send="'+esc(x.id)+'">Ingatkan</button><button type="button" class="rh-action rh-promise" data-rh-promise="'+esc(x.id)+'">Janji Bayar</button>'+(wa?'<a class="rh-action rh-contact" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">Hubungi</a>':'<span class="reminder-home-muted">Nomor kosong</span>')+'</div></td><td><b>'+esc(x.kind)+'</b></td><td>'+esc(x.data?.nama||'—')+'</td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td><td><b style="color:'+color+'">'+label+'</b>'+(st==='gagal'&&h?.failed_reason?'<small style="display:block;color:#b42318">'+esc(h.failed_reason)+'</small>':'')+'</td><td>'+esc(last?new Date(last).toLocaleString('id-ID'):'—')+'</td></tr>';
    }).join('')||'<tr><td colspan="7">Tidak ada data untuk tanggal dan kelompok yang dipilih.</td></tr>';
    const groupName=product==='all'?'MGB dan Lain-lainnya':product==='mgb'?'MGB':'Lain-lainnya';
    $('#rhListTitle').textContent='Daftar '+groupName+' · '+dateId(date);
