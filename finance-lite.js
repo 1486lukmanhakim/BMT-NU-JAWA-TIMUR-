@@ -274,7 +274,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
   </section>
   <section class="reminder-home-card" id="excelTemplateCard" hidden>
    <button type="button" class="excel-modal-close" id="excelCloseTemplate" aria-label="Tutup format pesan" title="Tutup">✕</button><div class="eyebrow">FORMAT PESAN WHATSAPP CABANG</div><h3 id="excelTemplateTitle">Format Jatuh Tempo Lainnya</h3>
-   <p class="excel-muted">Gunakan variabel sesuai data: {nama}, {no_rekening}, {jenis_barang}, {tanggal_transaksi}, {tanggal_jatuh_tempo}, {sejumlah}, {jumlah_tunggakan}, {jumlah_angsuran}, {pokok}, {jasa}, {tanggal_janji} (khusus pengingat Janji Bayar). Untuk Tunggakan Lain-lainnya, {angsuran_tertunggak} menunjukkan lama tunggakan dalam bulan.</p>
+   <p class="excel-muted">Gunakan variabel sesuai data: {nama}, {no_rekening}, {jenis_barang}, {tanggal_transaksi}, {tanggal_jatuh_tempo} (khusus Jatuh Tempo; menampilkan tanggal lengkap), {sejumlah}, {jumlah_tunggakan}, {jumlah_angsuran}, {pokok}, {jasa}, {tanggal_janji} (khusus pengingat Janji Bayar). Untuk Tunggakan, gunakan {bulan_tunggakan} atau {angsuran_tertunggak}; sistem menghitung lama tunggakan dalam bulan dari tanggal jatuh tempo sampai tanggal pesan dikirim. Token tanggal jatuh tempo dikosongkan pada pesan Tunggakan.</p>
    <textarea id="excelTemplate" rows="5" class="excel-field" style="width:100%;padding:12px;border:1px solid #dce6de;border-radius:9px;font:14px Arial" placeholder="Tempel format pesan WhatsApp untuk kategori ini…"></textarea>
    <div class="excel-actions"><button type="button" id="excelSaveTemplate">Simpan Format Pesan</button></div>
   </section>
