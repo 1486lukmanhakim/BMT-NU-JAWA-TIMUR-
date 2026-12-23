@@ -142,7 +142,7 @@ export async function renderDashboard(db,root,user,branch){
  <div class="reminder-home">
   <section class="reminder-home-card">
    <div class="eyebrow">RINGKASAN PENGINGAT</div><h2>Aktivitas Pengingat</h2>
-   <p class="reminder-home-muted">Ringkasan khusus cabang <b>${esc(branch?.nama||'aktif')}</b>. Pilih tanggal dan kelompok data untuk melihat aktivitas yang diperlukan.</p>
+   <p class="reminder-home-muted">Ringkasan khusus cabang <b>${esc(branch?.nama||'aktif')}</b>. Daftar mengikuti tanggal pengingat, yaitu satu bulan sebelum tanggal jatuh tempo. Tahun tetap diperhitungkan.</p>
    <div class="excel-grid" style="align-items:end"><label class="excel-field">Pilih tanggal<input id="rhDate" type="date" value="${initialDate}"></label><label class="excel-field">Kelompok data<select id="rhProduct"><option value="all">Keduanya</option><option value="mgb">MGB</option><option value="lainnya">Lain-lainnya</option></select></label></div>
    <div class="reminder-home-grid"><div class="reminder-home-stat" id="rhJatuhCard"><small>JATUH TEMPO LAIN-LAINNYA</small><strong id="rhJatuh">—</strong></div><div class="reminder-home-stat" id="rhTunggakanCard"><small>TUNGGAKAN LAIN-LAINNYA</small><strong id="rhTunggakan">—</strong></div><div class="reminder-home-stat" id="rhMgbCard"><small>JATUH TEMPO MGB</small><strong id="rhMgb">—</strong></div></div>
    <div class="rh-quota"><div><small style="font-weight:800;color:#557361">SISA KUOTA FONNTE · ${esc(branch?.nama||'CABANG AKTIF')}</small><strong id="rhQuota">Memuat…</strong><span class="reminder-home-muted" id="rhQuotaInfo">Mengambil kuota khusus cabang ini</span></div><button type="button" id="rhRefreshQuota" aria-label="Perbarui kuota">↻ Perbarui</button></div>
@@ -185,7 +185,19 @@ export async function renderDashboard(db,root,user,branch){
  try{
   const [jatuhRows,tunggakanRows,history]=await Promise.all([readCategory('jatuh_tempo'),readCategory('tunggakan'),db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,failed_reason').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(3000)]);
   const lastReminder=new Map();(history.data||[]).forEach(x=>{if(x.source_row_id&&!lastReminder.has(x.source_row_id))lastReminder.set(x.source_row_id,x)});
-  const isDate=(x,date)=>String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10)===date;
+  // Tanggal pengingat jatuh tempo adalah satu bulan kalender sebelum tanggal jatuh tempo.
+  // Pengurangan bulan memakai hari terakhir bulan tujuan bila tanggal asal tidak tersedia
+  // (misalnya 31 Maret menjadi 28/29 Februari), dan selalu mempertahankan tahun.
+  const reminderDate=x=>{
+   const raw=String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10),m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+   if(!m)return '';
+   const year=Number(m[1]),month=Number(m[2]),day=Number(m[3]);
+   if(month<1||month>12||day<1||day>31)return '';
+   const targetIndex=year*12+(month-1)-1,targetYear=Math.floor(targetIndex/12),targetMonth=((targetIndex%12)+12)%12+1;
+   const lastDay=new Date(Date.UTC(targetYear,targetMonth,0)).getUTCDate();
+   return String(targetYear).padStart(4,'0')+'-'+String(targetMonth).padStart(2,'0')+'-'+String(Math.min(day,lastDay)).padStart(2,'0');
+  };
+  const isDate=(x,date)=>reminderDate(x)===date;
   const lainnya=x=>(x?.data?._produk||'lainnya')==='lainnya',mgb=x=>x?.data?._produk==='mgb';
   const render=()=>{
    const date=$('#rhDate').value,product=$('#rhProduct').value;
