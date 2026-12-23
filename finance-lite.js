@@ -101,7 +101,25 @@ const cardStyle = `<style>
  .excel-delete-tools{grid-template-columns:1fr 1fr}
  .excel-actions{flex-direction:column}.excel-actions button{width:100%}
 }
+/* Tabel lebar: dukung geser horizontal dengan mouse pada komputer */
+.reminder-home-scroll,.excel-preview{max-width:100%;overflow-x:auto;overflow-y:auto;overscroll-behavior-x:contain;scrollbar-width:thin;cursor:grab}
+.reminder-home-scroll.is-dragging,.excel-preview.is-dragging{cursor:grabbing;user-select:none}
+.reminder-home-scroll table,.excel-preview table{width:max-content;min-width:100%;table-layout:auto}
+.reminder-home-scroll th,.reminder-home-scroll td,.excel-preview th,.excel-preview td{white-space:nowrap;vertical-align:middle;word-break:normal;overflow-wrap:normal}
+.excel-table{min-width:max-content}
+@media(min-width:1000px){.reminder-home-scroll,.excel-preview{overflow-x:auto!important;overflow-y:auto!important;cursor:grab}.reminder-home-scroll th,.reminder-home-scroll td,.excel-preview th,.excel-preview td{white-space:nowrap!important}.reminder-home-scroll .excel-table,.excel-preview .excel-table{width:max-content;min-width:100%;table-layout:auto}}
 </style>`;
+
+function enableMouseDragScroll(root){
+ root.querySelectorAll('.reminder-home-scroll,.excel-preview').forEach(el=>{
+  if(el.dataset.dragScrollReady)return;el.dataset.dragScrollReady='1';
+  let down=false,startX=0,startLeft=0,moved=false;
+  el.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button,a,input,select,textarea,label'))return;down=true;moved=false;startX=e.clientX;startLeft=el.scrollLeft;el.classList.add('is-dragging');try{el.setPointerCapture(e.pointerId)}catch(_){}});
+  el.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-startX;if(Math.abs(dx)>3)moved=true;if(moved){el.scrollLeft=startLeft-dx;e.preventDefault()}});
+  const stop=()=>{down=false;el.classList.remove('is-dragging')};
+  el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop);el.addEventListener('lostpointercapture',stop);
+ });
+}
 
 export async function renderDashboard(db,root,user,branch){
  const branchId=branch?.id,initialDate=today();
@@ -137,6 +155,7 @@ export async function renderDashboard(db,root,user,branch){
   </section>
  </div>
  <div class="rh-modal" id="rhPromiseModal" hidden><div class="rh-modal-card"><h3>Catat Janji Bayar</h3><p id="rhPromiseName" class="reminder-home-muted"></p><label class="excel-field">Tanggal janji bayar<input id="rhPromiseDate" type="date"></label><div class="rh-modal-actions"><button type="button" id="rhPromiseSave">Simpan Janji</button><button type="button" id="rhPromiseCancel">Batal</button></div></div></div>`;
+ enableMouseDragScroll(root);
  const $=s=>root.querySelector(s),body=$('#rhRows');
  if(!branchId){body.innerHTML='<tr><td colspan="7">Cabang aktif belum dipilih.</td></tr>';return}
  let quotaTimer=null,promiseTarget=null,quotaBusy=false;
@@ -259,6 +278,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
    <div class="reminder-home-scroll"><table class="excel-table"><thead id="excelRowsHead"></thead><tbody id="excelRowsBody"><tr><td>Memuat data…</td></tr></tbody></table></div>
   </section>
  </div>`;
+ enableMouseDragScroll(root);
  const $=s=>root.querySelector(s), status=(t,err=false)=>{const e=$('#excelStatus');e.hidden=!t;e.textContent=t;e.className='excel-note'+(err?' error':'')};
  let category=page==='mgb'?'mgb':'lainnya',kind='jatuh_tempo',pending=null,records=[],activeConfig=null,deleteMode=false,selectedDeleteIds=new Set(),deleteTarget=null;
  const selectedBranch=()=>allowed.find(b=>b.id===$('#excelBranch').value)||active;
@@ -351,6 +371,7 @@ $('#excelKindTunggakan').hidden=category==='mgb';$('#excelUpload').disabled=fals
 export async function renderReport(db,root,user,branch){
  const branchId=branch?.id;
  root.innerHTML=cardStyle+`<section class="reminder-home-card"><div class="eyebrow">LAPORAN PENGIRIMAN</div><h2>Laporan Pengingat</h2><div class="excel-tabs"><button type="button" id="reportHistoryTab" class="active">Riwayat Pengingat WhatsApp</button><button type="button" id="reportPromiseTab">Janji Bayar</button></div><div id="reportHistoryPanel"><p class="reminder-home-muted">Riwayat pengiriman WhatsApp dari sistem lama dan pengingat Excel.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Waktu</th><th>Nama</th><th>Nomor HP</th><th>Jatuh Tempo</th><th>Status</th><th>Catatan</th></tr></thead><tbody id="rhHistory"><tr><td colspan="6">Memuat riwayat…</td></tr></tbody></table></div></div><div id="reportPromisePanel" hidden><p class="reminder-home-muted">Riwayat semua janji bayar dan status pesan pengingat H-1.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Tanggal Dicatat</th><th>Nama</th><th>Janji Bayar</th><th>Status Janji</th><th>Status WhatsApp</th><th>Waktu Kirim</th></tr></thead><tbody id="rhPromises"><tr><td colspan="6">Memuat janji bayar…</td></tr></tbody></table></div></div></section>`;
+ enableMouseDragScroll(root);
  const $=x=>root.querySelector(x);
  $('#reportHistoryTab').onclick=()=>{$('#reportHistoryPanel').hidden=false;$('#reportPromisePanel').hidden=true;$('#reportHistoryTab').classList.add('active');$('#reportPromiseTab').classList.remove('active')};
  $('#reportPromiseTab').onclick=()=>{$('#reportHistoryPanel').hidden=true;$('#reportPromisePanel').hidden=false;$('#reportHistoryTab').classList.remove('active');$('#reportPromiseTab').classList.add('active')};
