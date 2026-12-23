@@ -71,9 +71,13 @@ const cardStyle = `<style>
  .reminder-home>section:nth-child(3){grid-column:1 / -1;grid-row:3;overflow:visible;max-height:none}
  .reminder-home>section:nth-child(4){grid-column:1;grid-row:4;overflow:visible;max-height:none}
  .reminder-home>section:last-child{grid-column:2;grid-row:1 / span 2;min-width:0;min-height:0;display:block;overflow:visible}
- .reminder-home>section:last-child .reminder-home-scroll{max-height:none;overflow:visible;min-width:0}
- .reminder-home>section:last-child .excel-table{width:100%;min-width:0;table-layout:fixed}
- .reminder-home>section:last-child .excel-table th,.reminder-home>section:last-child .excel-table td{padding:8px 7px;font-size:10px;white-space:normal;overflow-wrap:anywhere}
+ .reminder-home>section:last-child .reminder-home-scroll{max-height:none;overflow-x:auto;overflow-y:visible;min-width:0;max-width:100%}
+ .reminder-home>section:last-child .excel-table{width:100%;min-width:1200px;table-layout:auto}
+ .reminder-home>section:last-child .excel-table th:first-child,.reminder-home>section:last-child .excel-table td:first-child{width:220px;min-width:220px;box-sizing:border-box}
+ .reminder-home>section:last-child .excel-table th:nth-child(3),.reminder-home>section:last-child .excel-table td:nth-child(3){min-width:150px}
+ .reminder-home>section:last-child .rh-actions{width:100%;min-width:0;max-width:200px;box-sizing:border-box}
+ .reminder-home>section:last-child .rh-actions .rh-action{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .reminder-home>section:last-child .excel-table th,.reminder-home>section:last-child .excel-table td{padding:8px 7px;font-size:11px;white-space:normal;overflow-wrap:anywhere}
  .reminder-home-card{padding:15px}
  .excel-field{margin:8px 0}
  .excel-actions{gap:7px}
