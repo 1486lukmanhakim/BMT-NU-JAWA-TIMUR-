@@ -187,18 +187,13 @@ export async function renderDashboard(db,root,user,branch){
   const lastReminder=new Map();(history.data||[]).forEach(x=>{if(x.source_row_id&&!lastReminder.has(x.source_row_id))lastReminder.set(x.source_row_id,x)});
   // Dashboard mencocokkan HARI saja: bulan dan tahun pada tanggal jatuh tempo
   // tidak menjadi syarat karena data diperbarui setiap bulan.
-  // Hari pengingat = hari jatuh tempo dikurangi satu bulan kalender; jika tidak ada,
-  // gunakan hari terakhir bulan sebelumnya (contoh tanggal 31 menjadi 28/29).
-  const reminderDay=x=>{
-   const raw=String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10),m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
-   if(!m)return '';
-   const year=Number(m[1]),month=Number(m[2]),day=Number(m[3]);
-   if(month<1||month>12||day<1||day>31)return '';
-   const targetIndex=year*12+(month-1)-1,targetYear=Math.floor(targetIndex/12),targetMonth=((targetIndex%12)+12)%12+1;
-   const lastDay=new Date(Date.UTC(targetYear,targetMonth,0)).getUTCDate();
-   return String(Math.min(day,lastDay)).padStart(2,'0');
-  };
-  const isDate=(x,date)=>reminderDay(x)===String(date).slice(8,10);
+   // Dashboard menampilkan data berdasarkan angka hari jatuh tempo saja.
+   // Bulan dan tahun tidak menjadi syarat pencocokan pada Dashboard.
+   const dueDay=x=>{
+    const raw=String(x?.data?.tanggal_jatuh_tempo||'').slice(0,10),m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    return m?m[3]:'';
+   };
+   const isDate=(x,date)=>dueDay(x)===String(date).slice(8,10);
   const lainnya=x=>(x?.data?._produk||'lainnya')==='lainnya',mgb=x=>x?.data?._produk==='mgb';
   const render=()=>{
    const date=$('#rhDate').value,product=$('#rhProduct').value;
