@@ -36,6 +36,30 @@ const cardStyle = `<style>
 .excel-preview{background:#fff}
 .excel-config-field input,.excel-field select,.excel-field textarea,.excel-field input{border-color:#dbe8de;border-radius:10px;background:#fff}
 .excel-note{border:1px solid #dceee1;border-radius:12px}.excel-note.error{border-color:#f4d9d3}
+
+/* Konfigurasi dan format pesan tampil sebagai modal, bukan panel di alur halaman */
+#excelConfigCard:not([hidden]),#excelTemplateCard:not([hidden]){
+ display:block!important;position:fixed!important;z-index:10050!important;
+ top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;
+ width:min(820px,calc(100vw - 36px))!important;
+ max-width:calc(100vw - 36px)!important;
+ max-height:calc(100dvh - 36px)!important;
+ overflow:auto!important;overscroll-behavior:contain;
+ background:#fff!important;border:1px solid #dce9df!important;
+ border-radius:18px!important;padding:22px!important;
+ box-shadow:0 0 0 100vmax rgba(13,31,21,.58),0 22px 70px rgba(0,0,0,.28)!important;
+}
+#excelConfigCard:not([hidden]) h3,#excelTemplateCard:not([hidden]) h3{margin-top:8px}
+#excelConfigCard:not([hidden]) .excel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){
+ #excelConfigCard:not([hidden]),#excelTemplateCard:not([hidden]){
+  width:calc(100vw - 24px)!important;max-width:calc(100vw - 24px)!important;
+  max-height:calc(100dvh - 24px)!important;padding:16px!important;border-radius:15px!important
+ }
+ #excelConfigCard:not([hidden]) .excel-grid{grid-template-columns:1fr}
+}
+
 /* Tata letak ringkas: hindari panel terpotong dan scrollbar bersarang */
 @media(min-width:1000px){
  .reminder-home{height:auto;min-height:0;max-height:none;overflow:visible;grid-template-columns:minmax(250px,.78fr) minmax(0,1.55fr);grid-auto-rows:max-content;align-items:start;gap:14px}
