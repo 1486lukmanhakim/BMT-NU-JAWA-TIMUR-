@@ -1,3 +1,4 @@
+import { showAlert, showConfirm, showPrompt } from './dialogs.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rupiah = n => 'Rp' + new Intl.NumberFormat('id-ID').format(Number(n || 0));
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
@@ -110,7 +111,7 @@ export async function renderFinancing(db,root,user,branch,members){
     (x.keterangan?'<p class="finance-muted">'+esc(x.keterangan)+'</p>':'')+
     (x.message?'<details><summary>Lihat isi pesan</summary><pre>'+esc(x.message)+'</pre></details>':'')+
     '<button type="button" class="secondary" data-rm-resend="'+x.id+'">Kirim ulang</button></div>').join('')||'<p class="finance-muted">Belum ada riwayat pengingat.</p>';
-   q('#rmHistory').querySelectorAll('[data-rm-resend]').forEach(b=>b.onclick=()=>{if(confirm('Kirim ulang pesan pengingat ini?'))send(true)});
+   q('#rmHistory').querySelectorAll('[data-rm-resend]').forEach(b=>b.onclick=async()=>{if(await showConfirm('Kirim ulang pesan pengingat ini?'))send(true)});
   }
   function refreshChoice(){
    const y=Number(q('#rmYear').value),mo=Number(q('#rmMonth').value),prefix=y+'-'+String(mo).padStart(2,'0');
@@ -134,7 +135,7 @@ export async function renderFinancing(db,root,user,branch,members){
    const result=await db.rpc('kirim_pengingat_manual',{p_jadwal_id:selected.id,p_kirim_ulang:force});
    if(result.error){q('#rmNotice').hidden=false;q('#rmNotice').textContent='Pengiriman gagal diproses: '+result.error.message;btn.disabled=false;btn.textContent='Kirim pengingat';return}
    const d=result.data||{};
-   if(d.status==='duplicate'&&!force){btn.disabled=false;btn.textContent='Kirim pengingat';if(confirm(d.message+'\n\nKirim ulang sekarang?'))return send(true);return}
+   if(d.status==='duplicate'&&!force){btn.disabled=false;btn.textContent='Kirim pengingat';if(await showConfirm(d.message+'\n\nKirim ulang sekarang?'))return send(true);return}
    q('#rmNotice').hidden=false;q('#rmNotice').textContent=d.message||'Permintaan diproses.';
    btn.textContent=d.status==='queued'?'Masuk antrean':'Kirim pengingat';
    if(d.status==='queued'){await history();setTimeout(history,2500)}else btn.disabled=false;
@@ -150,7 +151,7 @@ export async function renderFinancing(db,root,user,branch,members){
  function schedulesFor(financingId){return currentSchedules.filter(x=>x.pembiayaan_id===financingId).map(x=>x.id)}
  let currentFinancingId=null;
  let currentSchedules=[];
- async function editPayment(p){if(!p)return;const amount=prompt('Jumlah pembayaran (Rp, gunakan angka saja):',new Intl.NumberFormat('id-ID').format(Number(p.jumlah_bayar)));if(amount===null)return;const numeric=Number(String(amount).replace(/[^0-9]/g,''));if(!numeric){note(root,'Jumlah pembayaran tidak valid.',true);return}const date=prompt('Tanggal pembayaran (YYYY-MM-DD):',p.tanggal_bayar);if(date===null)return;const catatan=prompt('Catatan pembayaran (boleh kosong):',p.catatan||'');if(catatan===null)return;const {error}=await db.from('pembiayaan_pembayaran').update({jumlah_bayar:numeric,tanggal_bayar:date,catatan:catatan.trim()||null}).eq('id',p.id).eq('cabang_id',branch.id);if(error){note(root,'Perubahan pembayaran gagal: '+error.message,true);return}note(root,'Riwayat pembayaran berhasil diperbarui.');await loadRows()}
+ async function editPayment(p){if(!p)return;const amount=await showPrompt('Jumlah pembayaran (Rp, gunakan angka saja):',new Intl.NumberFormat('id-ID').format(Number(p.jumlah_bayar)),{title:'Ubah Pembayaran',placeholder:'Masukkan jumlah pembayaran'});if(amount===null)return;const numeric=Number(String(amount).replace(/[^0-9]/g,''));if(!numeric){note(root,'Jumlah pembayaran tidak valid.',true);return}const date=await showPrompt('Tanggal pembayaran (YYYY-MM-DD):',p.tanggal_bayar,{title:'Ubah Tanggal Pembayaran',type:'date'});if(date===null)return;const catatan=await showPrompt('Catatan pembayaran (boleh kosong):',p.catatan||'',{title:'Ubah Catatan Pembayaran'});if(catatan===null)return;const {error}=await db.from('pembiayaan_pembayaran').update({jumlah_bayar:numeric,tanggal_bayar:date,catatan:catatan.trim()||null}).eq('id',p.id).eq('cabang_id',branch.id);if(error){note(root,'Perubahan pembayaran gagal: '+error.message,true);return}note(root,'Riwayat pembayaran berhasil diperbarui.');await loadRows()}
  function paymentForm(scheduleId,s,p,m){
  const all=currentSchedules.filter(x=>x.pembiayaan_id===p.id),rp=all.reduce((a,x)=>a+Math.max(0,Number(x.pokok_tagihan||0)-Number(x.pokok_terbayar||0)),0),rj=all.reduce((a,x)=>a+Math.max(0,Number(x.jasa_tagihan||0)-Number(x.jasa_terbayar||0)),0);
  const backdrop=document.createElement('div');backdrop.className='finance-modal-backdrop';backdrop.innerHTML='<section class="finance-modal"><h3>Catat pembayaran · '+esc(m?.nama||'Anggota')+'</h3><p class="finance-balance">Sisa pokok: <b>'+rupiah(rp)+'</b><br>Sisa jasa: <b>'+rupiah(rj)+'</b></p><form id="paymentEntry"><label>Komponen pembayaran<div class="finance-component"><label><input type="radio" name="payComponent" value="keduanya" checked> Pokok + jasa</label><label><input type="radio" name="payComponent" value="pokok"> Pokok saja</label><label><input type="radio" name="payComponent" value="jasa"> Jasa saja</label></div></label>'+field('Jumlah uang diterima (Rp)','paymentAmount','text','inputmode="numeric" required')+field('Tanggal pembayaran','paymentDate','date','value="'+today()+'" required')+'<label>Catatan (opsional)<textarea id="paymentNote" class="finance-input" rows="2"></textarea></label><label>Foto bukti pembayaran (opsional)<input id="paymentPhoto" class="finance-input" type="file" accept="image/*"></label><p class="finance-muted">Foto otomatis dikompres ke JPG maksimal 1 MB. Periksa pratinjau sebelum menyimpan.</p><div id="proofPreview"></div><div class="finance-actions"><button type="submit" id="savePayment">Simpan pembayaran</button><button type="button" class="secondary" id="cancelPayment">Batal</button></div><div id="paymentResult" aria-live="polite"></div></form></section>';
