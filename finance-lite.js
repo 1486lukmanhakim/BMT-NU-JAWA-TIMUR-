@@ -28,7 +28,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[]){
  <div class="reminder-home">
   <section class="reminder-home-card">
    <div class="eyebrow">PENGINGAT PEMBIAYAAN</div><h2>Pembiayaan</h2>
-   <p class="reminder-home-muted">Pembiayaan memiliki dua kelompok data. Pada Lainnya, pilih halaman Jatuh Tempo atau Tunggakan melalui navigasi samping. Data dan pengaturan tetap terpisah per cabang dan kategori.</p>
+   <p class="reminder-home-muted">Halaman '+(page==='tunggakan'?'Tunggakan':'Jatuh Tempo')+' menampilkan kelompok pembiayaan MGB dan Lainnya. Pilih kelompok melalui tab di atas.</p>
    <label class="excel-field">Cabang aktif<select id="excelBranch">${allowed.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.nama)+' ('+esc(b.kode)+')</option>').join('')}</select></label>
    <div class="excel-tabs"><button type="button" id="excelMgb">MGB</button><button type="button" id="excelLainnya" class="active">Lainnya</button></div>
    <aside class="excel-page-nav" id="excelSubtabs" aria-label="Halaman Lainnya"><div class="eyebrow">HALAMAN LAINNYA</div><button type="button" data-kind="jatuh_tempo" class="active">◷ &nbsp; Jatuh Tempo</button><button type="button" data-kind="tunggakan">▤ &nbsp; Tunggakan</button></aside>
