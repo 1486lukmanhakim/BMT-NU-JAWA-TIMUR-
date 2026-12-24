@@ -30,7 +30,7 @@ import {fillFixed,fillPermohonanFixed} from './docs.js';
 import JSZip from 'https://esm.sh/jszip@3.10.1';
 import {renderDashboard,renderFinancing,renderBranchSettings,renderReport} from './finance-lite.js';
 import {renderReminderMembers} from './reminder.js';
-import {showConfirm} from './dialogs.js';
+import {showAlert,showConfirm} from './dialogs.js';
 
 const db=createClient('https://vfmblvkfentvokqlnhgh.supabase.co','sb_publishable_kW1VicmOscKQmp1OBRlqlg_xPhpvpGB'),$=s=>document.querySelector(s),months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],days=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 let user=null,branches=[],members=[],drafts=[],tab='dashboard',loadedUserId=null,loadingUserId=null,fonnteStartupChecked=false;window.pendingDocs=null
@@ -40,7 +40,7 @@ function normalizePhone(value){let n=String(value??'').replace(/\D/g,'');if(!n)r
 function normalizePhoneForSave(value){if(!String(value??'').trim())return null;const n=normalizePhone(value);if(!n)throw new Error('Nomor WhatsApp tidak valid. Gunakan nomor Indonesia, misalnya 081234567890 atau +6281234567890.');return n}
 
 function words(n){let a=['','Satu','Dua','Tiga','Empat','Lima','Enam','Tujuh','Delapan','Sembilan','Sepuluh','Sebelas'];function f(x){if(x<12)return a[x];if(x<20)return f(x-10)+' Belas';if(x<100)return f(Math.floor(x/10))+' Puluh '+f(x%10);if(x<200)return 'Seratus '+f(x-100);if(x<1000)return f(Math.floor(x/100))+' Ratus '+f(x%100);if(x<2000)return 'Seribu '+f(x-1000);if(x<1e6)return f(Math.floor(x/1e3))+' Ribu '+f(x%1e3);if(x<1e9)return f(Math.floor(x/1e6))+' Juta '+f(x%1e6);return f(Math.floor(x/1e9))+' Miliar '+f(x%1e9)}return f(n).replace(/\s+/g,' ').trim()+' Rupiah'}
-function msg(t,err){let e=$('#msg');if(e){e.hidden=!t;e.className='notice'+(err?' err':'');e.textContent=t;e.setAttribute('role',err?'alert':'status')}}
+function msg(t,err){if(!t)return;showAlert(t,{title:err?'Terjadi Kesalahan':'Pemberitahuan',kind:err?'error':'success'})}
 function progress(t){let el=document.getElementById('processOverlay');if(!el){el=document.createElement('div');el.id='processOverlay';el.innerHTML='<div class="process-card"><div class="spinner"></div><b id="processText">Sedang diproses…</b><small>Mohon tunggu dan jangan tutup halaman.</small></div>';document.body.appendChild(el);const st=document.createElement('style');st.textContent='#processOverlay{position:fixed;inset:0;z-index:99999;background:rgba(12,35,25,.48);display:flex;align-items:center;justify-content:center;padding:20px}#processOverlay .process-card{background:#fff;border-radius:18px;padding:26px 24px;max-width:340px;width:100%;text-align:center;box-shadow:0 16px 50px #0003;color:#193428}#processOverlay small{display:block;margin-top:9px;color:#68796f}#processOverlay .spinner{width:38px;height:38px;margin:0 auto 16px;border:4px solid #dce9df;border-top-color:#0b5138;border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}button:disabled{opacity:.65;cursor:wait}';document.head.appendChild(st)}el.hidden=false;const label=document.getElementById('processText');if(label)label.textContent=t||'Sedang diproses…'}
 function closeProgress(){const el=document.getElementById('processOverlay');if(el)el.hidden=true}
 function auth(){location.replace('/login.html')}
