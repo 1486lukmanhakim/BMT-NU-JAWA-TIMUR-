@@ -13,9 +13,9 @@ const styles = `
 .dialog-btn:focus-visible{outline:3px solid #63b78a;outline-offset:2px}
 @media(max-width:480px){.dialog-card{border-radius:18px}.dialog-head{padding:18px}.dialog-body{padding:17px 18px 7px}.dialog-actions{padding:13px 18px 18px}}
 `;
-let styleNode;
+let styleNode,dialogQueue=Promise.resolve();
 function ensureStyles(){if(styleNode?.isConnected)return;styleNode=document.createElement('style');styleNode.textContent=styles;document.head.appendChild(styleNode)}
-function dialog({title='Pemberitahuan',message='',kind='info',input=null,confirm=false,okText='Mengerti',cancelText='Batal'}={}){
+function renderDialog({title='Pemberitahuan',message='',kind='info',input=null,confirm=false,okText='Mengerti',cancelText='Batal'}={}){
  ensureStyles();
  return new Promise(resolve=>{
   const overlay=document.createElement('div');overlay.className='dialog-overlay';
@@ -37,6 +37,7 @@ function dialog({title='Pemberitahuan',message='',kind='info',input=null,confirm
   document.addEventListener('keydown',onKey);(field||accept).focus();
  });
 }
+function dialog(options={}){const next=dialogQueue.then(()=>renderDialog(options));dialogQueue=next.then(()=>undefined,()=>undefined);return next}
 export function showAlert(message,options={}){return dialog({title:options.title||'Pemberitahuan',message,kind:options.kind||'info',okText:options.okText||'Mengerti'})}
 export function showConfirm(message,options={}){return dialog({title:options.title||'Konfirmasi',message,kind:options.kind||'warning',confirm:true,okText:options.okText||'Ya, Lanjutkan',cancelText:options.cancelText||'Batal'})}
 export function showPrompt(message,value='',options={}){return dialog({title:options.title||'Masukkan Data',message,kind:'info',input:{value,placeholder:options.placeholder||'',label:options.label||'Nilai',type:options.type||'text'},okText:options.okText||'Simpan',cancelText:'Batal'})}
