@@ -335,6 +335,9 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  const allowed=(branches||[]).filter(b=>!fixedBranch||b.id===fixedBranch);
  let active=allowed.find(b=>b.id===branch?.id)||allowed[0];
  if(!active){root.innerHTML=cardStyle+'<section class="reminder-home-card"><h2>Pembiayaan</h2><p class="excel-note error">Tidak ada cabang yang dapat diakses oleh akun ini.</p></section>';return}
+ let category=['mgb','personal','lasisma'].includes(page)?page:'personal',kind='jatuh_tempo',pending=null,records=[],activeConfig=null,deleteMode=false,selectedDeleteIds=new Set(),deleteTarget=null,importMode='add';
+ const categoryLabel=category==='mgb'?'MGB':category==='lasisma'?'LASISMA':'PERSONAL';
+ const isCurrentCategory=x=>{const p=x?.data?._produk||'lainnya';return category==='personal'?(p==='personal'||p==='lainnya'):p===category};
  root.innerHTML=cardStyle+`
  <style>
  .rh-actions{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:150px}
@@ -398,9 +401,6 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  </div>`;
  enableMouseDragScroll(root);
  const $=s=>root.querySelector(s), status=(t,err=false)=>{const e=$('#excelStatus');e.hidden=!t;e.textContent=t;e.className='excel-note'+(err?' error':'')};
- let category=['mgb','personal','lasisma'].includes(page)?page:'personal',kind='jatuh_tempo',pending=null,records=[],activeConfig=null,deleteMode=false,selectedDeleteIds=new Set(),deleteTarget=null,importMode='add';
- const categoryLabel=category==='mgb'?'MGB':category==='lasisma'?'LASISMA':'PERSONAL';
- const isCurrentCategory=x=>{const p=x?.data?._produk||'lainnya';return category==='personal'?(p==='personal'||p==='lainnya'):p===category};
  const selectedBranch=()=>allowed.find(b=>b.id===$('#excelBranch').value)||active;
  const formatMoney=n=>Number(n||0).toLocaleString('id-ID');
  const formatMonths=v=>{const n=Number(v);if(!Number.isFinite(n)||n<=0)return '0 bulan';const whole=Math.floor(n+1e-9);if(whole===0)return 'Kurang dari 1 bulan';return whole+' bulan'+(n-whole>1e-9?' lebih':'')};
