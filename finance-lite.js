@@ -587,13 +587,13 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
  const templateModal=$('#promiseTemplateModal'),templateBranch=$('#promiseTemplateBranch'),templateText=$('#promiseTemplateText'),templateStatus=$('#promiseTemplateStatus');
  async function loadPromiseTemplate(){
   const id=templateBranch.value;
-  if(!id){templateStatus.textContent='Cabang tidak tersedia untuk akun ini.';templateText.value='';return}
+  if(!id){templateStatus.textContent='';showAlert('Cabang tidak tersedia untuk akun ini.',{title:'Cabang Tidak Tersedia',kind:'warning'});templateText.value='';return}
   templateStatus.textContent='Memuat format pesan…';
   const {data,error}=await db.from('pengingat_excel_konfigurasi').select('konfigurasi').eq('cabang_id',id).eq('owner_id',user.id).eq('produk','janji_bayar').eq('jenis','janji_bayar').maybeSingle();
-  if(error){templateStatus.textContent='Gagal memuat format: '+error.message;return}
+  if(error){templateStatus.textContent='';showAlert('Gagal memuat format pesan: '+error.message,{title:'Gagal Memuat Format',kind:'error'});return}
   templateText.value=data?.konfigurasi?.template||'';
   const selected=branchOptions.find(b=>b.id===id);
-  templateStatus.textContent=data?.konfigurasi?.template?'Format cabang '+(selected?.nama||'terpilih')+' berhasil dimuat.':'Belum ada format untuk cabang '+(selected?.nama||'terpilih')+'.';
+  templateStatus.textContent='';
  }
  const closePromiseTemplate=()=>{templateModal.hidden=true};
  $('#openPromiseTemplate').onclick=async()=>{templateModal.hidden=false;await loadPromiseTemplate()};
@@ -602,14 +602,14 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
  templateModal.addEventListener('click',e=>{if(e.target===templateModal)closePromiseTemplate()});
  $('#savePromiseTemplate').onclick=async()=>{
   const id=templateBranch.value,value=templateText.value;
-  if(!id){templateStatus.textContent='Pilih cabang terlebih dahulu.';return}
-  if(!value.trim()){templateStatus.textContent='Format pesan belum diisi. Isi format sebelum menyimpan.';return}
+  if(!id){templateStatus.textContent='';showAlert('Pilih cabang terlebih dahulu.',{title:'Cabang Belum Dipilih',kind:'warning'});return}
+  if(!value.trim()){templateStatus.textContent='';showAlert('Format pesan belum diisi. Isi format sebelum menyimpan.',{title:'Format Belum Diisi',kind:'warning'});return}
   const btn=$('#savePromiseTemplate');btn.disabled=true;btn.textContent='Menyimpan…';
   const {error}=await db.from('pengingat_excel_konfigurasi').upsert({cabang_id:id,owner_id:user.id,produk:'janji_bayar',jenis:'janji_bayar',konfigurasi:{template:value},updated_at:new Date().toISOString()},{onConflict:'cabang_id,produk,jenis'});
   btn.disabled=false;btn.textContent='Simpan Format Pesan';
-  if(error){templateStatus.textContent='Gagal menyimpan format: '+error.message;return}
+  if(error){templateStatus.textContent='';showAlert('Gagal menyimpan format pesan: '+error.message,{title:'Gagal Menyimpan Format',kind:'error'});return}
   const selected=branchOptions.find(b=>b.id===id);
-  templateStatus.textContent='Format pesan Janji Bayar berhasil disimpan untuk cabang '+(selected?.nama||'terpilih')+'.';closePromiseTemplate();
+  templateStatus.textContent='';showAlert('Format pesan Janji Bayar berhasil disimpan untuk cabang '+(selected?.nama||'terpilih')+'.',{title:'Berhasil',kind:'success'});closePromiseTemplate();
  };
 
 }
