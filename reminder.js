@@ -21,7 +21,7 @@ export async function renderReminderMembers(db,root,user,branch,branches=[]){
  const fixedBranch=user?.app_metadata?.cabang_id||null;
  const allowed=(branches||[]).filter(b=>!fixedBranch||b.id===fixedBranch);
  let active=allowed.find(b=>b.id===branch?.id)||allowed[0];
- if(!active){root.innerHTML=style+'<section class="reminder-card"><h2>Data Anggota Pengingat</h2><p class="reminder-note reminder-error">Tidak ada cabang yang dapat diakses oleh akun ini.</p></section>';return}
+ if(!active){root.innerHTML=style+'<section class="reminder-card"><h2>Data Anggota Pengingat</h2></section>';showAlert('Tidak ada cabang yang dapat diakses oleh akun ini.',{title:'Akses Cabang Tidak Tersedia',kind:'error'});return}
  root.innerHTML=style+`
  <div class="reminder-wrap">
   <section class="reminder-card">
