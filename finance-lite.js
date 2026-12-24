@@ -4,19 +4,19 @@ import { renderBranchSettings } from './finance.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const formatNominal = value => {
  if(value===null||value===undefined||String(value).trim()==='')return '';
- const raw=String(value).trim(),digits=raw.replace(/[^\\d-]/g,'');
- if(!/^-?\\d+$/.test(digits))return raw;
+ const raw=String(value).trim(),digits=raw.replace(/[^\d-]/g,'');
+ if(!/^-?\d+$/.test(digits))return raw;
  return Number(digits).toLocaleString('id-ID',{maximumFractionDigits:0});
 };
 const formatTanggalLengkap = value => {
  if(value===null||value===undefined||String(value).trim()==='')return '';
  const raw=String(value).trim();
- let match=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:T.*)?$/);
+ let match=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/);
  if(match){
   const [,year,month,day]=match;
   return new Date(Date.UTC(Number(year),Number(month)-1,Number(day))).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
  }
- match=raw.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);
+ match=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
  if(match){
   const [,day,month,year]=match;
   return new Date(Date.UTC(Number(year),Number(month)-1,Number(day))).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
