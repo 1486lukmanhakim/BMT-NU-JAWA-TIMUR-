@@ -1,4 +1,4 @@
-import { showAlert, showConfirm, showPrompt } from './dialogs.js';
+import { showAlert, showConfirm, showPrompt, showWhatsAppPreview } from './dialogs.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rupiah = n => 'Rp' + new Intl.NumberFormat('id-ID').format(Number(n || 0));
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
@@ -100,9 +100,9 @@ export async function renderFinancing(db,root,user,branch,members){
   const box=document.createElement('div');box.className='finance-modal-backdrop';
   box.innerHTML='<section class="finance-modal"><h3>Ingatkan Angsuran · '+esc(member.nama)+'</h3><p class="finance-muted">Jadwal belum lunas terdekat dipilih otomatis. Periksa pesan sebelum mengirim.</p>'+
    '<div class="finance-reminder-controls"><label>Bulan<select id="rmMonth" class="finance-input">'+months.map((x,i)=>'<option value="'+(i+1)+'" '+(i===initialMonth?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Tahun<select id="rmYear" class="finance-input">'+reminderYears.map(y=>'<option value="'+y+'" '+(y===initialYear?'selected':'')+'>'+y+'</option>').join('')+'</select></label></div>'+
-   '<label style="display:block;margin-top:10px">Jadwal angsuran<select id="rmSchedule" class="finance-input"></select></label><h4>Pratinjau pesan</h4><pre id="rmPreview" class="finance-reminder-preview"></pre><h4>Riwayat pengingat</h4><div id="rmHistory"><p class="finance-muted">Memuat riwayat…</p></div><div class="finance-actions"><button type="button" id="rmSend">Kirim pengingat</button><button type="button" class="secondary" id="rmClose">Tutup</button></div></section>';
+   '<label style="display:block;margin-top:10px">Jadwal angsuran<select id="rmSchedule" class="finance-input"></select></label><div class="finance-preview-action" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0"><b>Pratinjau pesan WhatsApp</b><button type="button" class="secondary" id="rmViewPreview">Lihat pratinjau WhatsApp</button></div><h4>Riwayat pengingat</h4><div id="rmHistory"><p class="finance-muted">Memuat riwayat…</p></div><div class="finance-actions"><button type="button" id="rmSend">Kirim pengingat</button><button type="button" class="secondary" id="rmClose">Tutup</button></div></section>';
   root.appendChild(box);const q=s=>box.querySelector(s),close=()=>box.remove();box.onclick=e=>{if(e.target===box)close()};q('#rmClose').onclick=close;
-  let selected=null;
+  let selected=null,currentReminderMessage='';
   const labels={queued:'Menunggu proses',pending:'Menunggu dikirim',processing:'Diproses',sent:'Terkirim',terkirim:'Terkirim',sampai:'Sampai',delivered:'Sampai',dibaca:'Dibaca',read:'Dibaca',gagal:'Gagal',failed:'Gagal',dilewati:'Dilewati'};
   async function history(){
    if(!selected){q('#rmHistory').innerHTML='<p class="finance-muted">Pilih jadwal angsuran.</p>';return}
@@ -111,8 +111,9 @@ export async function renderFinancing(db,root,user,branch,members){
    q('#rmHistory').innerHTML=(data||[]).map(x=>'<div class="finance-reminder-history"><b>'+esc(labels[String(x.status||'').toLowerCase()]||x.status)+'</b> · '+dateId(x.created_at)+'<br><small>'+esc(x.jenis==='manual'?'Manual':'Otomatis')+' · '+esc(x.target_masked||'')+'</small>'+
     (x.failed_reason?'<p class="finance-muted">Alasan: '+esc(x.failed_reason)+'</p>':'')+
     (x.keterangan?'<p class="finance-muted">'+esc(x.keterangan)+'</p>':'')+
-    (x.message?'<details><summary>Lihat isi pesan</summary><pre>'+esc(x.message)+'</pre></details>':'')+
+    (x.message?'<button type="button" class="secondary" data-rm-view-message="'+esc(x.id)+'" style="margin:7px 0">Lihat isi pesan</button>':'')+
     '<button type="button" class="secondary" data-rm-resend="'+x.id+'">Kirim ulang</button></div>').join('')||'<p class="finance-muted">Belum ada riwayat pengingat.</p>';
+   q('#rmHistory').querySelectorAll('[data-rm-view-message]').forEach(b=>b.onclick=()=>{const x=(data||[]).find(v=>String(v.id)===b.dataset.rmViewMessage);if(x?.message)showWhatsAppPreview({name:member?.nama||'Anggota',phone:x.target_masked||member?.no_wa||'',message:x.message,sendable:false})});
    q('#rmHistory').querySelectorAll('[data-rm-resend]').forEach(b=>b.onclick=async()=>{if(await showConfirm('Kirim ulang pesan pengingat ini?'))send(true)});
   }
   function refreshChoice(){
@@ -124,12 +125,15 @@ export async function renderFinancing(db,root,user,branch,members){
   function refreshPreview(){
    if(selected){const id=q('#rmSchedule').value;selected=allScheduleRows.find(s=>s.id===id)||selected}
    const paid=selected&&(selected.status==='lunas'||Number(selected.jumlah_tagihan||0)<=Number(selected.jumlah_terbayar||0));
-   q('#rmPreview').textContent=selected&&!paid?reminderText(selected,member):selected?'Angsuran sudah lunas. Pesan tidak dapat dikirim.':'Tidak ditemukan jadwal untuk bulan dan tahun yang dipilih.';
+   currentReminderMessage=selected&&!paid?reminderText(selected,member):selected?'Angsuran sudah lunas. Pesan tidak dapat dikirim.':'Tidak ditemukan jadwal untuk bulan dan tahun yang dipilih.';
+   q('#rmViewPreview').disabled=!selected||paid;
    q('#rmSend').disabled=!selected||paid;history();
   }
   q('#rmMonth').onchange=refreshChoice;q('#rmYear').onchange=refreshChoice;q('#rmSchedule').onchange=refreshPreview;
+  q('#rmViewPreview').onclick=()=>showWhatsAppPreview({name:member.nama,phone:member.no_wa||'',message:currentReminderMessage,sendable:false});
   async function send(force=false){
    if(!selected)return;
+   const approved=await showWhatsAppPreview({name:member.nama,phone:member.no_wa||'',message:reminderText(selected,member),sendable:true});if(!approved)return;
    if(selected.status==='lunas'||Number(selected.jumlah_tagihan||0)<=Number(selected.jumlah_terbayar||0)){refreshPreview();return}
    const btn=q('#rmSend');btn.disabled=true;btn.textContent='Mengirim…';
    const result=await db.rpc('kirim_pengingat_manual',{p_jadwal_id:selected.id,p_kirim_ulang:force});
