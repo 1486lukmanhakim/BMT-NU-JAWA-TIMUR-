@@ -492,10 +492,30 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
 $('#excelKindTunggakan').hidden=category==='mgb';await loadConfig();await load();await refreshQuota();
 }
 
-export async function renderReport(db,root,user,branch,page='whatsapp'){
+export async function renderReport(db,root,user,branch,page='whatsapp',branches=[]){
  const isPromise=page==='promise';
  const branchId=branch?.id;
- root.innerHTML=cardStyle+`<section class="reminder-home-card"><div class="eyebrow">LAPORAN PENGIRIMAN</div><h2>Laporan Pengingat</h2><div id="reportHistoryPanel"><p class="reminder-home-muted">Riwayat pengiriman WhatsApp dari sistem lama dan pengingat Excel.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Waktu</th><th>Nama</th><th>Nomor HP</th><th>Jatuh Tempo</th><th>Status</th><th>Catatan</th></tr></thead><tbody id="rhHistory"><tr><td colspan="6">Memuat riwayat…</td></tr></tbody></table></div></div><div id="reportPromisePanel" hidden><p class="reminder-home-muted">Riwayat semua janji bayar dan status pesan pengingat H-1.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Tanggal Dicatat</th><th>Nama</th><th>Janji Bayar</th><th>Status Janji</th><th>Status WhatsApp</th><th>Waktu Kirim</th></tr></thead><tbody id="rhPromises"><tr><td colspan="6">Memuat janji bayar…</td></tr></tbody></table></div></div></section>`;
+ root.innerHTML=cardStyle+`<section class="reminder-home-card"><div class="eyebrow">LAPORAN PENGIRIMAN</div><h2>Laporan Pengingat</h2><div id="reportHistoryPanel"><p class="reminder-home-muted">Riwayat pengiriman WhatsApp dari sistem lama dan pengingat Excel.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Waktu</th><th>Nama</th><th>Nomor HP</th><th>Jatuh Tempo</th><th>Status</th><th>Catatan</th></tr></thead><tbody id="rhHistory"><tr><td colspan="6">Memuat riwayat…</td></tr></tbody></table></div></div><div id="reportPromisePanel" hidden>
+ <style>
+ .promise-template-modal[hidden]{display:none!important}.promise-template-modal{position:fixed;z-index:11080;inset:0;display:grid;place-items:center;padding:16px;background:rgba(12,31,21,.62);backdrop-filter:blur(5px)}
+ .promise-template-card{width:min(620px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:#fff;border:1px solid #dce9df;border-radius:18px;padding:20px;box-shadow:0 22px 70px #0005;color:#20372b}
+ .promise-template-card textarea{display:block;width:100%;min-height:170px;box-sizing:border-box;padding:12px;border:1px solid #dce6de;border-radius:10px;font:14px/1.6 Arial;resize:vertical}
+ .promise-template-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:14px}.promise-template-actions button{min-height:42px;border-radius:10px;padding:10px 15px;font-weight:750}
+ .promise-template-card select{display:block;width:100%;padding:11px;border:1px solid #dce6de;border-radius:10px;background:#fff;margin-top:6px}
+ @media(max-width:520px){.promise-template-card{padding:15px;border-radius:15px}.promise-template-actions{flex-direction:column}.promise-template-actions button{width:100%}}
+ </style>
+ <div class="excel-actions"><button type="button" id="openPromiseTemplate" class="secondary">💬 Format Pesan Janji Bayar</button></div>
+ <div class="promise-template-modal" id="promiseTemplateModal" hidden role="dialog" aria-modal="true" aria-labelledby="promiseTemplateTitle">
+  <section class="promise-template-card">
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div><div class="eyebrow">FORMAT PESAN WHATSAPP CABANG</div><h3 id="promiseTemplateTitle" style="margin:7px 0 4px">Format Pesan Janji Bayar</h3></div><button type="button" id="closePromiseTemplate" class="secondary" aria-label="Tutup popup">✕</button></div>
+   <p class="reminder-home-muted">Format ini hanya digunakan untuk pengingat Janji Bayar H-1. Setiap cabang menyimpan formatnya sendiri. Gunakan variabel {nama}, {no_rekening}, {alamat}, {jenis_barang}, {tanggal_transaksi}, dan {tanggal_janji}.</p>
+   <label class="excel-field">Cabang<select id="promiseTemplateBranch"></select></label>
+   <label class="excel-field">Isi format pesan<textarea id="promiseTemplateText" rows="7" placeholder="Tempel atau tulis format pesan WhatsApp Janji Bayar…"></textarea></label>
+   <p class="reminder-home-muted" id="promiseTemplateStatus" aria-live="polite">Format tersimpan akan dimuat sesuai cabang yang dipilih.</p>
+   <div class="promise-template-actions"><button type="button" id="savePromiseTemplate">Simpan Format Pesan</button><button type="button" id="cancelPromiseTemplate" class="secondary">Batal</button></div>
+  </section>
+ </div>
+ <p class="reminder-home-muted">Riwayat semua janji bayar dan status pesan pengingat H-1.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Tanggal Dicatat</th><th>Nama</th><th>Janji Bayar</th><th>Status Janji</th><th>Status WhatsApp</th><th>Waktu Kirim</th></tr></thead><tbody id="rhPromises"><tr><td colspan="6">Memuat janji bayar…</td></tr></tbody></table></div></div></section>`;
  enableMouseDragScroll(root);
  const $=x=>root.querySelector(x);
  $('#reportHistoryPanel').hidden=isPromise;$('#reportPromisePanel').hidden=!isPromise;
@@ -515,5 +535,38 @@ export async function renderReport(db,root,user,branch,page='whatsapp'){
  const promiseBody=$('#rhPromises');
  if(promises.error)promiseBody.innerHTML='<tr><td colspan="6">'+esc(promises.error.message)+'</td></tr>';
  else promiseBody.innerHTML=(promises.data||[]).map(p=>{const h=historyPromise.find(x=>x.promise_id===p.id)||null;return '<tr><td>'+esc(new Date(p.created_at).toLocaleDateString('id-ID'))+'</td><td>'+esc(p.nama)+'<small style="display:block">'+esc(p.nomor_hp)+'</small></td><td>'+dateId(p.tanggal_janji)+'</td><td>'+esc(p.status==='aktif'?'Aktif':p.status==='terpenuhi'?'Terpenuhi':'Dibatalkan')+'</td><td>'+statusIcon(h?.status)+'</td><td>'+esc(h?.sent_at?new Date(h.sent_at).toLocaleString('id-ID'):'Belum dikirim')+'</td></tr>'}).join('')||'<tr><td colspan="6">Belum ada janji bayar yang dicatat.</td></tr>';
+
+ const fixedBranch=user?.app_metadata?.cabang_id||null;
+ const templateBranches=(branches||[]).filter(b=>!fixedBranch||b.id===fixedBranch);
+ const branchOptions=templateBranches.length?templateBranches:(branch?[branch]:[]);
+ $('#promiseTemplateBranch').innerHTML=branchOptions.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.nama)+'</option>').join('');
+ const templateModal=$('#promiseTemplateModal'),templateBranch=$('#promiseTemplateBranch'),templateText=$('#promiseTemplateText'),templateStatus=$('#promiseTemplateStatus');
+ async function loadPromiseTemplate(){
+  const id=templateBranch.value;
+  if(!id){templateStatus.textContent='Cabang tidak tersedia untuk akun ini.';templateText.value='';return}
+  templateStatus.textContent='Memuat format pesan…';
+  const {data,error}=await db.from('pengingat_excel_konfigurasi').select('konfigurasi').eq('cabang_id',id).eq('owner_id',user.id).eq('produk','janji_bayar').eq('jenis','janji_bayar').maybeSingle();
+  if(error){templateStatus.textContent='Gagal memuat format: '+error.message;return}
+  templateText.value=data?.konfigurasi?.template||'';
+  const selected=branchOptions.find(b=>b.id===id);
+  templateStatus.textContent=data?.konfigurasi?.template?'Format cabang '+(selected?.nama||'terpilih')+' berhasil dimuat.':'Belum ada format untuk cabang '+(selected?.nama||'terpilih')+'.';
+ }
+ const closePromiseTemplate=()=>{templateModal.hidden=true};
+ $('#openPromiseTemplate').onclick=async()=>{templateModal.hidden=false;await loadPromiseTemplate()};
+ $('#closePromiseTemplate').onclick=closePromiseTemplate;$('#cancelPromiseTemplate').onclick=closePromiseTemplate;
+ templateBranch.onchange=loadPromiseTemplate;
+ templateModal.addEventListener('click',e=>{if(e.target===templateModal)closePromiseTemplate()});
+ $('#savePromiseTemplate').onclick=async()=>{
+  const id=templateBranch.value,value=templateText.value;
+  if(!id){templateStatus.textContent='Pilih cabang terlebih dahulu.';return}
+  if(!value.trim()){templateStatus.textContent='Format pesan belum diisi. Isi format sebelum menyimpan.';return}
+  const btn=$('#savePromiseTemplate');btn.disabled=true;btn.textContent='Menyimpan…';
+  const {error}=await db.from('pengingat_excel_konfigurasi').upsert({cabang_id:id,owner_id:user.id,produk:'janji_bayar',jenis:'janji_bayar',konfigurasi:{template:value},updated_at:new Date().toISOString()},{onConflict:'cabang_id,produk,jenis'});
+  btn.disabled=false;btn.textContent='Simpan Format Pesan';
+  if(error){templateStatus.textContent='Gagal menyimpan format: '+error.message;return}
+  const selected=branchOptions.find(b=>b.id===id);
+  templateStatus.textContent='Format pesan Janji Bayar berhasil disimpan untuk cabang '+(selected?.nama||'terpilih')+'.';
+ };
+
 }
 export { renderBranchSettings };
