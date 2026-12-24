@@ -326,7 +326,6 @@ export async function renderDashboard(db,root,user,branch){
   render();
  }catch(error){body.innerHTML='<tr><td colspan="7">'+esc(error.message||String(error))+'</td></tr>';$('#rhFoot').textContent='Ringkasan gagal dimuat dari data Pembiayaan.'}
  $('#rhRefreshQuota').onclick=()=>refreshQuota();
- refreshQuota();
 }
 
 export async function renderFinancing(db,root,user,branch,members,branches=[],page='jatuh_tempo'){
@@ -469,7 +468,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  $('#excelDeleteAll').onclick=()=>{if(!records.length)return;deleteTarget={ids:records.map(x=>x.id),all:true};$('#excelDeleteConfirm').hidden=false;$('#excelDeleteConfirm').innerHTML='<b>Konfirmasi Hapus Semua</b><p>Seluruh '+deleteTarget.ids.length.toLocaleString('id-ID')+' data pada '+(kind==='jatuh_tempo'?'Jatuh Tempo':'Tunggakan')+' → '+(category==='mgb'?'MGB':'Lain-lainnya')+' di cabang '+esc(selectedBranch().nama)+' akan dihapus. Data pada tab, kelompok, dan cabang lain tetap aman.</p><div class="excel-actions"><button type="button" id="excelConfirmDelete">Ya, Hapus Semua</button><button type="button" class="secondary" id="excelDismissDelete">Jangan Hapus</button></div>';bindDeleteConfirmation()};
  function bindDeleteConfirmation(){$('#excelConfirmDelete').onclick=async()=>{const target=deleteTarget;if(!target?.ids.length)return;const btn=$('#excelConfirmDelete');btn.disabled=true;btn.textContent='Menghapus batch…';try{const n=await deleteByBatches(target);status('Berhasil menghapus '+n.toLocaleString('id-ID')+' data '+(category==='mgb'?'MGB':'Lain-lainnya')+' dalam batch. Data kategori dan cabang lain tetap aman.');deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;await load()}catch(err){status('Penghapusan batch gagal: '+err.message,true);btn.disabled=false;btn.textContent='Coba Hapus Lagi'}};$('#excelDismissDelete').onclick=()=>{deleteTarget=null;$('#excelDeleteConfirm').hidden=true;};}
  async function setKind(next){kind=category==='mgb'?'jatuh_tempo':next;pending=null;deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelPreviewCard').hidden=true;$('#excelKindJatuh').classList.toggle('active',kind==='jatuh_tempo');$('#excelKindTunggakan').classList.toggle('active',kind==='tunggakan');status('');await loadConfig();await load()}
- $('#excelBranch').value=active.id;$('#excelBranch').onchange=async()=>{pending=null;deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelPreviewCard').hidden=true;await loadConfig();await load();await refreshQuota()};
+ $('#excelBranch').value=active.id;$('#excelBranch').onchange=async()=>{pending=null;deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelPreviewCard').hidden=true;await loadConfig();await load();$('#excelQuota').textContent='Belum diperiksa';};
  $('#excelKindJatuh').onclick=()=>setKind('jatuh_tempo');$('#excelKindTunggakan').onclick=()=>setKind('tunggakan');
  function closeModal(cardId,buttonId,toggleId,label){$(cardId).hidden=true;$(toggleId).setAttribute('aria-expanded','false');$(toggleId).textContent=label;}
  $('#excelCloseConfig').onclick=()=>closeModal('#excelConfigCard','#excelCloseConfig','#excelToggleConfig','⚙️ Pengaturan Konfigurasi');
