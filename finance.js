@@ -201,7 +201,7 @@ export async function renderBranchSettings(db,root,user,branch){
   if(error){note(root,'Jadwal pengingat gagal disimpan: '+error.message,true);return}
   note(root,enabled?'Jadwal tersimpan: pengingat aktif pukul '+time+' WIB, '+days+' hari sebelum jatuh tempo.':'Pengingat otomatis dinonaktifkan untuk cabang ini.');
  };
- $('#fonnteForm').onsubmit=async e=>{e.preventDefault();const btn=$('#saveFonnte'),token=$('#fonnteToken').value.trim();if(!token)return;btn.disabled=true;const {error}=await db.rpc('simpan_token_fonnte',{p_token:token});btn.disabled=false;if(error){note(root,'Token gagal disimpan: '+error.message,true);return}$('#fonnteToken').value='';note(root,'Token Fonnte berhasil disimpan dengan aman untuk cabang ini. Menyiapkan URL webhook…');await setupWebhook(true);};
+ $('#fonnteForm').onsubmit=async e=>{e.preventDefault();const btn=$('#saveFonnte'),token=$('#fonnteToken').value.trim();if(!token)return;btn.disabled=true;const {error}=await db.rpc('simpan_token_fonnte',{p_token:token});btn.disabled=false;if(error){note(root,'Token gagal disimpan: '+error.message,true);return}$('#fonnteToken').value='';await showAlert('Token Fonnte berhasil disimpan dengan aman untuk cabang ini. Menyiapkan URL webhook…',{title:'Token Berhasil Disimpan',kind:'success'});await setupWebhook(true);};
  await Promise.all([setupWebhook(),loadReminderSettings()]);
 }
 
