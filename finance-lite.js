@@ -7,6 +7,11 @@ const dayNumber=v=>{const s=String(v??'').slice(0,10),m=s.match(/^\d{4}-\d{2}-(\
 const sortByDay=(rows,getDate)=>[...(rows||[])].sort((a,b)=>dayNumber(getDate(a))-dayNumber(getDate(b)));
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 
+// Cache kuota hanya berlaku selama sesi halaman. Pemeriksaan otomatis cukup sekali
+// saat dashboard pertama kali dibuka; pembukaan menu lain tidak memanggil Fonnte.
+const fonnteQuotaCache = new Map();
+let startupQuotaCheckStarted = false;
+
 async function buildReminderPreview(db,branchId,userId,row){
  const data=row?.data||{},product=data._produk||'lainnya',kategori=row.kategori||'jatuh_tempo';
  let template='';
@@ -269,12 +274,13 @@ export async function renderDashboard(db,root,user,branch){
   try{
    const {data,error}=await db.rpc('ambil_kuota_fonnte',{p_cabang_id:branchId});
    if(error)throw error;
+   fonnteQuotaCache.set(branchId,{data,error:null});
    if(!data?.ok){value.textContent='Tidak tersedia';info.textContent=data?.message||'Fonnte belum aktif pada cabang ini.'}
    else{
     value.textContent=formatQuota(data.sisa_kuota);
     info.textContent=data.refreshing?'Permintaan pembaruan sedang diproses. Kuota ditampilkan dari cache cabang ini.':'Kuota cabang berhasil diperiksa.';
    }
-  }catch(error){value.textContent='Gagal diperbarui';info.textContent=error.message||'Tidak dapat menghubungi Fonnte.'}
+  }catch(error){fonnteQuotaCache.set(branchId,{data:null,error});value.textContent='Gagal diperbarui';info.textContent=error.message||'Tidak dapat menghubungi Fonnte.'}
   finally{button.disabled=false;quotaBusy=false}
  }
  async function readCategory(kategori){
@@ -330,7 +336,13 @@ export async function renderDashboard(db,root,user,branch){
   render();
  }catch(error){body.innerHTML='<tr><td colspan="7">'+esc(error.message||String(error))+'</td></tr>';$('#rhFoot').textContent='Ringkasan gagal dimuat dari data Pembiayaan.'}
  $('#rhRefreshQuota').onclick=()=>refreshQuota();
- refreshQuota();
+ const cachedQuota=fonnteQuotaCache.get(branchId);
+ if(cachedQuota){
+  if(cachedQuota.error){$('#rhQuota').textContent='Gagal diperbarui';$('#rhQuotaInfo').textContent=cachedQuota.error.message||'Tidak dapat menghubungi Fonnte.'}
+  else if(!cachedQuota.data?.ok){$('#rhQuota').textContent='Tidak tersedia';$('#rhQuotaInfo').textContent=cachedQuota.data?.message||'Fonnte belum aktif pada cabang ini.'}
+  else{$('#rhQuota').textContent=formatQuota(cachedQuota.data.sisa_kuota);$('#rhQuotaInfo').textContent='Kuota cabang dari pemeriksaan sesi ini.'}
+ }else if(!startupQuotaCheckStarted){startupQuotaCheckStarted=true;refreshQuota()}
+ else{$('#rhQuota').textContent='Belum diperiksa';$('#rhQuotaInfo').textContent='Pemeriksaan otomatis dilakukan saat dashboard pertama kali dibuka.'}
 }
 
 export async function renderFinancing(db,root,user,branch,members,branches=[],page='jatuh_tempo'){
@@ -466,7 +478,8 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  function exitDeleteMode(){deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelDeleteConfirm').hidden=true;load().catch(e=>status('Gagal memuat ulang data: '+e.message,true));}
  async function deletePreviousBatches(branchId,categoryKey,currentBatch){const rows=[];for(let offset=0;;offset+=1000){const page=await db.from('pengingat_excel_lainnya').select('id,batch_impor,data').eq('cabang_id',branchId).eq('kategori',categoryKey).range(offset,offset+999);if(page.error)throw page.error;rows.push(...(page.data||[]));if(!page.data||page.data.length<1000)break;}const groups=new Map();for(const row of rows.filter(x=>isCurrentCategory(x)&&x.batch_impor!==currentBatch)){const key=row.batch_impor||'__tanpa_batch__';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row.id)}for(const [batch,ids] of groups){for(let i=0;i<ids.length;i+=250){let q=db.from('pengingat_excel_lainnya').delete().eq('cabang_id',branchId).eq('kategori',categoryKey);q=batch==='__tanpa_batch__'?q.is('batch_impor',null):q.eq('batch_impor',batch);const result=await q.in('id',ids.slice(i,i+250));if(result.error)throw result.error;}}return rows.length;}
  async function deleteByBatches(target){const b=selectedBranch();let targets;if(target.all){targets=[];for(let offset=0;;offset+=1000){const page=await db.from('pengingat_excel_lainnya').select('id,batch_impor,data').eq('cabang_id',b.id).eq('kategori',kind).range(offset,offset+999);if(page.error)throw page.error;targets.push(...(page.data||[]));if(!page.data||page.data.length<1000)break;}targets=targets.filter(isCurrentCategory);}else targets=records.filter(x=>target.ids.includes(x.id));const groups=new Map();for(const row of targets){const key=row.batch_impor||'__tanpa_batch__';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row.id)}let deleted=0;for(const [batch,rowIds] of groups){for(let i=0;i<rowIds.length;i+=250){let q=db.from('pengingat_excel_lainnya').delete().eq('cabang_id',b.id).eq('kategori',kind);q=batch==='__tanpa_batch__'?q.is('batch_impor',null):q.eq('batch_impor',batch);const chunk=rowIds.slice(i,i+250);const res=await q.in('id',chunk);if(res.error)throw res.error;deleted+=chunk.length;}}return deleted;}
- async function refreshQuota(){const el=$('#excelQuota');el.textContent='Memeriksa…';try{const {data,error}=await db.rpc('ambil_kuota_fonnte',{p_cabang_id:selectedBranch().id});if(error)throw error;el.textContent=data?.ok?(data.sisa_kuota??'—').toLocaleString?.('id-ID')??String(data.sisa_kuota):data?.message||'Tidak tersedia';}catch(error){el.textContent='Gagal diperbarui';console.error('Pemeriksaan kuota Fonnte:',error);}}
+ function showCachedQuota(){const el=$('#excelQuota'),cached=fonnteQuotaCache.get(selectedBranch().id);if(!cached){el.textContent='Belum diperiksa';return}if(cached.error){el.textContent='Gagal diperbarui';return}const data=cached.data;el.textContent=data?.ok?(data.sisa_kuota??'—').toLocaleString?.('id-ID')??String(data.sisa_kuota):data?.message||'Tidak tersedia';}
+ async function refreshQuota(){const branchId=selectedBranch().id,el=$('#excelQuota');el.textContent='Memeriksa…';try{const {data,error}=await db.rpc('ambil_kuota_fonnte',{p_cabang_id:branchId});if(error)throw error;fonnteQuotaCache.set(branchId,{data,error:null});showCachedQuota();}catch(error){fonnteQuotaCache.set(branchId,{data:null,error});el.textContent='Gagal diperbarui';console.error('Pemeriksaan kuota Fonnte:',error);}}
  let promiseTarget=null;
  $('#excelRefreshQuota').onclick=refreshQuota;
  $('#excelPromiseCancel').onclick=()=>{$('#excelPromiseModal').hidden=true;promiseTarget=null};
@@ -481,7 +494,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  $('#excelDeleteAll').onclick=()=>{if(!records.length)return;deleteTarget={ids:records.map(x=>x.id),all:true};$('#excelDeleteConfirm').hidden=false;$('#excelDeleteConfirm').innerHTML='<b>Konfirmasi Hapus Semua</b><p>Seluruh '+deleteTarget.ids.length.toLocaleString('id-ID')+' data pada '+(kind==='jatuh_tempo'?'Jatuh Tempo':'Tunggakan')+' → '+(category==='mgb'?'MGB':'Lain-lainnya')+' di cabang '+esc(selectedBranch().nama)+' akan dihapus. Data pada tab, kelompok, dan cabang lain tetap aman.</p><div class="excel-actions"><button type="button" id="excelConfirmDelete">Ya, Hapus Semua</button><button type="button" class="secondary" id="excelDismissDelete">Jangan Hapus</button></div>';bindDeleteConfirmation()};
  function bindDeleteConfirmation(){$('#excelConfirmDelete').onclick=async()=>{const target=deleteTarget;if(!target?.ids.length)return;const btn=$('#excelConfirmDelete');btn.disabled=true;btn.textContent='Menghapus batch…';try{const n=await deleteByBatches(target);status('Berhasil menghapus '+n.toLocaleString('id-ID')+' data '+(category==='mgb'?'MGB':'Lain-lainnya')+' dalam batch. Data kategori dan cabang lain tetap aman.');deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;await load()}catch(err){status('Penghapusan batch gagal: '+err.message,true);btn.disabled=false;btn.textContent='Coba Hapus Lagi'}};$('#excelDismissDelete').onclick=()=>{deleteTarget=null;$('#excelDeleteConfirm').hidden=true;};}
  async function setKind(next){kind=category==='mgb'?'jatuh_tempo':next;pending=null;deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelPreviewCard').hidden=true;$('#excelKindJatuh').classList.toggle('active',kind==='jatuh_tempo');$('#excelKindTunggakan').classList.toggle('active',kind==='tunggakan');status('');await loadConfig();await load()}
- $('#excelBranch').value=active.id;$('#excelBranch').onchange=async()=>{pending=null;deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelPreviewCard').hidden=true;await loadConfig();await load();$('#excelQuota').textContent='Belum diperiksa';};
+ $('#excelBranch').value=active.id;$('#excelBranch').onchange=async()=>{pending=null;deleteMode=false;selectedDeleteIds.clear();deleteTarget=null;$('#excelPreviewCard').hidden=true;await loadConfig();await load();showCachedQuota();};
  $('#excelKindJatuh').onclick=()=>setKind('jatuh_tempo');$('#excelKindTunggakan').onclick=()=>setKind('tunggakan');
  function closeModal(cardId,buttonId,toggleId,label){$(cardId).hidden=true;$(toggleId).setAttribute('aria-expanded','false');$(toggleId).textContent=label;}
  $('#excelCloseConfig').onclick=()=>closeModal('#excelConfigCard','#excelCloseConfig','#excelToggleConfig','⚙️ Pengaturan Konfigurasi');
@@ -498,7 +511,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
   $('#excelImportConfirmNo').onclick=()=>{$('#excelImportConfirm').hidden=true};
   $('#excelImportConfirmYes').onclick=async()=>{if(!pending?.length)return;$('#excelImportConfirm').hidden=true;const b=selectedBranch(),btn=$('#excelConfirm');btn.disabled=true;btn.textContent=importMode==='add'?'Menambahkan…':'Mengganti…';const batch=crypto.randomUUID();const payload=pending.map(data=>({cabang_id:b.id,owner_id:user.id,kategori:kind,batch_impor:batch,data:{...data,_produk:category}}));let error=null;for(let i=0;i<payload.length;i+=250){const res=await db.from('pengingat_excel_lainnya').insert(payload.slice(i,i+250));if(res.error){error=res.error;break}}if(error){await db.from('pengingat_excel_lainnya').delete().eq('cabang_id',b.id).eq('kategori',kind).eq('batch_impor',batch);status('Penyimpanan gagal. Batch baru dibatalkan dan data lama tetap aman: '+error.message,true)}else if(importMode==='replace'){let cleanupError=null;try{await deletePreviousBatches(b.id,kind,batch)}catch(e){cleanupError=e}if(cleanupError)status('Excel baru tersimpan, tetapi sebagian data lama belum terhapus. Riwayat belum direset. Periksa kembali: '+cleanupError.message,true);else{const reset=await db.rpc('reset_riwayat_pengingat_cabang',{p_cabang_id:b.id});if(reset.error)status('Data Excel berhasil diganti, tetapi riwayat cabang gagal dikosongkan: '+reset.error.message,true);else status('Berhasil mengganti data '+categoryLabel+' · '+(kind==='tunggakan'?'Tunggakan':'Jatuh Tempo')+' dengan '+pending.length+' baris. Seluruh riwayat WhatsApp dan Janji Bayar pada cabang ini telah dikosongkan. Cabang lain tetap aman.')}}else status('Berhasil menambahkan '+pending.length+' baris ke '+categoryLabel+' · '+(kind==='tunggakan'?'Tunggakan':'Jatuh Tempo')+'. Data sebelumnya tetap dipertahankan, termasuk akad anggota yang sama.');btn.disabled=false;btn.textContent='Simpan data cabang ini';pending=null;$('#excelPreviewCard').hidden=true;await load()};
  $('#excelSaveTemplate').onclick=async()=>{const b=selectedBranch(),value=$('#excelTemplate').value,cfg={...(activeConfig||defaultConfig()),template:value};const {error}=await db.from('pengingat_excel_konfigurasi').upsert({cabang_id:b.id,owner_id:user.id,produk:category,jenis:kind,konfigurasi:cfg,updated_at:new Date().toISOString()},{onConflict:'cabang_id,produk,jenis'});if(!error){activeConfig=cfg;status('Format pesan '+categoryLabel+' · '+(kind==='jatuh_tempo'?'Jatuh Tempo':'Tunggakan')+' berhasil disimpan untuk cabang '+b.nama+'.');closeModal('#excelTemplateCard','#excelCloseTemplate','#excelToggleTemplate','💬 Format Pesan WhatsApp')}else status('Gagal menyimpan format pesan: '+error.message,true)};
-$('#excelKindTunggakan').hidden=category==='mgb';await loadConfig();await load();await refreshQuota();
+$('#excelKindTunggakan').hidden=category==='mgb';await loadConfig();await load();showCachedQuota();
 }
 
 export async function renderReport(db,root,user,branch,page='whatsapp',branches=[]){
