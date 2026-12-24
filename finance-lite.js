@@ -3,6 +3,8 @@ import { renderBranchSettings } from './finance.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateId = v => v ? new Date(String(v).slice(0,10)+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}) : '—';
+const dayNumber=v=>{const s=String(v??'').slice(0,10),m=s.match(/^\d{4}-\d{2}-(\d{2})$/);if(m)return Number(m[1]);const d=new Date(v);return Number.isNaN(d.getTime())?99:d.getDate()};
+const sortByDay=(rows,getDate)=>[...(rows||[])].sort((a,b)=>dayNumber(getDate(a))-dayNumber(getDate(b)));
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 
 async function buildReminderPreview(db,branchId,userId,row){
@@ -302,7 +304,7 @@ export async function renderDashboard(db,root,user,branch){
    const count=(rows,p)=>rows.filter(x=>productOf(x)===p).length;
    $('#rhJatuh').textContent=count(jatuh,'personal').toLocaleString('id-ID');$('#rhTunggakan').textContent=count(tunggakan,'personal').toLocaleString('id-ID');$('#rhLasismaJatuh').textContent=count(jatuh,'lasisma').toLocaleString('id-ID');$('#rhLasismaTunggakan').textContent=count(tunggakan,'lasisma').toLocaleString('id-ID');$('#rhMgb').textContent=count(jatuh,'mgb').toLocaleString('id-ID');
    $('#rhJatuhCard').hidden=!selected('personal');$('#rhTunggakanCard').hidden=!selected('personal');$('#rhLasismaJatuhCard').hidden=!selected('lasisma');$('#rhLasismaTunggakanCard').hidden=!selected('lasisma');$('#rhMgbCard').hidden=!selected('mgb');
-   const detail=[...jatuh.map(x=>({id:x.id,kind:'Jatuh Tempo '+productLabel(productOf(x)),kategori:'jatuh_tempo',data:x.data})),...tunggakan.map(x=>({id:x.id,kind:'Tunggakan '+productLabel(productOf(x)),kategori:'tunggakan',data:x.data}))];
+   const detail=sortByDay([...jatuh.map(x=>({id:x.id,kind:'Jatuh Tempo '+productLabel(productOf(x)),kategori:'jatuh_tempo',data:x.data})),...tunggakan.map(x=>({id:x.id,kind:'Tunggakan '+productLabel(productOf(x)),kategori:'tunggakan',data:x.data}))],x=>x.data?.tanggal_jatuh_tempo);
    body.innerHTML=detail.map(x=>{
     const h=lastReminder.get(x.id),st=h?.status||'belum',label=st==='dibaca'?'✓✓ Dibaca':st==='sampai'?'✓✓ Diterima':st==='terkirim'?'✓ Terkirim':st==='gagal'?'Gagal':st==='pending'?'Menunggu':'Belum diingatkan';
     const color=st==='dibaca'?'#1677df':st==='sampai'||st==='terkirim'?'#66736c':st==='gagal'?'#b42318':'#68796f';
@@ -446,7 +448,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  async function load(){
   active=selectedBranch();const kindName=kind==='jatuh_tempo'?'Jatuh Tempo':'Tunggakan',productName=categoryLabel;$('#excelRowsTitle').textContent='Data '+kindName+' '+productName;$('#excelTemplateTitle').textContent='Format '+kindName+' '+productName;
   const [r,h]=await Promise.all([db.from('pengingat_excel_lainnya').select('id,data,created_at,batch_impor').eq('cabang_id',active.id).eq('kategori',kind).order('created_at',{ascending:false}),db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,delivered_at,read_at,failed_reason,detail').eq('cabang_id',active.id).order('created_at',{ascending:false}).limit(3000)]);
-  if(r.error){status('Gagal membaca data: '+r.error.message,true);records=[]}else records=(r.data||[]).filter(isCurrentCategory);
+  if(r.error){status('Gagal membaca data: '+r.error.message,true);records=[]}else records=sortByDay((r.data||[]).filter(isCurrentCategory),x=>x.data?.tanggal_jatuh_tempo);
   const latest=new Map();(h.data||[]).forEach(x=>{if(x.source_row_id&&!latest.has(x.source_row_id))latest.set(x.source_row_id,x)});
   $('#excelTemplate').value=activeConfig?.template||'';
   const keys=cols();$('#excelRowsHead').innerHTML='<tr><th>Aksi</th>'+(deleteMode?'<th class="excel-row-check">Pilih</th>':'')+keys.map(k=>'<th>'+esc(labels[k]||k)+'</th>').join('')+'<th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr>';
@@ -528,13 +530,13 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
  const body=$('#rhHistory');
  if(legacy.error&&current.error)body.innerHTML='<tr><td colspan="6">'+esc(legacy.error.message||current.error.message)+'</td></tr>';
  else {
-  const rows=[...(legacy.data||[]).map(x=>({...x,jenis:'otomatis'})),...(current.data||[])].sort((a,b)=>new Date(b.sent_at||b.dikirim_pada||b.created_at)-new Date(a.sent_at||a.dikirim_pada||a.created_at));
+  const rows=sortByDay([...(legacy.data||[]).map(x=>({...x,jenis:'otomatis'})),...(current.data||[])],x=>x.sent_at||x.dikirim_pada||x.created_at);
   body.innerHTML=rows.map(x=>'<tr><td>'+esc(new Date(x.sent_at||x.dikirim_pada||x.created_at).toLocaleString('id-ID'))+'</td><td>'+esc(x.nama)+'</td><td>'+esc(x.nomor_hp)+'</td><td>'+dateId(x.tanggal_jatuh_tempo)+'</td><td>'+statusIcon(x.status)+'</td><td>'+esc(x.failed_reason||x.detail||x.jenis||'—')+'</td></tr>').join('')||'<tr><td colspan="6">Belum ada riwayat pengiriman.</td></tr>';
  }
  const historyPromise=current.data||[];
  const promiseBody=$('#rhPromises');
  if(promises.error)promiseBody.innerHTML='<tr><td colspan="6">'+esc(promises.error.message)+'</td></tr>';
- else promiseBody.innerHTML=(promises.data||[]).map(p=>{const h=historyPromise.find(x=>x.promise_id===p.id)||null;return '<tr><td>'+esc(new Date(p.created_at).toLocaleDateString('id-ID'))+'</td><td>'+esc(p.nama)+'<small style="display:block">'+esc(p.nomor_hp)+'</small></td><td>'+dateId(p.tanggal_janji)+'</td><td>'+esc(p.status==='aktif'?'Aktif':p.status==='terpenuhi'?'Terpenuhi':'Dibatalkan')+'</td><td>'+statusIcon(h?.status)+'</td><td>'+esc(h?.sent_at?new Date(h.sent_at).toLocaleString('id-ID'):'Belum dikirim')+'</td></tr>'}).join('')||'<tr><td colspan="6">Belum ada janji bayar yang dicatat.</td></tr>';
+ else promiseBody.innerHTML=sortByDay(promises.data||[],p=>p.tanggal_janji).map(p=>{const h=historyPromise.find(x=>x.promise_id===p.id)||null;return '<tr><td>'+esc(new Date(p.created_at).toLocaleDateString('id-ID'))+'</td><td>'+esc(p.nama)+'<small style="display:block">'+esc(p.nomor_hp)+'</small></td><td>'+dateId(p.tanggal_janji)+'</td><td>'+esc(p.status==='aktif'?'Aktif':p.status==='terpenuhi'?'Terpenuhi':'Dibatalkan')+'</td><td>'+statusIcon(h?.status)+'</td><td>'+esc(h?.sent_at?new Date(h.sent_at).toLocaleString('id-ID'):'Belum dikirim')+'</td></tr>'}).join('')||'<tr><td colspan="6">Belum ada janji bayar yang dicatat.</td></tr>';
 
  const fixedBranch=user?.app_metadata?.cabang_id||null;
  const templateBranches=(branches||[]).filter(b=>!fixedBranch||b.id===fixedBranch);
