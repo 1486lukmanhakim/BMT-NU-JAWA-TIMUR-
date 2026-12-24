@@ -1,3 +1,4 @@
+import { showAlert } from './dialogs.js';
 import { showConfirm } from './dialogs.js';
 const style = `
 <style>
@@ -60,7 +61,7 @@ export async function renderReminderMembers(db,root,user,branch,branches=[]){
   </section>
  </div>`;
  const $=s=>root.querySelector(s);
- const msg=(t,error=false)=>{const el=$('#reminderMessage');el.hidden=!t;el.textContent=t;el.className='reminder-note'+(error?' reminder-error':'')};
+ const msg=(t,error=false)=>{if(t)showAlert(t,{title:error?'Terjadi Kesalahan':'Pemberitahuan',kind:error?'error':'success'})};
  let rows=[],pendingRows=null,excelModule=null;
  const selectedBranch=()=>allowed.find(b=>b.id===$('#reminderBranch').value)||active;
  async function excel(){if(!excelModule){const m=await import('https://esm.sh/exceljs@4.4.0?bundle');excelModule=m.default||m}return excelModule}
