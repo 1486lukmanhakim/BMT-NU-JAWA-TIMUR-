@@ -2,6 +2,28 @@ import { showAlert } from './dialogs.js';
 import { renderBranchSettings } from './finance.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const formatNominal = value => {
+ if(value===null||value===undefined||String(value).trim()==='')return '';
+ const raw=String(value).trim(),digits=raw.replace(/[^\\d-]/g,'');
+ if(!/^-?\\d+$/.test(digits))return raw;
+ return Number(digits).toLocaleString('id-ID',{maximumFractionDigits:0});
+};
+const formatTanggalLengkap = value => {
+ if(value===null||value===undefined||String(value).trim()==='')return '';
+ const raw=String(value).trim();
+ let match=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:T.*)?$/);
+ if(match){
+  const [,year,month,day]=match;
+  return new Date(Date.UTC(Number(year),Number(month)-1,Number(day))).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+ }
+ match=raw.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);
+ if(match){
+  const [,day,month,year]=match;
+  return new Date(Date.UTC(Number(year),Number(month)-1,Number(day))).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+ }
+ const parsed=new Date(raw);
+ return Number.isNaN(parsed.getTime())?raw:parsed.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
+};
 const dateId = v => v ? new Date(String(v).slice(0,10)+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}) : '—';
 const dayNumber=v=>{const s=String(v??'').slice(0,10),m=s.match(/^\d{4}-\d{2}-(\d{2})$/);if(m)return Number(m[1]);const d=new Date(v);return Number.isNaN(d.getTime())?99:d.getDate()};
 const sortByDay=(rows,getDate)=>[...(rows||[])].sort((a,b)=>dayNumber(getDate(a))-dayNumber(getDate(b)));
@@ -30,13 +52,13 @@ async function buildReminderPreview(db,branchId,userId,row){
  const [dy,dm,dd]=date.split('-').map(Number);
  const monthsOverdue=validDate?Math.max(0,(ty-dy)*12+(tm-dm)-(td<dd?1:0)):0;
  const monthText=monthsOverdue<=0?'Kurang dari 1 bulan':monthsOverdue+' bulan';
- const dateText=validDate?String(dd).padStart(2,'0')+'/'+String(dm).padStart(2,'0')+'/'+dy:'';
+ const dateText=validDate?formatTanggalLengkap(date):'';
  const replacements={
   '{nama}':data.nama??'','{no_rekening}':data.no_rekening??'','{alamat}':data.alamat??'',
-  '{jenis_barang}':data.jenis_barang??'','{tanggal_transaksi}':data.tanggal_transaksi??'',
+  '{jenis_barang}':data.jenis_barang??'','{tanggal_transaksi}':formatTanggalLengkap(data.tanggal_transaksi)||data.tanggal_transaksi||'',
   '{tanggal_jatuh_tempo}':kategori==='tunggakan'?'':dateText,
-  '{sejumlah}':data.sejumlah??data.jumlah_tunggakan??'','{jumlah_tunggakan}':data.jumlah_tunggakan??'',
-  '{jumlah_angsuran}':data.jumlah_angsuran??'','{pokok}':data.pokok??'','{jasa}':data.jasa??'',
+  '{sejumlah}':formatNominal(data.sejumlah??data.jumlah_tunggakan??''),'{jumlah_tunggakan}':formatNominal(data.jumlah_tunggakan??''),
+  '{jumlah_angsuran}':formatNominal(data.jumlah_angsuran??''),'{pokok}':formatNominal(data.pokok??''),'{jasa}':formatNominal(data.jasa??''),
   '{angsuran_tertunggak}':kategori==='tunggakan'?monthText:(data.angsuran_tertunggak??''),
   '{bulan_tunggakan}':kategori==='tunggakan'?monthText:(data.angsuran_tertunggak??''),
   '{tanggal_janji}':''
