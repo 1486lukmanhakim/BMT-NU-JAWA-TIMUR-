@@ -356,7 +356,7 @@ export async function renderDashboard(db,root,user,branch){
   $('#rhPromiseCancel').onclick=()=>{$('#rhPromiseModal').hidden=true;promiseTarget=null};
   $('#rhPromiseSave').onclick=async()=>{if(!promiseTarget)return;const date=$('#rhPromiseDate').value;if(!date){await showAlert('Pilih tanggal janji bayar terlebih dahulu.',{title:'Tanggal Belum Dipilih',kind:'warning'});return}const btn=$('#rhPromiseSave');btn.disabled=true;const {error}=await db.rpc('buat_janji_bayar_excel',{p_cabang_id:branchId,p_source_row_id:promiseTarget.id,p_tanggal_janji:date});btn.disabled=false;if(error){await showAlert('Janji bayar gagal disimpan: '+error.message,{title:'Gagal Menyimpan Janji',kind:'error'});return}$('#rhPromiseModal').hidden=true;promiseTarget=null;await showAlert('Janji bayar berhasil dicatat. Pengingat otomatis dijadwalkan H-1.',{title:'Berhasil',kind:'success'});};
   render();
- }catch(error){body.innerHTML='<tr><td colspan="7">'+esc(error.message||String(error))+'</td></tr>';$('#rhFoot').textContent='Ringkasan gagal dimuat dari data Pembiayaan.'}
+ }catch(error){body.innerHTML='<tr><td colspan="7">Data tidak dapat ditampilkan.</td></tr>';$('#rhFoot').textContent='';showAlert('Ringkasan gagal dimuat dari data Pembiayaan: '+(error.message||String(error)),{title:'Gagal Memuat Ringkasan',kind:'error'})}
  $('#rhRefreshQuota').onclick=()=>refreshQuota();
  const cachedQuota=fonnteQuotaCache.get(branchId);
  if(cachedQuota){
@@ -371,7 +371,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  const fixedBranch=user?.app_metadata?.cabang_id||null;
  const allowed=(branches||[]).filter(b=>!fixedBranch||b.id===fixedBranch);
  let active=allowed.find(b=>b.id===branch?.id)||allowed[0];
- if(!active){root.innerHTML=cardStyle+'<section class="reminder-home-card"><h2>Pembiayaan</h2><p class="excel-note error">Tidak ada cabang yang dapat diakses oleh akun ini.</p></section>';return}
+ if(!active){root.innerHTML=cardStyle+'<section class="reminder-home-card"><h2>Pembiayaan</h2></section>';showAlert('Tidak ada cabang yang dapat diakses oleh akun ini.',{title:'Akses Cabang Tidak Tersedia',kind:'error'});return}
  let category=['mgb','personal','lasisma'].includes(page)?page:'personal',kind='jatuh_tempo',pending=null,records=[],activeConfig=null,latestHistory=new Map(),deleteMode=false,selectedDeleteIds=new Set(),deleteTarget=null,importMode='add';
  const categoryLabel=category==='mgb'?'MGB':category==='lasisma'?'LASISMA':'PERSONAL';
  const isCurrentCategory=x=>{const p=x?.data?._produk||'lainnya';return category==='personal'?(p==='personal'||p==='lainnya'):p===category};
@@ -570,14 +570,14 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
  ]);
  const statusIcon=x=>x==='dibaca'?'<b style="color:#1677df">✓✓ Dibaca</b>':x==='sampai'?'<b style="color:#66736c">✓✓ Diterima</b>':x==='terkirim'?'<b style="color:#66736c">✓ Terkirim</b>':x==='gagal'?'<b style="color:#b42318">Gagal</b>':x==='pending'||x==='queued'?'Menunggu':'—';
  const body=$('#rhHistory');
- if(legacy.error&&current.error)body.innerHTML='<tr><td colspan="6">'+esc(legacy.error.message||current.error.message)+'</td></tr>';
+ if(legacy.error&&current.error){body.innerHTML='<tr><td colspan="6">Riwayat tidak dapat dimuat.</td></tr>';showAlert('Riwayat pengiriman gagal dimuat: '+(legacy.error.message||current.error.message),{title:'Gagal Memuat Riwayat',kind:'error'})}
  else {
   const rows=sortByDay([...(legacy.data||[]).map(x=>({...x,jenis:'otomatis'})),...(current.data||[])],x=>x.sent_at||x.dikirim_pada||x.created_at);
   body.innerHTML=rows.map(x=>'<tr><td>'+esc(new Date(x.sent_at||x.dikirim_pada||x.created_at).toLocaleString('id-ID'))+'</td><td>'+esc(x.nama)+'</td><td>'+esc(x.nomor_hp)+'</td><td>'+dateId(x.tanggal_jatuh_tempo)+'</td><td>'+statusIcon(x.status)+'</td><td>'+esc(x.failed_reason||x.detail||x.jenis||'—')+'</td></tr>').join('')||'<tr><td colspan="6">Belum ada riwayat pengiriman.</td></tr>';
  }
  const historyPromise=current.data||[];
  const promiseBody=$('#rhPromises');
- if(promises.error)promiseBody.innerHTML='<tr><td colspan="6">'+esc(promises.error.message)+'</td></tr>';
+ if(promises.error){promiseBody.innerHTML='<tr><td colspan="6">Riwayat janji bayar tidak dapat dimuat.</td></tr>';showAlert('Riwayat janji bayar gagal dimuat: '+promises.error.message,{title:'Gagal Memuat Riwayat',kind:'error'})}
  else promiseBody.innerHTML=sortByDay(promises.data||[],p=>p.tanggal_janji).map(p=>{const h=historyPromise.find(x=>x.promise_id===p.id)||null;return '<tr><td>'+esc(new Date(p.created_at).toLocaleDateString('id-ID'))+'</td><td>'+esc(p.nama)+'<small style="display:block">'+esc(p.nomor_hp)+'</small></td><td>'+dateId(p.tanggal_janji)+'</td><td>'+esc(p.status==='aktif'?'Aktif':p.status==='terpenuhi'?'Terpenuhi':'Dibatalkan')+'</td><td>'+statusIcon(h?.status)+'</td><td>'+esc(h?.sent_at?new Date(h.sent_at).toLocaleString('id-ID'):'Belum dikirim')+'</td></tr>'}).join('')||'<tr><td colspan="6">Belum ada janji bayar yang dicatat.</td></tr>';
 
  const fixedBranch=user?.app_metadata?.cabang_id||null;
