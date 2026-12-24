@@ -1,4 +1,4 @@
-import { showAlert } from './dialogs.js';
+import { showAlert, showWhatsAppPreview } from './dialogs.js';
 import { renderBranchSettings } from './finance.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -73,63 +73,7 @@ async function buildReminderPreview(db,branchId,userId,row){
  if(!/^62[0-9]{8,13}$/.test(phone))throw new Error('Nomor WhatsApp anggota kosong atau tidak valid. Periksa nomor anggota sebelum mengirim pengingat.');
  return {message,phone,name:String(data.nama||'Anggota')};
 }
-function showReminderPreview({name,phone,message}){
- return new Promise(resolve=>{
-  const initials=String(name||'A').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
-  const overlay=document.createElement('div');
-  overlay.className='reminder-preview-overlay';
-  overlay.setAttribute('role','presentation');
-  overlay.style.cssText='position:fixed;inset:0;z-index:11050;display:grid;place-items:center;padding:18px;background:rgba(9,25,17,.66);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);box-sizing:border-box;opacity:0;transition:opacity .2s ease';
-  const card=document.createElement('section');
-  card.className='reminder-preview-card';
-  card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','reminderPreviewTitle');
-  card.style.cssText='width:min(490px,100%);max-height:min(88dvh,790px);display:flex;flex-direction:column;overflow:hidden;background:#fff;border:1px solid rgba(222,235,225,.9);border-radius:23px;box-shadow:0 28px 90px rgba(0,0,0,.28);color:#20372b;box-sizing:border-box;transform:translateY(14px) scale(.985);transition:transform .22s ease';
-  const header=document.createElement('div');
-  header.style.cssText='position:relative;flex:none;padding:22px 22px 20px;background:linear-gradient(125deg,#104b34 0%,#16704b 58%,#239064 100%);color:#fff';
-  const top=document.createElement('div');top.style.cssText='display:flex;align-items:center;gap:12px';
-  const icon=document.createElement('div');icon.innerHTML='<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg>';icon.style.cssText='width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);flex:none';
-  const heading=document.createElement('div');heading.style.cssText='min-width:0;flex:1';
-  const eyebrow=document.createElement('div');eyebrow.textContent='PESAN WHATSAPP';eyebrow.style.cssText='font-size:10px;letter-spacing:1.6px;font-weight:800;color:#c5ead5;margin-bottom:4px';
-  const title=document.createElement('h3');title.id='reminderPreviewTitle';title.textContent='Pratinjau Pesan';title.style.cssText='font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-.35px;color:#fff;margin:0';
-  const close=document.createElement('button');close.type='button';close.setAttribute('aria-label','Tutup pratinjau');close.textContent='×';close.style.cssText='width:36px;height:36px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.22);border-radius:11px;background:rgba(255,255,255,.12);color:#fff;font-size:25px;line-height:1;cursor:pointer;flex:none';
-  heading.append(eyebrow,title);top.append(icon,heading,close);
-  const sub=document.createElement('p');sub.textContent='Periksa kembali sebelum pesan dikirim ke anggota.';sub.style.cssText='font-size:12px;line-height:1.5;color:rgba(255,255,255,.78);margin:13px 0 0 56px';
-  header.append(top,sub);
-  const content=document.createElement('div');content.style.cssText='padding:20px 22px 8px;overflow:auto;overscroll-behavior:contain';
-  const recipientLabel=document.createElement('div');recipientLabel.textContent='PENERIMA';recipientLabel.style.cssText='font-size:10px;font-weight:800;letter-spacing:1.2px;color:#819087;margin:0 0 9px';
-  const recipient=document.createElement('div');recipient.style.cssText='display:flex;align-items:center;gap:12px;padding:12px 13px;background:#f5f9f6;border:1px solid #e7efe9;border-radius:15px;margin-bottom:19px';
-  const avatar=document.createElement('div');avatar.textContent=initials||'A';avatar.style.cssText='width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:14px;background:linear-gradient(145deg,#dff2e5,#c6e8d2);color:#17613f;font-size:14px;font-weight:800';
-  const identity=document.createElement('div');identity.style.cssText='min-width:0;flex:1';
-  const recipientName=document.createElement('div');recipientName.textContent=name||'Anggota';recipientName.style.cssText='font-size:14px;font-weight:800;color:#234331;overflow-wrap:anywhere';
-  const recipientPhone=document.createElement('div');recipientPhone.textContent=phone||'Nomor WhatsApp tidak tersedia';recipientPhone.style.cssText='font-size:12px;color:#7b8b80;margin-top:3px;overflow-wrap:anywhere';
-  const wa=document.createElement('span');wa.textContent='WA';wa.style.cssText='font-size:10px;font-weight:900;letter-spacing:.5px;color:#16804e;background:#e4f5e9;border-radius:8px;padding:6px 8px';
-  identity.append(recipientName,recipientPhone);recipient.append(avatar,identity,wa);
-  const messageHead=document.createElement('div');messageHead.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px';
-  const messageLabel=document.createElement('div');messageLabel.textContent='ISI PESAN';messageLabel.style.cssText='font-size:10px;font-weight:800;letter-spacing:1.2px;color:#819087';
-  const previewTag=document.createElement('span');previewTag.textContent='Pratinjau';previewTag.style.cssText='font-size:10px;font-weight:700;color:#397452;background:#edf7ef;padding:5px 9px;border-radius:20px';
-  messageHead.append(messageLabel,previewTag);
-  const bubbleWrap=document.createElement('div');bubbleWrap.style.cssText='padding:13px;background:#eef7f0;border:1px solid #dfede2;border-radius:5px 16px 16px 16px;position:relative';
-  const bubble=document.createElement('div');bubble.textContent=message;bubble.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.72;color:#2d4937';
-  bubbleWrap.append(bubble);
-  const hint=document.createElement('div');hint.style.cssText='display:flex;align-items:flex-start;gap:8px;padding:12px 1px 15px;color:#87948b;font-size:11px;line-height:1.5';
-  const hintIcon=document.createElement('span');hintIcon.textContent='ⓘ';hintIcon.style.cssText='font-size:14px;color:#399064;line-height:1.2';
-  const hintText=document.createElement('span');hintText.textContent='Pesan belum dikirim. Pengiriman hanya dilakukan setelah Anda menekan tombol Kirimkan.';
-  hint.append(hintIcon,hintText);
-  content.append(recipientLabel,recipient,messageHead,bubbleWrap,hint);
-  const footer=document.createElement('div');footer.style.cssText='flex:none;display:flex;gap:10px;padding:15px 22px 20px;border-top:1px solid #edf1ee;background:#fff';
-  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Batal';cancel.style.cssText='flex:1;min-height:48px;border:1px solid #dce7df;border-radius:13px;background:#fff;color:#52665a;font-size:13px;font-weight:800;cursor:pointer;transition:background .15s ease';
-  const send=document.createElement('button');send.type='button';send.innerHTML='<span style="display:inline-flex;align-items:center;justify-content:center;gap:9px"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>Kirimkan</span>';send.style.cssText='flex:1.25;min-height:48px;border:0;border-radius:13px;background:linear-gradient(110deg,#176b48,#20885b);color:#fff;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 5px 13px rgba(23,107,72,.2);transition:filter .15s ease,transform .15s ease';
-  actionsAppend();
-  function actionsAppend(){footer.append(cancel,send)}
-  card.append(header,content,footer);overlay.append(card);document.body.append(overlay);
-  requestAnimationFrame(()=>{overlay.style.opacity='1';card.style.transform='translateY(0) scale(1)'});
-  const finish=value=>{overlay.style.opacity='0';card.style.transform='translateY(8px) scale(.99)';setTimeout(()=>{overlay.remove();document.removeEventListener('keydown',onKey);resolve(value)},180)};
-  const onKey=e=>{if(e.key==='Escape')finish(false)};
-  cancel.onclick=()=>finish(false);close.onclick=()=>finish(false);send.onclick=()=>finish(true);
-  overlay.onclick=e=>{if(e.target===overlay)finish(false)};
-  document.addEventListener('keydown',onKey);send.focus();
- });
-}
+function showReminderPreview(data){return showWhatsAppPreview({...data,sendable:true})}
 
 const cardStyle = `<style>
 .reminder-home{display:grid;gap:16px}.reminder-home-card{background:#fff;border:1px solid #e2ebe4;border-radius:16px;padding:18px;box-shadow:0 8px 24px #173b2810}.reminder-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.reminder-home-stat{background:#f4faf6;border:1px solid #e0ece3;border-radius:12px;padding:14px}.reminder-home-stat small{display:block;color:#718178;font-weight:700}.reminder-home-stat strong{display:block;color:#14573b;font-size:26px;margin-top:5px}.reminder-home-muted{font-size:13px;color:#718178;line-height:1.5}.reminder-home-table{width:100%;border-collapse:collapse;min-width:760px}.reminder-home-table th,.reminder-home-table td{padding:10px;border-bottom:1px solid #e7eee8;text-align:left;font-size:13px}.reminder-home-table th{background:#f3f8f4;color:#496452}.reminder-home-scroll{overflow:auto}.excel-tabs{display:flex;gap:22px;flex-wrap:wrap;margin:14px 0 18px;border-bottom:1px solid #dfe8e1}.excel-tabs button{background:transparent;color:#5d6b62;border-radius:0;padding:12px 5px;border-bottom:3px solid transparent}.excel-tabs button.active{background:transparent;color:#16845a;border-bottom-color:#27a16c}.excel-tabs button:disabled{opacity:.45;cursor:not-allowed}.excel-page-nav{display:flex;flex-direction:column;gap:6px;width:100%;max-width:190px;padding:10px;margin:12px 0;background:#f0f8f2;border:1px solid #dcebe0;border-radius:13px}.excel-page-nav button{background:transparent!important;color:#315b43!important;text-align:left;border-radius:9px;padding:12px 13px}.excel-page-nav button.active{background:#d5efdf!important;color:#104b32!important;box-shadow:inset 3px 0 #229b78}.excel-page-nav .eyebrow{padding:4px 8px}.excel-note{padding:12px;border-radius:10px;background:#eef7f0;color:#24583b;margin:12px 0;line-height:1.5}.excel-config-field{display:block;font-size:12px;font-weight:700;color:#42574a;margin:5px 0 10px}.excel-config-field input{display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid #dce6de;border-radius:9px;margin-top:5px;background:#fbfdfb;font:14px Arial}.excel-note.error{background:#fff0ed;color:#913d2f}.excel-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.excel-field{display:block;font-weight:bold;font-size:12px;color:#42574a;margin:12px 0}.excel-field select,.excel-field textarea,.excel-field input{display:block;width:100%;padding:11px;border:1px solid #dce6de;border-radius:9px;margin-top:6px;background:#fbfdfb;font:14px Arial}.excel-table{width:100%;border-collapse:collapse;min-width:850px}.excel-table th,.excel-table td{padding:9px;border-bottom:1px solid #e7eee8;text-align:left;font-size:12px;white-space:nowrap}.excel-table th{background:#f3f8f4;color:#496452}.excel-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.excel-actions button{min-height:42px}.excel-delete-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.excel-delete-tools button{min-height:40px}.excel-row-check{width:38px;text-align:center!important}.excel-row-check input{width:18px;height:18px;vertical-align:middle}.excel-delete-confirm{padding:12px;border:1px solid #f0d2ce;border-radius:10px;background:#fff7f5;color:#873b32;margin:10px 0}.excel-preview{max-height:360px;overflow:auto}.excel-muted{color:#718178;font-size:13px;line-height:1.5}@media(max-width:650px){.reminder-home-grid,.excel-grid{grid-template-columns:1fr}.reminder-home-card{padding:14px}.excel-actions{flex-direction:column}.excel-actions button{width:100%}}
@@ -579,7 +523,8 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
    body.innerHTML='<tr><td colspan="6">Riwayat tidak dapat dimuat: '+esc(historyErrors.map(e=>e.message).join(' · '))+'</td></tr>';
    showAlert('Riwayat pengiriman gagal dimuat: '+historyErrors.map(e=>e.message).join(' · '),{title:'Gagal Memuat Riwayat',kind:'error'});
   }else{
-   body.innerHTML=historyRows.map(x=>'<tr><td>'+esc(new Date(x.waktu||x.created_at).toLocaleString('id-ID'))+'</td><td>'+esc(x.nama||'—')+'</td><td>'+esc(x.nomor_hp||'—')+'</td><td>'+dateId(x.tanggal_jatuh_tempo)+'</td><td>'+statusIcon(x.status)+'</td><td>'+esc(x.alasan||x.jenis||'—')+(x.pesan?'<details style="margin-top:6px"><summary>Lihat isi pesan</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0">'+esc(x.pesan)+'</pre></details>':'')+'</td></tr>').join('')||'<tr><td colspan="6">Belum ada riwayat pengiriman.</td></tr>';
+   body.innerHTML=historyRows.map((x,i)=>'<tr><td>'+esc(new Date(x.waktu||x.created_at).toLocaleString('id-ID'))+'</td><td>'+esc(x.nama||'—')+'</td><td>'+esc(x.nomor_hp||'—')+'</td><td>'+dateId(x.tanggal_jatuh_tempo)+'</td><td>'+statusIcon(x.status)+'</td><td>'+esc(x.alasan||x.jenis||'—')+(x.pesan?'<button type="button" class="secondary" data-report-message="'+i+'" style="margin-top:6px">Lihat isi pesan</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6">Belum ada riwayat pengiriman.</td></tr>';
+   body.querySelectorAll('[data-report-message]').forEach(btn=>btn.onclick=()=>{const x=historyRows[Number(btn.dataset.reportMessage)];if(x?.pesan)showWhatsAppPreview({name:x.nama||'Anggota',phone:x.nomor_hp||'',message:x.pesan,sendable:false})});
    if(historyErrors.length)showAlert('Sebagian sumber riwayat tidak dapat dibaca: '+historyErrors.map(e=>e.message).join(' · '),{title:'Riwayat Sebagian',kind:'warning'});
   }
   const historyPromise=current.data||[];
