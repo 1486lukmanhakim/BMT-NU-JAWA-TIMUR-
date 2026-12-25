@@ -354,7 +354,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   $('#kolPhoneSave').onclick = async () => {
     if (!phoneMember) return;
     const raw = $('#kolPhoneInput').value.trim();
-    const digits = raw.replace(/\\D/g, '');
+    const digits = raw.replace(/\D/g, '');
     if (!raw || digits.length < 8 || digits.length > 15) {
       await showAlert('Masukkan nomor WhatsApp yang valid (8–15 digit).', { title: 'Nomor Tidak Valid', kind: 'warning' });
       return;
