@@ -9,14 +9,9 @@ const dateLabel = v => {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 };
 const parseMoney = v => {
-  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v) : 0;
-  let s = String(v ?? '').trim().replace(/Rp/gi, '').replace(/\s/g, '');
-  if (!s) return 0;
-  if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
-  else if (s.includes(',')) s = s.replace(',', '.');
-  else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
-  const n = Number(s);
-  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0;
+  const digits = String(v ?? '').replace(/\D/g, '');
+  return digits ? Number(digits) : 0;
 };
 const monthDiff = (due, now = today()) => {
   if (!due) return 0;
@@ -229,6 +224,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       d.alamat = String(d.alamat ?? '').trim(); d.nomor_hp = String(d.nomor_hp ?? '').trim();
       d.tanggal_jatuh_tempo = excelDate(d.tanggal_jatuh_tempo, XLSX);
       d.jumlah_tunggakan = parseMoney(d.jumlah_tunggakan);
+      if (d.jumlah_tunggakan > 0 && !d.tanggal_jatuh_tempo) throw new Error('Baris ' + (i + 1) + ': tanggal jatuh tempo wajib diisi jika ada tunggakan.');
       out.push(d);
     }
     if (!out.length) throw new Error('Tidak ditemukan data anggota. Periksa konfigurasi kolom Excel.');
