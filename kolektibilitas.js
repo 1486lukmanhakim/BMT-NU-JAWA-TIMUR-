@@ -3,6 +3,7 @@ import { showAlert, showConfirm } from './dialogs.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = v => Number(v || 0).toLocaleString('id-ID');
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const dueDay = v => { const m = String(v || '').slice(0, 10).match(/^\d{4}-\d{2}-(\d{2})$/); return m ? Number(m[1]) : null; };
 const dateLabel = v => {
   if (!v) return '—';
   const d = new Date(String(v).slice(0, 10) + 'T00:00:00');
@@ -105,7 +106,7 @@ const style = `<style>
 .kol-table tbody td::before{content:attr(data-label);flex:0 0 40%;max-width:40%;color:#68786d;font-size:11px;font-weight:700;text-align:left}
 .kol-table tbody td[data-label="Anggota"]{display:block;text-align:left}
 .kol-table tbody td[data-label="Anggota"]::before{display:none}
-.kol-name-cell{display:flex;flex-direction:column;align-items:stretch;gap:9px;min-width:0}
+.kol-name-cell{display:flex;flex-direction:column;align-items:stretch;gap:9px;min-width:0}.kol-name-text{order:1}.kol-actions{order:2}
 .kol-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
 .kol-actions button{width:100%;min-width:0;padding:8px 4px!important;font-size:11px}
 .kol-name-text b{font-size:13px;line-height:1.35}.kol-name-text small{font-size:11px;line-height:1.4}
@@ -143,9 +144,10 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
         <input id="kolSearch" type="search" placeholder="Cari nama atau nomor rekening…">
         <select id="kolFilter"><option value="all">Semua kolektibilitas</option><option value="1">Kol 1</option><option value="2">Kol 2</option><option value="3">Kol 3</option><option value="4">Kol 4</option></select>
         <select id="kolPaymentFilter"><option value="all">Semua status pembayaran</option><option value="paid">Sudah Bayar</option><option value="unpaid">Belum Bayar</option></select>
+        <select id="kolDueDayFilter"><option value="all">Semua tanggal jatuh tempo</option>' + Array.from({length:31}, (_,i) => '<option value="' + (i+1) + '">Tanggal ' + (i+1) + '</option>').join('') + '</select>
       </div>
       <p class="kol-muted" id="kolCount">Memuat data anggota…</p>
-      <div class="kol-scroll"><table class="kol-table"><thead><tr><th class="kol-select-cell"><input type="checkbox" id="kolSelectVisible" aria-label="Pilih semua anggota yang tampil"></th><th>Nama Anggota</th><th>No. Rekening</th><th>Jumlah Tunggakan</th><th>Kolektibilitas</th><th>Total Pembayaran</th><th>Janji Bayar Terakhir</th></tr></thead><tbody id="kolRows"><tr><td colspan="7">Memuat data…</td></tr></tbody></table></div>
+      <div class="kol-scroll"><table class="kol-table"><thead><tr><th class="kol-select-cell"><input type="checkbox" id="kolSelectVisible" aria-label="Pilih semua anggota yang tampil"></th><th>Nama Anggota</th><th>No. Rekening</th><th>Tanggal Jatuh Tempo</th><th>Jumlah Tunggakan</th><th>Kolektibilitas</th><th>Total Pembayaran</th><th>Janji Bayar Terakhir</th></tr></thead><tbody id="kolRows"><tr><td colspan="7">Memuat data…</td></tr></tbody></table></div>
     </section>
   </div>
   <div class="kol-modal" id="kolActionModal" hidden role="dialog" aria-modal="true">
@@ -214,16 +216,16 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     draw();
   };
   const draw = () => {
-    const term = $('#kolSearch').value.trim().toLocaleLowerCase('id'), filter = $('#kolFilter').value, paymentFilter = $('#kolPaymentFilter').value;
+    const term = $('#kolSearch').value.trim().toLocaleLowerCase('id'), filter = $('#kolFilter').value, paymentFilter = $('#kolPaymentFilter').value, dueDayFilter = $('#kolDueDayFilter').value;
     const paymentMap = new Map(), promiseMap = new Map(), accountCounts = new Map();
     records.forEach(x => { const key = normalizeAccount(x.no_rekening); accountCounts.set(key, (accountCounts.get(key) || 0) + 1); });
     payments.forEach(p => { const x = paymentMap.get(p.anggota_id) || { total: 0, count: 0 }; x.total += Number(p.nominal || 0); x.count++; paymentMap.set(p.anggota_id, x); });
     promises.forEach(p => { if (!promiseMap.has(p.anggota_id)) promiseMap.set(p.anggota_id, p); });
     const rows = records.map(x => { const key = normalizeAccount(x.no_rekening); return { ...x, duplicate: (accountCounts.get(key) || 0) > 1, kol: classify(x.data || {}), payment: paymentMap.get(x.id) || { total: 0, count: 0 }, promise: promiseMap.get(x.id) }; })
-      .sort((a, b) => normalizeAccount(a.no_rekening).localeCompare(normalizeAccount(b.no_rekening), 'id') || String(a.nama || '').localeCompare(String(b.nama || ''), 'id'))
-      .filter(x => (filter === 'all' || String(x.kol) === filter) && (paymentFilter === 'all' || (paymentFilter === 'paid' ? x.payment.count > 0 : x.payment.count === 0)) && (!term || (x.nama + ' ' + x.no_rekening).toLocaleLowerCase('id').includes(term)));
+      .sort((a, b) => { const da = dueDay(a.data?.tanggal_jatuh_tempo) ?? 99, db = dueDay(b.data?.tanggal_jatuh_tempo) ?? 99; return da - db || normalizeAccount(a.no_rekening).localeCompare(normalizeAccount(b.no_rekening), 'id') || String(a.nama || '').localeCompare(String(b.nama || ''), 'id'); })
+      .filter(x => (filter === 'all' || String(x.kol) === filter) && (paymentFilter === 'all' || (paymentFilter === 'paid' ? x.payment.count > 0 : x.payment.count === 0)) && (dueDayFilter === 'all' || String(dueDay(x.data?.tanggal_jatuh_tempo) || '') === dueDayFilter) && (!term || (x.nama + ' ' + x.no_rekening).toLocaleLowerCase('id').includes(term)));
     $('#kolCount').textContent = rows.length.toLocaleString('id-ID') + ' anggota ditampilkan · ' + records.length.toLocaleString('id-ID') + ' anggota aktif di cabang ini.';
-    $('#kolRows').innerHTML = rows.map(x => '<tr class="' + (x.duplicate ? 'kol-duplicate' : (x.payment.count ? 'kol-paid' : '')) + '"><td class="kol-select-cell"><input type="checkbox" data-kol-select="' + esc(x.id) + '" aria-label="Pilih ' + esc(x.nama) + '" ' + (selectedIds.has(x.id) ? 'checked' : '') + '></td><td data-label="Anggota"><div class="kol-name-cell"><div class="kol-actions"><button type="button" class="kol-pay" data-kol-pay="' + esc(x.id) + '">Bayar</button><button type="button" class="kol-promise" data-kol-promise="' + esc(x.id) + '">Janji Bayar</button><button type="button" class="kol-delete" data-kol-delete="' + esc(x.id) + '">Hapus</button></div><div class="kol-name-text"><b>' + esc(x.nama) + '</b><small>' + esc(x.data?.alamat || '—') + '</small></div></div></td><td data-label="No. Rekening">' + esc(x.no_rekening) + '</td><td data-label="Tunggakan">Rp' + money(x.data?.jumlah_tunggakan) + '</td><td data-label="Kolektibilitas"><span class="kol-tag ' + (x.kol > 1 ? 'k' + x.kol : '') + '">Kol ' + x.kol + '</span></td><td data-label="Total Pembayaran"><button type="button" class="kol-history-trigger" data-kol-history="' + esc(x.id) + '" aria-label="Lihat riwayat pembayaran ' + esc(x.nama) + '">Rp' + money(x.payment.total) + ' <small>(' + x.payment.count + 'x)</small></button></td><td data-label="Janji Bayar Terakhir">' + (x.promise ? dateLabel(x.promise.tanggal_janji) : '—') + '</td></tr>').join('') || '<tr><td colspan="7">Belum ada data anggota sesuai pencarian.</td></tr>';
+    $('#kolRows').innerHTML = rows.map(x => '<tr class="' + (x.duplicate ? 'kol-duplicate' : (x.payment.count ? 'kol-paid' : '')) + '"><td class="kol-select-cell"><input type="checkbox" data-kol-select="' + esc(x.id) + '" aria-label="Pilih ' + esc(x.nama) + '" ' + (selectedIds.has(x.id) ? 'checked' : '') + '></td><td data-label="Anggota"><div class="kol-name-cell"><div class="kol-actions"><button type="button" class="kol-pay" data-kol-pay="' + esc(x.id) + '">Bayar</button><button type="button" class="kol-promise" data-kol-promise="' + esc(x.id) + '">Janji Bayar</button><button type="button" class="kol-delete" data-kol-delete="' + esc(x.id) + '">Hapus</button></div><div class="kol-name-text"><b>' + esc(x.nama) + '</b><small>' + esc(x.data?.alamat || '—') + '</small></div></div></td><td data-label="No. Rekening">' + esc(x.no_rekening) + '</td><td data-label="Jatuh Tempo">' + dateLabel(x.data?.tanggal_jatuh_tempo) + '</td><td data-label="Tunggakan">Rp' + money(x.data?.jumlah_tunggakan) + '</td><td data-label="Kolektibilitas"><span class="kol-tag ' + (x.kol > 1 ? 'k' + x.kol : '') + '">Kol ' + x.kol + '</span></td><td data-label="Total Pembayaran"><button type="button" class="kol-history-trigger" data-kol-history="' + esc(x.id) + '" aria-label="Lihat riwayat pembayaran ' + esc(x.nama) + '">Rp' + money(x.payment.total) + ' <small>(' + x.payment.count + 'x)</small></button></td><td data-label="Janji Bayar Terakhir">' + (x.promise ? dateLabel(x.promise.tanggal_janji) : '—') + '</td></tr>').join('') || '<tr><td colspan="7">Belum ada data anggota sesuai pencarian.</td></tr>';
     $('#kolRows').closest('table').classList.toggle('kol-selecting', selectionMode);
     const visibleIds = rows.map(x => x.id);
     const selectVisible = $('#kolSelectVisible');
@@ -365,7 +367,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   $('#kolConfigReset').onclick = () => { activeConfig = defaultConfig(); openConfig(); };
   $('#kolConfigSave').onclick = saveConfig;
   $('#kolConfigModal').addEventListener('click', e => { if (e.target === $('#kolConfigModal')) $('#kolConfigModal').hidden = true; });
-  $('#kolSearch').addEventListener('input', draw); $('#kolFilter').addEventListener('change', draw); $('#kolPaymentFilter').addEventListener('change', draw);
+  $('#kolSearch').addEventListener('input', draw); $('#kolFilter').addEventListener('change', draw); $('#kolPaymentFilter').addEventListener('change', draw); $('#kolDueDayFilter').addEventListener('change', draw);
   $('#kolBranch').addEventListener('change', async () => {
     setSelectionMode(false);
     active = allowed.find(b => b.id === branchId()) || active;
