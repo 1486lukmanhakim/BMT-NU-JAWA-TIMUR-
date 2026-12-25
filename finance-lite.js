@@ -421,8 +421,7 @@ export async function renderDashboard(db,root,user,branch){
   if(cachedQuota.error){$('#rhQuota').textContent='Gagal diperbarui';$('#rhQuotaInfo').textContent=cachedQuota.error.message||'Tidak dapat menghubungi Fonnte.'}
   else if(!cachedQuota.data?.ok){$('#rhQuota').textContent='Tidak tersedia';$('#rhQuotaInfo').textContent=cachedQuota.data?.message||'Fonnte belum aktif pada cabang ini.'}
   else{$('#rhQuota').textContent=formatQuota(cachedQuota.data.sisa_kuota);$('#rhQuotaInfo').textContent='Kuota cabang dari pemeriksaan sesi ini.'}
- }else if(!startupQuotaCheckStarted){startupQuotaCheckStarted=true;refreshQuota()}
- else{$('#rhQuota').textContent='Belum diperiksa';$('#rhQuotaInfo').textContent='Pemeriksaan otomatis dilakukan saat dashboard pertama kali dibuka.'}
+ }else{$('#rhQuota').textContent='Belum diperiksa';$('#rhQuotaInfo').textContent='Tekan tombol muat ulang untuk memeriksa kuota Fonnte.'}
 }
 
 export async function renderFinancing(db,root,user,branch,members,branches=[],page='jatuh_tempo'){
