@@ -31,7 +31,7 @@ Deno.serve(async (req: Request) => {
     const body=await req.json(); const action=String(body.action||"");
     if(action==="update_credentials"){
       const authorization=req.headers.get("Authorization")||"";
-      const token=authorization.replace(/^Bearer\\s+/i,"").trim();
+      const token=authorization.replace(/^Bearer\s+/i,"").trim();
       if(!token)return reply({error:"Sesi login tidak ditemukan. Silakan login kembali."},401);
       const {data:authData,error:authError}=await authClient.auth.getUser(token);
       if(authError||!authData.user)return reply({error:"Sesi login tidak valid. Silakan login kembali."},401);
@@ -40,10 +40,10 @@ Deno.serve(async (req: Request) => {
       const {data:branch,error:branchError}=await admin.from("cabang").select("id,kode,nama,aktif,auth_user_id").eq("id",account.app_metadata.cabang_id).eq("auth_user_id",account.id).maybeSingle();
       if(branchError)throw branchError;
       if(!branch||!branch.aktif)return reply({error:"Akun cabang tidak ditemukan atau tidak aktif."},403);
-      const nama=String(body.nama||"").trim().replace(/\\s+/g," ");
+      const nama=String(body.nama||"").trim().replace(/\s+/g," ");
       const pin=String(body.pin||"");
       if(nama.length<3||nama.length>80)return reply({error:"Nama cabang harus 3–80 karakter."},400);
-      if(pin&&!/^\\d{6,12}$/.test(pin))return reply({error:"PIN baru harus 6–12 digit angka."},400);
+      if(pin&&!/^\d{6,12}$/.test(pin))return reply({error:"PIN baru harus 6–12 digit angka."},400);
       const {data:duplicates,error:duplicateError}=await admin.from("cabang").select("id").ilike("nama",nama).neq("id",branch.id).limit(1);
       if(duplicateError)throw duplicateError;
       if(duplicates?.length)return reply({error:"Nama cabang tersebut sudah digunakan cabang lain."},409);
