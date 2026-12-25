@@ -182,7 +182,7 @@ export async function renderBranchSettings(db,root,user,branch){
  $('#branchCredentialsForm').onsubmit=async e=>{
   e.preventDefault();
   const btn=$('#saveBranchCredentials'),oldPin=$('#branchOldPin').value,pin=$('#branchNewPin').value,nama=$('#branchDisplayName').value.trim().replace(/\s+/g,' '),pin2=$('#branchNewPinConfirm').value;
-  if(!/^\\d{6,12}$/.test(oldPin)){await showAlert('Masukkan PIN lama yang benar (6–12 digit).',{title:'PIN Lama Diperlukan',kind:'warning'});$('#branchOldPin').focus();return}
+  if(!/^\d{6,12}$/.test(oldPin)){await showAlert('Masukkan PIN lama yang benar (6–12 digit).',{title:'PIN Lama Diperlukan',kind:'warning'});$('#branchOldPin').focus();return}
   if(nama.length<3||nama.length>80){await showAlert('Nama cabang harus 3–80 karakter.',{title:'Nama Cabang Tidak Valid',kind:'warning'});return}
   if(pin||pin2){
    if(!/^\d{6,12}$/.test(pin)){await showAlert('PIN baru harus terdiri dari 6–12 digit angka.',{title:'PIN Tidak Valid',kind:'warning'});return}
