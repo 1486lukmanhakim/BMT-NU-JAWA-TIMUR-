@@ -1,0 +1,279 @@
+import { showAlert, showConfirm } from './dialogs.js';
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = v => Number(v || 0).toLocaleString('id-ID');
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const dateLabel = v => {
+  if (!v) return '—';
+  const d = new Date(String(v).slice(0, 10) + 'T00:00:00');
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+};
+const parseMoney = v => {
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v) : 0;
+  let s = String(v ?? '').trim().replace(/Rp/gi, '').replace(/\s/g, '');
+  if (!s) return 0;
+  if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (s.includes(',')) s = s.replace(',', '.');
+  else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+};
+const monthDiff = (due, now = today()) => {
+  if (!due) return 0;
+  const a = new Date(String(due).slice(0, 10) + 'T00:00:00');
+  const b = new Date(String(now).slice(0, 10) + 'T00:00:00');
+  if (Number.isNaN(a.getTime()) || a > b) return 0;
+  let months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
+  if (b.getDate() < a.getDate()) months--;
+  return Math.max(0, months);
+};
+const classify = data => {
+  const arrears = parseMoney(data?.jumlah_tunggakan);
+  if (arrears <= 0) return 1;
+  const months = monthDiff(data?.tanggal_jatuh_tempo);
+  if (months <= 1) return 2;
+  if (months <= 3) return 3;
+  return 4;
+};
+const defaultConfig = () => ({
+  headerRow: 1, startRow: 2,
+  columns: { no_rekening: 'A', nama: 'B', alamat: 'C', nomor_hp: 'D', tanggal_jatuh_tempo: 'E', jumlah_tunggakan: 'F' }
+});
+const configFields = [
+  ['no_rekening', 'Nomor rekening'],
+  ['nama', 'Nama anggota'],
+  ['alamat', 'Alamat'],
+  ['nomor_hp', 'Nomor HP'],
+  ['tanggal_jatuh_tempo', 'Tanggal jatuh tempo'],
+  ['jumlah_tunggakan', 'Jumlah tunggakan']
+];
+const columnIndex = value => {
+  const s = String(value || '').trim().toUpperCase();
+  if (!/^[A-Z]{1,3}$/.test(s)) return -1;
+  return s.split('').reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+};
+const excelDate = (value, XLSX) => {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, '0'), String(value.getDate()).padStart(2, '0')].join('-');
+  if (typeof value === 'number') {
+    const d = XLSX.SSF.parse_date_code(value);
+    if (d) return d.y + '-' + String(d.m).padStart(2, '0') + '-' + String(d.d).padStart(2, '0');
+  }
+  const s = String(value ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);
+  return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
+};
+
+const style = `<style>
+.kol-wrap{display:grid;gap:14px}.kol-card{background:#fff;border:1px solid #e2ebe4;border-radius:15px;padding:16px;box-shadow:0 6px 20px #173b2810}
+.kol-muted{font-size:12px;color:#718178;line-height:1.5}.kol-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.kol-toolbar button{min-height:40px}
+.kol-search{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:9px;margin:12px 0}.kol-search input,.kol-search select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #dce6de;border-radius:9px;background:#fff}
+.kol-scroll{overflow:auto;border:1px solid #e5eee7;border-radius:11px}.kol-table{width:100%;min-width:850px;border-collapse:collapse}.kol-table th,.kol-table td{padding:10px 11px;border-bottom:1px solid #e8eee9;text-align:left;font-size:12px;vertical-align:middle;white-space:nowrap}.kol-table th{background:#f3f8f4;color:#496452;position:sticky;top:0}.kol-table tr.kol-paid td{background:#fff2b3!important}.kol-table tr.kol-paid:hover td{background:#ffe58a!important}
+.kol-actions{display:flex;gap:6px}.kol-actions button{min-height:34px;padding:7px 11px!important;border-radius:8px!important;font-size:11px;font-weight:750}.kol-pay{background:#e5f5e9!important;color:#17613d!important}.kol-promise{background:#fff4d9!important;color:#855514!important;border:1px solid #f0dfb8!important}
+.kol-tag{display:inline-block;border-radius:20px;padding:4px 8px;background:#edf5ef;color:#18583d;font-size:11px;font-weight:800}.kol-tag.k2{background:#fff5df;color:#8a5b0c}.kol-tag.k3{background:#ffead2;color:#99500c}.kol-tag.k4{background:#ffe7e7;color:#a33131}
+.kol-modal[hidden]{display:none!important}.kol-modal{position:fixed;z-index:12000;inset:0;background:#10251bb8;display:grid;place-items:center;padding:14px}.kol-modal-card{width:min(560px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 20px 70px #0004}.kol-modal-card h3{margin:4px 0 8px}.kol-field{display:block;margin:12px 0;font-size:12px;font-weight:750;color:#42574a}.kol-field input,.kol-field textarea{display:block;width:100%;box-sizing:border-box;padding:11px;border:1px solid #dce6de;border-radius:9px;margin-top:6px;background:#fff;font:14px Arial}.kol-field textarea{min-height:76px;resize:vertical}.kol-modal-actions{display:flex;gap:8px;margin-top:14px}.kol-modal-actions button{flex:1;min-height:42px}.kol-preview{max-height:42dvh;overflow:auto;border:1px solid #e5eee7;border-radius:10px;margin:10px 0}.kol-preview table{width:100%;border-collapse:collapse;min-width:540px}.kol-preview th,.kol-preview td{padding:8px;border-bottom:1px solid #eee;text-align:left;font-size:11px}
+.kol-config-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}@media(max-width:650px){.kol-search{grid-template-columns:1fr}.kol-toolbar{display:grid;grid-template-columns:1fr 1fr}.kol-toolbar button{width:100%}.kol-card{padding:13px}.kol-modal{padding:8px;align-items:end}.kol-modal-card{border-radius:16px 16px 0 0;max-height:92dvh;padding:15px}.kol-config-grid{grid-template-columns:1fr}.kol-modal-actions{flex-direction:column}}
+</style>`;
+
+export async function renderKolektibilitas(db, root, user, branch, branches = []) {
+  const fixedBranch = user?.app_metadata?.cabang_id || null;
+  const allowed = (branches || []).filter(b => !fixedBranch || b.id === fixedBranch);
+  let active = allowed.find(b => b.id === branch?.id) || allowed[0];
+  if (!active) {
+    root.innerHTML = style + '<section class="kol-card"><h2>Kolektibilitas</h2><p class="kol-muted">Cabang tidak tersedia untuk akun ini.</p></section>';
+    return;
+  }
+  root.innerHTML = style + `
+  <div class="kol-wrap">
+    <section class="kol-card">
+      <div class="eyebrow">PENGENDALIAN ANGGOTA</div><h2>Kolektibilitas</h2>
+      <p class="kol-muted">Pencatatan kolektibilitas anggota per cabang. Menu ini tidak menjalankan pengingat, cron, atau pengiriman WhatsApp.</p>
+      <label class="kol-field">Cabang aktif<select id="kolBranch">${allowed.map(b => '<option value="' + esc(b.id) + '">' + esc(b.nama) + ' (' + esc(b.kode) + ')</option>').join('')}</select></label>
+      <div class="kol-toolbar">
+        <button type="button" id="kolAdd">＋ Tambah Data</button>
+        <button type="button" class="secondary" id="kolReplace">↻ Ganti Data</button>
+        <button type="button" class="secondary" id="kolConfig">⚙ Konfigurasi Excel</button>
+        <input type="file" id="kolFile" accept=".xls,.xlsx,.xlsm" hidden>
+      </div>
+      <p class="kol-muted" id="kolStatus" role="status">Konfigurasi impor disimpan terpisah untuk setiap cabang.</p>
+      <div class="kol-search">
+        <input id="kolSearch" type="search" placeholder="Cari nama atau nomor rekening…">
+        <select id="kolFilter"><option value="all">Semua kolektibilitas</option><option value="1">Kol 1</option><option value="2">Kol 2</option><option value="3">Kol 3</option><option value="4">Kol 4</option></select>
+      </div>
+      <p class="kol-muted" id="kolCount">Memuat data anggota…</p>
+      <div class="kol-scroll"><table class="kol-table"><thead><tr><th>Nama Anggota</th><th>No. Rekening</th><th>Jumlah Tunggakan</th><th>Kolektibilitas</th><th>Total Pembayaran</th><th>Janji Bayar Terakhir</th><th>Aksi</th></tr></thead><tbody id="kolRows"><tr><td colspan="7">Memuat data…</td></tr></tbody></table></div>
+    </section>
+  </div>
+  <div class="kol-modal" id="kolActionModal" hidden role="dialog" aria-modal="true">
+    <section class="kol-modal-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="eyebrow">CATAT AKTIVITAS ANGGOTA</div><h3 id="kolActionTitle">Anggota</h3></div><button type="button" class="secondary" id="kolActionClose">✕</button></div><p class="kol-muted" id="kolActionInfo"></p>
+      <div id="kolPaymentForm" hidden><label class="kol-field">Nominal pembayaran<input id="kolAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="Contoh: 500.000"></label><label class="kol-field">Catatan<textarea id="kolPaymentNote" placeholder="Catatan pembayaran (opsional)"></textarea></label><div class="kol-modal-actions"><button type="button" id="kolPaymentSave">Simpan Pembayaran</button><button type="button" class="secondary" id="kolPaymentCancel">Batal</button></div></div>
+      <div id="kolPromiseForm" hidden><label class="kol-field">Tanggal janji bayar<input id="kolPromiseDate" type="date" min="${today()}"></label><label class="kol-field">Catatan<textarea id="kolPromiseNote" placeholder="Catatan janji bayar (opsional)"></textarea></label><div class="kol-modal-actions"><button type="button" id="kolPromiseSave">Simpan Janji Bayar</button><button type="button" class="secondary" id="kolPromiseCancel">Batal</button></div></div>
+    </section>
+  </div>
+  <div class="kol-modal" id="kolConfigModal" hidden role="dialog" aria-modal="true"><section class="kol-modal-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="eyebrow">PENGATURAN IMPOR EXCEL</div><h3>Konfigurasi baris dan kolom</h3></div><button type="button" class="secondary" id="kolConfigClose">✕</button></div><div class="kol-config-grid"><label class="kol-field">Baris judul kolom<input id="kolHeaderRow" type="number" min="1"></label><label class="kol-field">Baris awal data<input id="kolStartRow" type="number" min="1"></label></div><div class="kol-config-grid" id="kolConfigFields"></div><p class="kol-muted" id="kolConfigStatus"></p><div class="kol-modal-actions"><button type="button" id="kolConfigSave">Simpan Konfigurasi</button><button type="button" class="secondary" id="kolConfigReset">Kembalikan Default</button></div></section></div>
+  <div class="kol-modal" id="kolPreviewModal" hidden role="dialog" aria-modal="true"><section class="kol-modal-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="eyebrow">PEMERIKSAAN IMPOR</div><h3>Pratinjau Excel</h3></div><button type="button" class="secondary" id="kolPreviewClose">✕</button></div><p class="kol-muted" id="kolPreviewInfo"></p><div class="kol-preview"><table><thead><tr><th>Nama</th><th>No. Rekening</th><th>Jatuh Tempo</th><th>Tunggakan</th></tr></thead><tbody id="kolPreviewRows"></tbody></table></div><div class="kol-modal-actions"><button type="button" id="kolImportConfirm">Simpan Data</button><button type="button" class="secondary" id="kolImportCancel">Batal</button></div></section></div>`;
+
+  const $ = s => root.querySelector(s);
+  const branchSelect = $('#kolBranch');
+  branchSelect.value = active.id;
+  const status = (message, error = false) => { $('#kolStatus').textContent = message; $('#kolStatus').style.color = error ? '#a33131' : '#718178'; };
+  let records = [], payments = [], promises = [], activeConfig = defaultConfig(), pendingImport = null, importMode = 'add', activeMember = null;
+  const branchId = () => branchSelect.value;
+  const memberLabel = id => records.find(x => x.id === id)?.nama || 'Anggota';
+  const loadConfig = async () => {
+    const { data, error } = await db.from('kolektibilitas_konfigurasi').select('konfigurasi').eq('cabang_id', branchId()).maybeSingle();
+    if (error) throw error;
+    activeConfig = data?.konfigurasi || defaultConfig();
+  };
+  const saveConfig = async () => {
+    try {
+      const headerRow = Number($('#kolHeaderRow').value), startRow = Number($('#kolStartRow').value), columns = {};
+      root.querySelectorAll('[data-kol-col]').forEach(el => { if (el.value.trim()) columns[el.dataset.kolCol] = el.value.trim().toUpperCase(); });
+      if (!Number.isInteger(headerRow) || headerRow < 1 || !Number.isInteger(startRow) || startRow <= headerRow) throw new Error('Baris awal data harus setelah baris judul.');
+      for (const [key, col] of Object.entries(columns)) if (columnIndex(col) < 0) throw new Error('Kolom ' + key + ' tidak valid. Gunakan huruf seperti A, B, AA.');
+      if (!columns.no_rekening || !columns.nama) throw new Error('Kolom Nomor rekening dan Nama anggota wajib diisi.');
+      const config = { headerRow, startRow, columns };
+      const { error } = await db.from('kolektibilitas_konfigurasi').upsert({ cabang_id: branchId(), owner_id: user.id, konfigurasi: config, updated_at: new Date().toISOString() }, { onConflict: 'cabang_id' });
+      if (error) throw error;
+      activeConfig = config; $('#kolConfigModal').hidden = true; status('Konfigurasi Excel berhasil disimpan untuk cabang ini.');
+    } catch (error) { $('#kolConfigStatus').textContent = error.message; }
+  };
+  const openConfig = () => {
+    $('#kolHeaderRow').value = activeConfig.headerRow || 1; $('#kolStartRow').value = activeConfig.startRow || 2;
+    $('#kolConfigFields').innerHTML = configFields.map(([key, label]) => '<label class="kol-field">' + esc(label) + '<input data-kol-col="' + key + '" maxlength="3" placeholder="Contoh: A" value="' + esc(activeConfig.columns?.[key] || '') + '"></label>').join('');
+    $('#kolConfigStatus').textContent = ''; $('#kolConfigModal').hidden = false;
+  };
+  const loadData = async () => {
+    const id = branchId();
+    const [a, p, j] = await Promise.all([
+      db.from('kolektibilitas_anggota').select('*').eq('cabang_id', id).eq('aktif', true).order('nama'),
+      db.from('kolektibilitas_pembayaran').select('anggota_id,nominal,tanggal_bayar,catatan').eq('cabang_id', id).order('tanggal_bayar', { ascending: false }),
+      db.from('kolektibilitas_janji_bayar').select('anggota_id,tanggal_janji,catatan,created_at').eq('cabang_id', id).order('created_at', { ascending: false })
+    ]);
+    if (a.error) throw a.error; if (p.error) throw p.error; if (j.error) throw j.error;
+    records = a.data || []; payments = p.data || []; promises = j.data || [];
+    draw();
+  };
+  const draw = () => {
+    const term = $('#kolSearch').value.trim().toLocaleLowerCase('id'), filter = $('#kolFilter').value;
+    const paymentMap = new Map(), promiseMap = new Map();
+    payments.forEach(p => { const x = paymentMap.get(p.anggota_id) || { total: 0, count: 0 }; x.total += Number(p.nominal || 0); x.count++; paymentMap.set(p.anggota_id, x); });
+    promises.forEach(p => { if (!promiseMap.has(p.anggota_id)) promiseMap.set(p.anggota_id, p); });
+    const rows = records.map(x => ({ ...x, kol: classify(x.data || {}), payment: paymentMap.get(x.id) || { total: 0, count: 0 }, promise: promiseMap.get(x.id) })).filter(x => (filter === 'all' || String(x.kol) === filter) && (!term || (x.nama + ' ' + x.no_rekening).toLocaleLowerCase('id').includes(term)));
+    $('#kolCount').textContent = rows.length.toLocaleString('id-ID') + ' anggota ditampilkan · ' + records.length.toLocaleString('id-ID') + ' anggota aktif di cabang ini.';
+    $('#kolRows').innerHTML = rows.map(x => '<tr class="' + (x.payment.count ? 'kol-paid' : '') + '"><td><b>' + esc(x.nama) + '</b><small style="display:block;color:#718178;margin-top:4px">' + esc(x.data?.alamat || '—') + '</small></td><td>' + esc(x.no_rekening) + '</td><td>Rp' + money(x.data?.jumlah_tunggakan) + '</td><td><span class="kol-tag ' + (x.kol > 1 ? 'k' + x.kol : '') + '">Kol ' + x.kol + '</span></td><td>Rp' + money(x.payment.total) + ' <small>(' + x.payment.count + 'x)</small></td><td>' + (x.promise ? dateLabel(x.promise.tanggal_janji) : '—') + '</td><td><div class="kol-actions"><button type="button" class="kol-pay" data-kol-pay="' + esc(x.id) + '">Bayar</button><button type="button" class="kol-promise" data-kol-promise="' + esc(x.id) + '">Janji Bayar</button></div></td></tr>').join('') || '<tr><td colspan="7">Belum ada data anggota sesuai pencarian.</td></tr>';
+  };
+  const actionModal = $('#kolActionModal');
+  const openAction = (id, mode) => {
+    activeMember = records.find(x => x.id === id); if (!activeMember) return;
+    $('#kolActionTitle').textContent = activeMember.nama; $('#kolActionInfo').textContent = 'No. rekening: ' + activeMember.no_rekening + ' · Tunggakan: Rp' + money(activeMember.data?.jumlah_tunggakan);
+    $('#kolPaymentForm').hidden = mode !== 'pay'; $('#kolPromiseForm').hidden = mode !== 'promise';
+    if (mode === 'pay') { $('#kolAmount').value = ''; $('#kolPaymentNote').value = ''; }
+    else { $('#kolPromiseDate').value = ''; $('#kolPromiseNote').value = ''; }
+    actionModal.hidden = false;
+  };
+  const closeAction = () => { actionModal.hidden = true; activeMember = null; };
+  $('#kolActionClose').onclick = closeAction; $('#kolPaymentCancel').onclick = closeAction; $('#kolPromiseCancel').onclick = closeAction;
+  actionModal.addEventListener('click', e => { if (e.target === actionModal) closeAction(); });
+  $('#kolAmount').addEventListener('input', e => { const digits = e.target.value.replace(/\D/g, ''); e.target.value = digits ? Number(digits).toLocaleString('id-ID') : ''; });
+  $('#kolPaymentSave').onclick = async () => {
+    if (!activeMember) return;
+    const nominal = Number($('#kolAmount').value.replace(/\D/g, ''));
+    if (!Number.isSafeInteger(nominal) || nominal <= 0) { await showAlert('Masukkan nominal pembayaran lebih dari nol.', { title: 'Nominal Belum Benar', kind: 'warning' }); return; }
+    const btn = $('#kolPaymentSave'); btn.disabled = true;
+    const { error } = await db.from('kolektibilitas_pembayaran').insert({ anggota_id: activeMember.id, cabang_id: branchId(), owner_id: user.id, nominal, catatan: $('#kolPaymentNote').value.trim(), tanggal_bayar: today() });
+    btn.disabled = false;
+    if (error) { await showAlert('Pembayaran gagal disimpan: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); return; }
+    closeAction(); await loadData(); await showAlert('Pembayaran berhasil dicatat. Baris anggota sekarang ditandai kuning.', { title: 'Pembayaran Tersimpan', kind: 'success' });
+  };
+  $('#kolPromiseSave').onclick = async () => {
+    if (!activeMember) return;
+    const tanggal = $('#kolPromiseDate').value;
+    if (!tanggal) { await showAlert('Pilih tanggal janji bayar terlebih dahulu.', { title: 'Tanggal Belum Dipilih', kind: 'warning' }); return; }
+    const btn = $('#kolPromiseSave'); btn.disabled = true;
+    const { error } = await db.from('kolektibilitas_janji_bayar').insert({ anggota_id: activeMember.id, cabang_id: branchId(), owner_id: user.id, tanggal_janji: tanggal, catatan: $('#kolPromiseNote').value.trim() });
+    btn.disabled = false;
+    if (error) { await showAlert('Janji bayar gagal disimpan: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); return; }
+    closeAction(); await loadData(); await showAlert('Janji bayar berhasil dicatat. Tidak ada pengingat otomatis yang dibuat.', { title: 'Janji Bayar Tersimpan', kind: 'success' });
+  };
+  $('#kolRows').addEventListener('click', e => {
+    const pay = e.target.closest('[data-kol-pay]'), promise = e.target.closest('[data-kol-promise]');
+    if (pay) openAction(pay.dataset.kolPay, 'pay');
+    if (promise) openAction(promise.dataset.kolPromise, 'promise');
+  });
+  $('#kolConfig').onclick = openConfig; $('#kolConfigClose').onclick = () => $('#kolConfigModal').hidden = true;
+  $('#kolConfigReset').onclick = () => { activeConfig = defaultConfig(); openConfig(); };
+  $('#kolConfigSave').onclick = saveConfig;
+  $('#kolConfigModal').addEventListener('click', e => { if (e.target === $('#kolConfigModal')) $('#kolConfigModal').hidden = true; });
+  $('#kolSearch').addEventListener('input', draw); $('#kolFilter').addEventListener('change', draw);
+  $('#kolBranch').addEventListener('change', async () => {
+    active = allowed.find(b => b.id === branchId()) || active;
+    try { status('Memuat data cabang…'); await loadConfig(); await loadData(); status('Data cabang ' + active.nama + ' berhasil dimuat.'); }
+    catch (error) { status('Gagal memuat data cabang: ' + error.message, true); }
+  });
+
+  const parseFile = async file => {
+    const mod = await import('https://esm.sh/xlsx@0.18.5?bundle'), XLSX = mod.default || mod;
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true, raw: true });
+    const ws = wb.Sheets[wb.SheetNames[0]]; if (!ws) throw new Error('Lembar Excel tidak ditemukan.');
+    const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    const cfg = activeConfig || defaultConfig(), start = Math.max(0, Number(cfg.startRow || 2) - 1), map = cfg.columns || {};
+    const out = [], seen = new Set();
+    for (let i = start; i < matrix.length; i++) {
+      const row = matrix[i]; if (!row || row.every(v => String(v ?? '').trim() === '')) continue;
+      const d = {}; for (const [key, col] of Object.entries(map)) { const ix = columnIndex(col); if (ix >= 0) d[key] = row[ix] ?? ''; }
+      d.no_rekening = String(d.no_rekening ?? '').trim(); d.nama = String(d.nama ?? '').trim();
+      if (!d.no_rekening || !d.nama) continue;
+      if (seen.has(d.no_rekening)) throw new Error('Nomor rekening duplikat pada file Excel: ' + d.no_rekening);
+      seen.add(d.no_rekening);
+      d.alamat = String(d.alamat ?? '').trim(); d.nomor_hp = String(d.nomor_hp ?? '').trim();
+      d.tanggal_jatuh_tempo = excelDate(d.tanggal_jatuh_tempo, XLSX);
+      d.jumlah_tunggakan = parseMoney(d.jumlah_tunggakan);
+      out.push(d);
+    }
+    if (!out.length) throw new Error('Tidak ditemukan data anggota. Periksa konfigurasi kolom Excel.');
+    return out;
+  };
+  const fileInput = $('#kolFile');
+  const openImport = mode => { importMode = mode; fileInput.value = ''; fileInput.click(); };
+  $('#kolAdd').onclick = () => openImport('add'); $('#kolReplace').onclick = async () => {
+    if (!await showConfirm('Ganti Data akan menandai data anggota lama pada cabang ini sebagai tidak aktif, lalu mengaktifkan data dari file baru. Riwayat pembayaran dan janji bayar tetap disimpan.', { title: 'Konfirmasi Ganti Data', okText: 'Pilih Excel' })) return;
+    openImport('replace');
+  };
+  fileInput.onchange = async () => {
+    const file = fileInput.files?.[0]; if (!file) return;
+    try {
+      status('Membaca dan memeriksa file Excel…');
+      pendingImport = await parseFile(file);
+      $('#kolPreviewInfo').textContent = pendingImport.length.toLocaleString('id-ID') + ' anggota ditemukan. Mode: ' + (importMode === 'replace' ? 'Ganti Data' : 'Tambah Data') + '. Data dipisahkan berdasarkan cabang aktif.';
+      $('#kolPreviewRows').innerHTML = pendingImport.slice(0, 100).map(x => '<tr><td>' + esc(x.nama) + '</td><td>' + esc(x.no_rekening) + '</td><td>' + dateLabel(x.tanggal_jatuh_tempo) + '</td><td>Rp' + money(x.jumlah_tunggakan) + '</td></tr>').join('');
+      $('#kolPreviewModal').hidden = false; status('Periksa pratinjau sebelum menyimpan.');
+    } catch (error) { status('File Excel gagal diproses: ' + error.message, true); await showAlert('File Excel gagal diproses: ' + error.message, { title: 'Impor Excel Gagal', kind: 'error' }); }
+  };
+  const closePreview = () => { $('#kolPreviewModal').hidden = true; pendingImport = null; };
+  $('#kolPreviewClose').onclick = closePreview; $('#kolImportCancel').onclick = closePreview;
+  $('#kolPreviewModal').addEventListener('click', e => { if (e.target === $('#kolPreviewModal')) closePreview(); });
+  $('#kolImportConfirm').onclick = async () => {
+    if (!pendingImport?.length) return;
+    const btn = $('#kolImportConfirm'); btn.disabled = true; btn.textContent = 'Menyimpan…';
+    try {
+      const id = branchId();
+      if (importMode === 'replace') {
+        const { error } = await db.from('kolektibilitas_anggota').update({ aktif: false, updated_at: new Date().toISOString() }).eq('cabang_id', id);
+        if (error) throw error;
+      }
+      const payload = pendingImport.map(d => ({ cabang_id: id, owner_id: user.id, no_rekening: d.no_rekening, nama: d.nama, data: d, kolektibilitas: classify(d), aktif: true, updated_at: new Date().toISOString() }));
+      for (let i = 0; i < payload.length; i += 200) {
+        const { error } = await db.from('kolektibilitas_anggota').upsert(payload.slice(i, i + 200), { onConflict: 'cabang_id,no_rekening' });
+        if (error) throw error;
+      }
+      closePreview(); await loadData();
+      status(payload.length.toLocaleString('id-ID') + ' data anggota berhasil disimpan pada cabang ini.');
+      await showAlert('Impor Kolektibilitas berhasil. Riwayat pembayaran dan janji bayar yang sudah ada tetap dipertahankan.', { title: 'Impor Berhasil', kind: 'success' });
+    } catch (error) { status('Gagal menyimpan data Excel: ' + error.message, true); await showAlert('Gagal menyimpan data Excel: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); }
+    finally { btn.disabled = false; btn.textContent = 'Simpan Data'; }
+  };
+
+  try { await loadConfig(); await loadData(); status('Data Kolektibilitas cabang ' + active.nama + ' berhasil dimuat.'); }
+  catch (error) { status('Gagal memuat Kolektibilitas: ' + error.message, true); $('#kolRows').innerHTML = '<tr><td colspan="7">Data tidak dapat dimuat. ' + esc(error.message) + '</td></tr>'; }
+}
