@@ -210,7 +210,12 @@ export async function renderBranchSettings(db,root,user,branch){
    const status=await loadDeviceStatus();
    if(status==='active'||status==='failed'||status==='not_configured'||attempts>=30){
     btn.disabled=false;btn.textContent='↻ Perbarui Perangkat WhatsApp';
-    if(attempts>=30&&status!=='active'&&status!=='failed')state.textContent='Masih diproses. Tekan Periksa / buat URL atau muat ulang beberapa saat lagi untuk melihat status terbaru.';
+    if(status==='active'){
+     state.textContent='Perangkat aktif · webhook status terpasang';
+     await showAlert('Nomor perangkat WhatsApp berhasil diperbarui dan webhook status sudah aktif.',{title:'Pembaruan Berhasil',kind:'success'});
+    }else if(attempts>=30&&status!=='failed'){
+     state.textContent='Masih diproses. Muat ulang beberapa saat lagi untuk melihat status terbaru.';
+    }
     return;
    }
    window.setTimeout(poll,2500);
