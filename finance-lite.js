@@ -242,12 +242,12 @@ export async function renderDashboard(db,root,user,branch){
    <p class="reminder-home-muted" id="rhFoot">Memuat ringkasan…</p>
   </section>
  </div>
- <div class="rh-modal" id="rhGroupModal" hidden><div class="rh-modal-card rh-modal-card-wide"><button type="button" class="secondary" id="rhGroupClose" style="float:right">✕ Tutup</button><h3 id="rhGroupTitle">Data Kelompok</h3><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Aksi</th><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Bayar</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr></thead><tbody id="rhGroupRows"></tbody></table></div></div></div>
+ <div class="rh-modal" id="rhGroupModal" hidden><div class="rh-modal-card rh-modal-card-wide"><button type="button" class="secondary" id="rhGroupClose" style="float:right">✕ Tutup</button><h3 id="rhGroupTitle">Data Kelompok</h3><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Bayar</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr></thead><tbody id="rhGroupRows"></tbody></table></div></div></div>
  <div class="rh-action-modal" id="rhActionModal" hidden><div class="rh-action-card"><div class="rh-action-close"><button type="button" class="secondary" id="rhActionClose">✕ Tutup</button></div><div class="eyebrow">AKSI ANGGOTA</div><h3 id="rhActionName" style="margin:7px 0 2px"></h3><p class="reminder-home-muted" id="rhActionInfo"></p><div class="rh-action-grid" id="rhActionButtons"></div></div></div>
  <div class="rh-modal" id="rhPromiseModal" hidden><div class="rh-modal-card"><h3>Catat Janji Bayar</h3><p id="rhPromiseName" class="reminder-home-muted"></p><label class="excel-field">Tanggal janji bayar<input id="rhPromiseDate" type="date"></label><div class="rh-modal-actions"><button type="button" id="rhPromiseSave">Simpan Janji</button><button type="button" id="rhPromiseCancel">Batal</button></div></div></div>`;
  enableMouseDragScroll(root);
  const $=s=>root.querySelector(s),body=$('#rhRows'),groupBody=$('#rhGroupRows');
- if(!branchId){body.innerHTML='<tr><td colspan="8">Cabang aktif belum dipilih.</td></tr>';return}
+ if(!branchId){body.innerHTML='<tr><td colspan="7">Cabang aktif belum dipilih.</td></tr>';return}
  let promiseTarget=null,quotaBusy=false,dashboardRows=[],paymentMap=new Map();
  const formatQuota=v=>{if(v===null||v===undefined||v==='')return 'Belum tersedia';const n=Number(v);return Number.isFinite(n)?n.toLocaleString('id-ID'):String(v)};
  async function refreshQuota(){
