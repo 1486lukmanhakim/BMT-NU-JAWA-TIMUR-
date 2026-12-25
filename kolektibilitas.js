@@ -70,7 +70,16 @@ const style = `<style>
 .kol-modal[hidden]{display:none!important}.kol-modal{position:fixed;z-index:12000;inset:0;background:#10251bb8;display:grid;place-items:center;padding:14px}.kol-modal-card{width:min(560px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 20px 70px #0004}.kol-modal-card h3{margin:4px 0 8px}.kol-field{display:block;margin:12px 0;font-size:12px;font-weight:750;color:#42574a}.kol-field input,.kol-field textarea{display:block;width:100%;box-sizing:border-box;padding:11px;border:1px solid #dce6de;border-radius:9px;margin-top:6px;background:#fff;font:14px Arial}.kol-field textarea{min-height:76px;resize:vertical}.kol-modal-actions{display:flex;gap:8px;margin-top:14px}.kol-modal-actions button{flex:1;min-height:42px}.kol-preview{max-height:42dvh;overflow:auto;border:1px solid #e5eee7;border-radius:10px;margin:10px 0}.kol-preview table{width:100%;border-collapse:collapse;min-width:540px}.kol-preview th,.kol-preview td{padding:8px;border-bottom:1px solid #eee;text-align:left;font-size:11px}
 .kol-config-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}@media(max-width:760px){
 .kol-search{grid-template-columns:1fr}.kol-toolbar{display:grid;grid-template-columns:1fr 1fr}.kol-toolbar button{width:100%}
-.kol-card{padding:13px}.kol-modal{padding:8px;align-items:end}.kol-modal-card{border-radius:16px 16px 0 0;max-height:92dvh;padding:15px}.kol-config-grid{grid-template-columns:1fr}.kol-modal-actions{flex-direction:column}
+.kol-card{padding:13px}
+.kol-modal{padding:12px;align-items:center;justify-items:center;overflow-y:auto}
+.kol-modal-card{box-sizing:border-box;width:min(560px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);margin:auto;border-radius:18px;padding:16px;overflow-y:auto;overscroll-behavior:contain}
+.kol-config-grid{grid-template-columns:1fr}
+.kol-modal-card h3{font-size:20px;line-height:1.25}
+.kol-field{margin:9px 0;font-size:13px}
+.kol-field input,.kol-field textarea{padding:10px;font-size:14px}
+.kol-field textarea{min-height:64px}
+.kol-modal-actions{flex-direction:row;gap:8px;margin-top:12px}
+.kol-modal-actions button{min-height:44px;padding:10px 8px;font-size:13px}
 .kol-scroll{overflow:visible;border:0}
 .kol-table{display:block;width:100%;min-width:0;border-collapse:separate}
 .kol-table thead{display:none}
