@@ -64,7 +64,7 @@ const style = `<style>
 .kol-wrap{display:grid;gap:14px}.kol-card{background:#fff;border:1px solid #e2ebe4;border-radius:15px;padding:16px;box-shadow:0 6px 20px #173b2810}
 .kol-muted{font-size:12px;color:#718178;line-height:1.5}.kol-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.kol-toolbar button{min-height:40px}
 .kol-search{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:9px;margin:12px 0}.kol-search input,.kol-search select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #dce6de;border-radius:9px;background:#fff}
-.kol-scroll{overflow:auto;border:1px solid #e5eee7;border-radius:11px}.kol-table{width:100%;min-width:850px;border-collapse:collapse}.kol-table th,.kol-table td{padding:10px 11px;border-bottom:1px solid #e8eee9;text-align:left;font-size:12px;vertical-align:middle;white-space:nowrap}.kol-table th{background:#f3f8f4;color:#496452;position:sticky;top:0}.kol-table tr.kol-paid td{background:#fff2b3!important}.kol-table tr.kol-paid:hover td{background:#ffe58a!important}
+.kol-scroll{overflow:auto;border:1px solid #e5eee7;border-radius:11px}.kol-table{width:100%;min-width:850px;border-collapse:collapse}.kol-table th,.kol-table td{padding:10px 11px;border-bottom:1px solid #e8eee9;text-align:left;font-size:12px;vertical-align:middle;white-space:nowrap}.kol-table th{background:#f3f8f4;color:#496452;position:sticky;top:0}.kol-table tr.kol-paid td{background:#fff2b3!important}.kol-table tr.kol-paid:hover td{background:#ffe58a!important}.kol-table tr.kol-duplicate td{background:#ffd29a!important}.kol-table tr.kol-duplicate:hover td{background:#ffc477!important}
 .kol-actions{display:flex;gap:6px}.kol-actions button{min-height:34px;padding:7px 11px!important;border-radius:8px!important;font-size:11px;font-weight:750}.kol-pay{background:#e5f5e9!important;color:#17613d!important}.kol-promise{background:#fff4d9!important;color:#855514!important;border:1px solid #f0dfb8!important}
 .kol-tag{display:inline-block;border-radius:20px;padding:4px 8px;background:#edf5ef;color:#18583d;font-size:11px;font-weight:800}.kol-tag.k2{background:#fff5df;color:#8a5b0c}.kol-tag.k3{background:#ffead2;color:#99500c}.kol-tag.k4{background:#ffe7e7;color:#a33131}
 .kol-modal[hidden]{display:none!important}.kol-modal{position:fixed;z-index:12000;inset:0;background:#10251bb8;display:grid;place-items:center;padding:14px}.kol-modal-card{width:min(560px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 20px 70px #0004}.kol-modal-card h3{margin:4px 0 8px}.kol-field{display:block;margin:12px 0;font-size:12px;font-weight:750;color:#42574a}.kol-field input,.kol-field textarea{display:block;width:100%;box-sizing:border-box;padding:11px;border:1px solid #dce6de;border-radius:9px;margin-top:6px;background:#fff;font:14px Arial}.kol-field textarea{min-height:76px;resize:vertical}.kol-modal-actions{display:flex;gap:8px;margin-top:14px}.kol-modal-actions button{flex:1;min-height:42px}.kol-preview{max-height:42dvh;overflow:auto;border:1px solid #e5eee7;border-radius:10px;margin:10px 0}.kol-preview table{width:100%;border-collapse:collapse;min-width:540px}.kol-preview th,.kol-preview td{padding:8px;border-bottom:1px solid #eee;text-align:left;font-size:11px}
@@ -152,12 +152,15 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   };
   const draw = () => {
     const term = $('#kolSearch').value.trim().toLocaleLowerCase('id'), filter = $('#kolFilter').value;
-    const paymentMap = new Map(), promiseMap = new Map();
+    const paymentMap = new Map(), promiseMap = new Map(), accountCounts = new Map();
+    records.forEach(x => { const key = normalizeAccount(x.no_rekening); accountCounts.set(key, (accountCounts.get(key) || 0) + 1); });
     payments.forEach(p => { const x = paymentMap.get(p.anggota_id) || { total: 0, count: 0 }; x.total += Number(p.nominal || 0); x.count++; paymentMap.set(p.anggota_id, x); });
     promises.forEach(p => { if (!promiseMap.has(p.anggota_id)) promiseMap.set(p.anggota_id, p); });
-    const rows = records.map(x => ({ ...x, kol: classify(x.data || {}), payment: paymentMap.get(x.id) || { total: 0, count: 0 }, promise: promiseMap.get(x.id) })).filter(x => (filter === 'all' || String(x.kol) === filter) && (!term || (x.nama + ' ' + x.no_rekening).toLocaleLowerCase('id').includes(term)));
+    const rows = records.map(x => { const key = normalizeAccount(x.no_rekening); return { ...x, duplicate: (accountCounts.get(key) || 0) > 1, kol: classify(x.data || {}), payment: paymentMap.get(x.id) || { total: 0, count: 0 }, promise: promiseMap.get(x.id) }; })
+      .sort((a, b) => normalizeAccount(a.no_rekening).localeCompare(normalizeAccount(b.no_rekening), 'id') || String(a.nama || '').localeCompare(String(b.nama || ''), 'id'))
+      .filter(x => (filter === 'all' || String(x.kol) === filter) && (!term || (x.nama + ' ' + x.no_rekening).toLocaleLowerCase('id').includes(term)));
     $('#kolCount').textContent = rows.length.toLocaleString('id-ID') + ' anggota ditampilkan · ' + records.length.toLocaleString('id-ID') + ' anggota aktif di cabang ini.';
-    $('#kolRows').innerHTML = rows.map(x => '<tr class="' + (x.payment.count ? 'kol-paid' : '') + '"><td><b>' + esc(x.nama) + '</b><small style="display:block;color:#718178;margin-top:4px">' + esc(x.data?.alamat || '—') + '</small></td><td>' + esc(x.no_rekening) + '</td><td>Rp' + money(x.data?.jumlah_tunggakan) + '</td><td><span class="kol-tag ' + (x.kol > 1 ? 'k' + x.kol : '') + '">Kol ' + x.kol + '</span></td><td>Rp' + money(x.payment.total) + ' <small>(' + x.payment.count + 'x)</small></td><td>' + (x.promise ? dateLabel(x.promise.tanggal_janji) : '—') + '</td><td><div class="kol-actions"><button type="button" class="kol-pay" data-kol-pay="' + esc(x.id) + '">Bayar</button><button type="button" class="kol-promise" data-kol-promise="' + esc(x.id) + '">Janji Bayar</button></div></td></tr>').join('') || '<tr><td colspan="7">Belum ada data anggota sesuai pencarian.</td></tr>';
+    $('#kolRows').innerHTML = rows.map(x => '<tr class="' + (x.duplicate ? 'kol-duplicate' : (x.payment.count ? 'kol-paid' : '')) + '"><td><b>' + esc(x.nama) + '</b><small style="display:block;color:#718178;margin-top:4px">' + esc(x.data?.alamat || '—') + '</small></td><td>' + esc(x.no_rekening) + '</td><td>Rp' + money(x.data?.jumlah_tunggakan) + '</td><td><span class="kol-tag ' + (x.kol > 1 ? 'k' + x.kol : '') + '">Kol ' + x.kol + '</span></td><td>Rp' + money(x.payment.total) + ' <small>(' + x.payment.count + 'x)</small></td><td>' + (x.promise ? dateLabel(x.promise.tanggal_janji) : '—') + '</td><td><div class="kol-actions"><button type="button" class="kol-pay" data-kol-pay="' + esc(x.id) + '">Bayar</button><button type="button" class="kol-promise" data-kol-promise="' + esc(x.id) + '">Janji Bayar</button></div></td></tr>').join('') || '<tr><td colspan="7">Belum ada data anggota sesuai pencarian.</td></tr>';
   };
   const actionModal = $('#kolActionModal');
   const openAction = (id, mode) => {
@@ -216,7 +219,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     // raw:false membaca nilai sesuai format tampilan Excel, termasuk nol di depan pada format angka.
     const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
     const cfg = activeConfig || defaultConfig(), start = Math.max(0, Number(cfg.startRow || 2) - 1), map = cfg.columns || {};
-    const out = [], seen = new Map(), duplicates = [];
+    const out = [];
     for (let i = start; i < matrix.length; i++) {
       const row = matrix[i]; if (!row || row.every(v => String(v ?? '').trim() === '')) continue;
       const d = {}; for (const [key, col] of Object.entries(map)) { const ix = columnIndex(col); if (ix >= 0) d[key] = row[ix] ?? ''; }
@@ -224,8 +227,6 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       if (!d.no_rekening || !d.nama) continue;
       const accountKey = normalizeAccount(d.no_rekening);
       if (!accountKey) throw new Error('Nomor rekening tidak valid pada baris ' + (i + 1) + '.');
-      if (seen.has(accountKey)) duplicates.push(d.no_rekening + ' (baris ' + (seen.get(accountKey) + 1) + ' dan ' + (i + 1) + ')');
-      else seen.set(accountKey, i);
       d.alamat = String(d.alamat ?? '').trim(); d.nomor_hp = String(d.nomor_hp ?? '').trim();
       d.tanggal_jatuh_tempo = excelDate(d.tanggal_jatuh_tempo, XLSX);
       d.jumlah_tunggakan = parseMoney(d.jumlah_tunggakan);
@@ -233,15 +234,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       out.push(d);
     }
     if (!out.length) throw new Error('Tidak ditemukan data anggota. Periksa konfigurasi kolom Excel.');
-    if (duplicates.length) throw new Error('Nomor rekening duplikat ditemukan di dalam file Excel:\\n' + duplicates.slice(0, 20).join('\\n') + (duplicates.length > 20 ? '\\nDan ' + (duplicates.length - 20) + ' duplikat lainnya.' : ''));
-    // Pada mode Tambah Data, periksa juga nomor rekening yang sudah tersimpan di cabang ini.
-    if (importMode === 'add') {
-      const { data: existing, error } = await db.from('kolektibilitas_anggota').select('no_rekening').eq('cabang_id', branchId());
-      if (error) throw error;
-      const existingMap = new Map((existing || []).map(x => [normalizeAccount(x.no_rekening), x.no_rekening]));
-      const alreadySaved = out.filter(x => existingMap.has(normalizeAccount(x.no_rekening))).map(x => x.no_rekening);
-      if (alreadySaved.length) throw new Error('Nomor rekening berikut sudah terdaftar pada cabang ini dan tidak bisa ditambahkan ulang:\\n' + [...new Set(alreadySaved)].slice(0, 20).join(', ') + (alreadySaved.length > 20 ? ', dan ' + (alreadySaved.length - 20) + ' lainnya.' : ''));
-    }
+    // Nomor rekening duplikat sengaja tetap diterima; daftar akan mengelompokkan dan menandainya oranye.
     return out;
   };
   const fileInput = $('#kolFile');
@@ -274,7 +267,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       }
       const payload = pendingImport.map(d => ({ cabang_id: id, owner_id: user.id, no_rekening: d.no_rekening, nama: d.nama, data: d, kolektibilitas: classify(d), aktif: true, updated_at: new Date().toISOString() }));
       for (let i = 0; i < payload.length; i += 200) {
-        const { error } = await db.from('kolektibilitas_anggota').upsert(payload.slice(i, i + 200), { onConflict: 'cabang_id,no_rekening' });
+        const { error } = await db.from('kolektibilitas_anggota').insert(payload.slice(i, i + 200));
         if (error) throw error;
       }
       closePreview(); await loadData();
