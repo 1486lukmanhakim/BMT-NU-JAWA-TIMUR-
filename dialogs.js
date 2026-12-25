@@ -46,7 +46,7 @@ function whatsappMarkup(value){
  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  return escape(value).replace(/\*([^*\n]+)\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/~([^~\n]+)~/g,'<del>$1</del>').replace(/\x60([^\x60\n]+)\x60/g,'<code>$1</code>').replace(/\n/g,'<br>');
 }
-export function showWhatsAppPreview({name='Anggota',phone='',message='',sendable=false,title='Pratinjau WhatsApp'}={}){
+export function showWhatsAppPreview({name='Anggota',phone='',message='',sendable=false,status='pending',title='Pratinjau WhatsApp'}={}){
  return new Promise(resolve=>{
   const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:13000;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.58);opacity:0;transition:opacity .12s ease;box-sizing:border-box';
   const card=document.createElement('section');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label',title);card.style.cssText='width:min(430px,100%);height:min(760px,calc(100dvh - 24px));max-height:calc(100dvh - 24px);display:flex;flex-direction:column;overflow:hidden;border-radius:18px;background:#efeae2;box-shadow:0 24px 80px rgba(0,0,0,.35);font-family:Arial,Helvetica,sans-serif;color:#111b21;transform:translateY(5px);transition:transform .12s ease';
@@ -56,7 +56,7 @@ export function showWhatsAppPreview({name='Anggota',phone='',message='',sendable
   const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Tutup');close.style.cssText='width:38px;height:38px;border:0;background:transparent;color:#fff;font-size:29px;line-height:1;cursor:pointer';header.append(avatar,identity,close);
   const chat=document.createElement('div');chat.style.cssText='flex:1;min-height:0;overflow:auto;padding:22px 13px 18px;background:#efeae2;overscroll-behavior:contain';const date=document.createElement('div');date.textContent='PESAN';date.style.cssText='width:max-content;margin:0 auto 14px;padding:6px 10px;border-radius:7px;background:#fff;color:#54656d;font-size:10px;font-weight:700;letter-spacing:.5px;box-shadow:0 1px 1px #0001';
   const bubble=document.createElement('div');bubble.style.cssText='position:relative;width:fit-content;max-width:94%;margin:0 auto 0 0;padding:9px 10px 7px;border-radius:0 9px 9px 9px;background:#fff;color:#111b21;box-shadow:0 1px 1px rgba(0,0,0,.12);font-size:14px;line-height:1.48;overflow-wrap:anywhere';const content=document.createElement('div');content.innerHTML=whatsappMarkup(message);content.style.cssText='white-space:normal;overflow-wrap:anywhere';const meta=document.createElement('div');
-  const statusKey=String(arguments[0]?.status||'pending').toLowerCase();
+  const statusKey=String(status||'pending').toLowerCase();
   const statusMap={
    dibaca:{label:'Dibaca',ticks:'✓✓',color:'#53bdeb'},
    sampai:{label:'Diterima',ticks:'✓✓',color:'#86969d'},
