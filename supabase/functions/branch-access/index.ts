@@ -40,12 +40,13 @@ Deno.serve(async (req: Request) => {
       const {data:branch,error:branchError}=await admin.from("cabang").select("id,kode,nama,aktif,auth_user_id").eq("id",account.app_metadata.cabang_id).eq("auth_user_id",account.id).maybeSingle();
       if(branchError)throw branchError;
       if(!branch||!branch.aktif)return reply({error:"Akun cabang tidak ditemukan atau tidak aktif."},403);
-      const {error:oldPinError}=await authClient.auth.signInWithPassword({email:syntheticEmail(branch.kode),password:oldPin});
-      if(oldPinError)return reply({error:"PIN lama salah. Perubahan tidak disimpan."},401);
+      const oldPin=String(body.old_pin||"");
+      if(!/^\d{6,12}$/.test(oldPin))return reply({error:"Masukkan PIN lama yang benar (6–12 digit)."},400);
       const nama=String(body.nama||"").trim().replace(/\s+/g," ");
       const pin=String(body.pin||"");
-      const oldPin=String(body.old_pin||"");
-      if(!/^\\d{6,12}$/.test(oldPin))return reply({error:"Masukkan PIN lama yang benar (6–12 digit)."},400);
+      const verifyClient=createClient(URL,ANON,{auth:{persistSession:false,autoRefreshToken:false}});
+      const {error:oldPinError}=await verifyClient.auth.signInWithPassword({email:syntheticEmail(branch.kode),password:oldPin});
+      if(oldPinError)return reply({error:"PIN lama salah. Perubahan tidak disimpan."},401);
       if(nama.length<3||nama.length>80)return reply({error:"Nama cabang harus 3–80 karakter."},400);
       if(pin&&!/^\d{6,12}$/.test(pin))return reply({error:"PIN baru harus 6–12 digit angka."},400);
       const {data:duplicates,error:duplicateError}=await admin.from("cabang").select("id").ilike("nama",nama).neq("id",branch.id).limit(1);
