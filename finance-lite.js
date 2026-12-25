@@ -274,23 +274,29 @@ export async function renderDashboard(db,root,user,branch){
    const isDate=(x,date)=>dueDay(x)===String(date).slice(8,10);
   const productOf=x=>{const p=x?.data?._produk||'lainnya';return p==='lainnya'?'personal':p};
   const productLabel=p=>p==='personal'?'PERSONAL':p==='lasisma'?'LASISMA':'MGB';
+  const isPaid=x=>paymentMap.get(paymentKey(branchId,productOf(x),x.kategori,x.data))?.status==='sudah_bayar';
+  const statusMatch=x=>$('#rhPaymentStatus').value==='all'||($('#rhPaymentStatus').value==='sudah_bayar'?isPaid(x):!isPaid(x));
+  const dateValue=()=>$('#rhDate').value;
+  const allDashboardRows=()=>[...jatuhRows.map(x=>({...x,kategori:'jatuh_tempo'})),...tunggakanRows.map(x=>({...x,kategori:'tunggakan'}))];
+  const renderRows=rows=>rows.map(x=>{
+   const h=lastReminder.get(x.id),st=h?.status||'belum',label=st==='dibaca'?'✓✓ Dibaca':st==='sampai'?'✓✓ Diterima':st==='terkirim'?'✓ Terkirim':st==='gagal'?'Gagal':st==='pending'?'Menunggu':'Belum diingatkan';
+   const color=st==='dibaca'?'#1677df':st==='sampai'||st==='terkirim'?'#66736c':st==='gagal'?'#b42318':'#68796f';
+   const paid=isPaid(x),last=h?.sent_at||h?.created_at,rawPhone=String(x.data?.nomor_hp||'').replace(/\\D/g,''),wa=rawPhone?(rawPhone.startsWith('0')?'62'+rawPhone.slice(1):rawPhone.startsWith('62')?rawPhone:'62'+rawPhone):'';
+   return '<tr class="'+(paid?'rh-paid-row':'')+'"><td><div class="rh-actions"><button type="button" class="rh-action rh-send" data-rh-send="'+esc(x.id)+'" '+(paid?'disabled title="Sudah bayar"':'')+'>Ingatkan</button><button type="button" class="rh-action rh-promise" data-rh-promise="'+esc(x.id)+'" '+(paid?'disabled title="Sudah bayar"':'')+'>Janji Bayar</button>'+(wa?'<a class="rh-action rh-contact" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">Hubungi</a>':'<span class="reminder-home-muted">Nomor kosong</span>')+'<button type="button" class="rh-action rh-paid" data-rh-paid="'+esc(x.id)+'">'+(paid?'Batalkan Sudah Bayar':'Sudah Bayar')+'</button></div></td><td><b>'+esc(x.kind||((x.kategori==='tunggakan'?'Tunggakan ':'Jatuh Tempo ')+productLabel(productOf(x))))+'</b></td><td><b>'+esc(x.data?.nama||'—')+'</b></td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td><td><b style="color:'+(paid?'#18733b':'#68796f')+'">'+(paid?'Sudah Bayar':'Belum Bayar')+'</b></td><td><b style="color:'+color+'">'+label+'</b>'+(st==='gagal'&&h?.failed_reason?'<small style="display:block;color:#b42318">'+esc(h.failed_reason)+'</small>':'')+'</td><td>'+esc(last?new Date(last).toLocaleString('id-ID'):'—')+'</td></tr>';
+  }).join('')||'<tr><td colspan="8">Tidak ada data untuk tanggal dan kelompok yang dipilih.</td></tr>';
+  const getGroupRows=key=>{const parts=key.split(':'),p=parts[0],k=parts[1];return allDashboardRows().filter(x=>productOf(x)===p&&x.kategori===k&&isDate(x,dateValue())&&statusMatch(x)).map(x=>({...x,kind:(k==='tunggakan'?'Tunggakan ':'Jatuh Tempo ')+productLabel(p)}));};
   const render=()=>{
-   const date=$('#rhDate').value,product=$('#rhProduct').value;
-   if(!date){body.innerHTML='<tr><td colspan="7">Silakan pilih tanggal.</td></tr>';return}
+   const date=dateValue(),product=$('#rhProduct').value;
+   if(!date){body.innerHTML='<tr><td colspan="8">Silakan pilih tanggal.</td></tr>';return}
    const selected=p=>product==='all'||product===p;
-   const jatuh=jatuhRows.filter(x=>selected(productOf(x))&&isDate(x,date));
-   const tunggakan=tunggakanRows.filter(x=>selected(productOf(x))&&isDate(x,date));
+   const jatuh=jatuhRows.filter(x=>selected(productOf(x))&&isDate(x,date)).map(x=>({...x,kategori:'jatuh_tempo'})).filter(statusMatch);
+   const tunggakan=tunggakanRows.filter(x=>selected(productOf(x))&&isDate(x,date)).map(x=>({...x,kategori:'tunggakan'})).filter(statusMatch);
    const count=(rows,p)=>rows.filter(x=>productOf(x)===p).length;
    $('#rhJatuh').textContent=count(jatuh,'personal').toLocaleString('id-ID');$('#rhTunggakan').textContent=count(tunggakan,'personal').toLocaleString('id-ID');$('#rhLasismaJatuh').textContent=count(jatuh,'lasisma').toLocaleString('id-ID');$('#rhLasismaTunggakan').textContent=count(tunggakan,'lasisma').toLocaleString('id-ID');$('#rhMgb').textContent=count(jatuh,'mgb').toLocaleString('id-ID');
    $('#rhJatuhCard').hidden=!selected('personal');$('#rhTunggakanCard').hidden=!selected('personal');$('#rhLasismaJatuhCard').hidden=!selected('lasisma');$('#rhLasismaTunggakanCard').hidden=!selected('lasisma');$('#rhMgbCard').hidden=!selected('mgb');
-   const detail=sortByDay([...jatuh.map(x=>({id:x.id,kind:'Jatuh Tempo '+productLabel(productOf(x)),kategori:'jatuh_tempo',data:x.data})),...tunggakan.map(x=>({id:x.id,kind:'Tunggakan '+productLabel(productOf(x)),kategori:'tunggakan',data:x.data}))],x=>x.data?.tanggal_jatuh_tempo);
-   body.innerHTML=detail.map(x=>{
-    const h=lastReminder.get(x.id),st=h?.status||'belum',label=st==='dibaca'?'✓✓ Dibaca':st==='sampai'?'✓✓ Diterima':st==='terkirim'?'✓ Terkirim':st==='gagal'?'Gagal':st==='pending'?'Menunggu':'Belum diingatkan';
-    const color=st==='dibaca'?'#1677df':st==='sampai'||st==='terkirim'?'#66736c':st==='gagal'?'#b42318':'#68796f';
-    const last=h?.sent_at||h?.created_at,phone=String(x.data?.nomor_hp||'').replace(/\D/g,'');
-    const wa=phone?(phone.startsWith('0')?'62'+phone.slice(1):phone.startsWith('62')?phone:'62'+phone):'';
-    return '<tr><td><div class="rh-actions"><button type="button" class="rh-action rh-send" data-rh-send="'+esc(x.id)+'">Ingatkan</button><button type="button" class="rh-action rh-promise" data-rh-promise="'+esc(x.id)+'">Janji Bayar</button>'+(wa?'<a class="rh-action rh-contact" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">Hubungi</a>':'<span class="reminder-home-muted">Nomor kosong</span>')+'</div></td><td><b>'+esc(x.kind)+'</b></td><td>'+esc(x.data?.nama||'—')+'</td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td><td><b style="color:'+color+'">'+label+'</b>'+(st==='gagal'&&h?.failed_reason?'<small style="display:block;color:#b42318">'+esc(h.failed_reason)+'</small>':'')+'</td><td>'+esc(last?new Date(last).toLocaleString('id-ID'):'—')+'</td></tr>';
-   }).join('')||'<tr><td colspan="7">Tidak ada data untuk tanggal dan kelompok yang dipilih.</td></tr>';
+   const detail=sortByDay([...jatuh.map(x=>({...x,kind:'Jatuh Tempo '+productLabel(productOf(x))})),...tunggakan.map(x=>({...x,kind:'Tunggakan '+productLabel(productOf(x))}))],x=>x.data?.tanggal_jatuh_tempo);
+   dashboardRows=allDashboardRows();
+   body.innerHTML=renderRows(detail);
    const groupName=product==='all'?'PERSONAL, LASISMA, dan MGB':product.toUpperCase();
    $('#rhListTitle').textContent='Daftar '+groupName+' · '+dateId(date);
    $('#rhFoot').textContent='Total '+detail.length.toLocaleString('id-ID')+' data · '+groupName+' · '+dateId(date)+'. Semua aksi dan data dibatasi pada cabang '+(branch?.nama||'aktif')+'.';
