@@ -208,20 +208,24 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     catch (error) { status('Gagal memuat data cabang: ' + error.message, true); }
   });
 
+  const normalizeAccount = value => String(value ?? '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const parseFile = async file => {
     const mod = await import('https://esm.sh/xlsx@0.18.5?bundle'), XLSX = mod.default || mod;
-    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true, raw: true });
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true, raw: false });
     const ws = wb.Sheets[wb.SheetNames[0]]; if (!ws) throw new Error('Lembar Excel tidak ditemukan.');
-    const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    // raw:false membaca nilai sesuai format tampilan Excel, termasuk nol di depan pada format angka.
+    const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
     const cfg = activeConfig || defaultConfig(), start = Math.max(0, Number(cfg.startRow || 2) - 1), map = cfg.columns || {};
-    const out = [], seen = new Set();
+    const out = [], seen = new Map(), duplicates = [];
     for (let i = start; i < matrix.length; i++) {
       const row = matrix[i]; if (!row || row.every(v => String(v ?? '').trim() === '')) continue;
       const d = {}; for (const [key, col] of Object.entries(map)) { const ix = columnIndex(col); if (ix >= 0) d[key] = row[ix] ?? ''; }
       d.no_rekening = String(d.no_rekening ?? '').trim(); d.nama = String(d.nama ?? '').trim();
       if (!d.no_rekening || !d.nama) continue;
-      if (seen.has(d.no_rekening)) throw new Error('Nomor rekening duplikat pada file Excel: ' + d.no_rekening);
-      seen.add(d.no_rekening);
+      const accountKey = normalizeAccount(d.no_rekening);
+      if (!accountKey) throw new Error('Nomor rekening tidak valid pada baris ' + (i + 1) + '.');
+      if (seen.has(accountKey)) duplicates.push(d.no_rekening + ' (baris ' + (seen.get(accountKey) + 1) + ' dan ' + (i + 1) + ')');
+      else seen.set(accountKey, i);
       d.alamat = String(d.alamat ?? '').trim(); d.nomor_hp = String(d.nomor_hp ?? '').trim();
       d.tanggal_jatuh_tempo = excelDate(d.tanggal_jatuh_tempo, XLSX);
       d.jumlah_tunggakan = parseMoney(d.jumlah_tunggakan);
@@ -229,6 +233,15 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       out.push(d);
     }
     if (!out.length) throw new Error('Tidak ditemukan data anggota. Periksa konfigurasi kolom Excel.');
+    if (duplicates.length) throw new Error('Nomor rekening duplikat ditemukan di dalam file Excel:\\n' + duplicates.slice(0, 20).join('\\n') + (duplicates.length > 20 ? '\\nDan ' + (duplicates.length - 20) + ' duplikat lainnya.' : ''));
+    // Pada mode Tambah Data, periksa juga nomor rekening yang sudah tersimpan di cabang ini.
+    if (importMode === 'add') {
+      const { data: existing, error } = await db.from('kolektibilitas_anggota').select('no_rekening').eq('cabang_id', branchId());
+      if (error) throw error;
+      const existingMap = new Map((existing || []).map(x => [normalizeAccount(x.no_rekening), x.no_rekening]));
+      const alreadySaved = out.filter(x => existingMap.has(normalizeAccount(x.no_rekening))).map(x => x.no_rekening);
+      if (alreadySaved.length) throw new Error('Nomor rekening berikut sudah terdaftar pada cabang ini dan tidak bisa ditambahkan ulang:\\n' + [...new Set(alreadySaved)].slice(0, 20).join(', ') + (alreadySaved.length > 20 ? ', dan ' + (alreadySaved.length - 20) + ' lainnya.' : ''));
+    }
     return out;
   };
   const fileInput = $('#kolFile');
