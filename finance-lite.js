@@ -50,10 +50,9 @@ async function changeMemberPhone(db,branchId,row){
  return true;
 }
 
-// Cache kuota hanya berlaku selama sesi halaman. Pemeriksaan otomatis cukup sekali
-// saat dashboard pertama kali dibuka; pembukaan menu lain tidak memanggil Fonnte.
+// Cache kuota hanya berlaku selama sesi halaman. Pemeriksaan Fonnte dilakukan
+// secara manual melalui tombol muat ulang, bukan saat halaman/menu dibuka.
 const fonnteQuotaCache = new Map();
-let startupQuotaCheckStarted = false;
 
 async function buildReminderPreview(db,branchId,userId,row){
  const data=row?.data||{},product=data._produk||'lainnya',kategori=row.kategori||'jatuh_tempo';
