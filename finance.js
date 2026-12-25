@@ -190,22 +190,17 @@ export async function renderBranchSettings(db,root,user,branch){
   btn.disabled=true;btn.textContent='Menyimpan…';
   try{
    if(String(branch.id)!==String(user?.app_metadata?.cabang_id||''))throw new Error('PIN dan nama login hanya dapat diubah untuk cabang dari akun yang sedang masuk.');
-   const {data:branchNames,error:branchNamesError}=await db.from('cabang').select('id,nama').neq('id',branch.id);
-   if(branchNamesError)throw branchNamesError;
-   if((branchNames||[]).some(item=>String(item.nama||'').trim().toLocaleLowerCase('id-ID')===nama.toLocaleLowerCase('id-ID')))throw new Error('Nama cabang tersebut sudah digunakan cabang lain.');
-   const previousName=branch.nama;
-   const {error:nameError}=await db.from('cabang').update({nama}).eq('id',branch.id);
-   if(nameError)throw nameError;
-   if(pin){
-    const {error:pinError}=await db.auth.updateUser({password:pin});
-    if(pinError){
-     if(nama!==previousName)await db.from('cabang').update({nama:previousName}).eq('id',branch.id);
-     throw pinError;
-    }
-   }
-   branch.nama=nama;
-   $('#branchDisplayName').value=nama;
-   const selectedBranchOption=document.querySelector('#settingsbranch option:checked');if(selectedBranchOption)selectedBranchOption.textContent=nama+' ('+branch.kode+')';
+   const {data:sessionData,error:sessionError}=await db.auth.getSession();
+   if(sessionError||!sessionData?.session?.access_token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');
+   const response=await fetch('https://vfmblvkfentvokqlnhgh.supabase.co/functions/v1/branch-access',{
+    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+sessionData.session.access_token},
+    body:JSON.stringify({action:'update_credentials',nama,pin})
+   });
+   const result=await response.json();
+   if(!response.ok)throw new Error(result.error||'Pengaturan cabang gagal disimpan.');
+   branch.nama=result.branch.nama;
+   $('#branchDisplayName').value=branch.nama;
+   const selectedBranchOption=document.querySelector('#settingsbranch option:checked');if(selectedBranchOption)selectedBranchOption.textContent=branch.nama+' ('+branch.kode+')';
    $('#branchNewPin').value='';$('#branchNewPinConfirm').value='';
    await showAlert(result.message||'Nama cabang dan PIN berhasil diperbarui.',{title:'Pengaturan Berhasil Disimpan',kind:'success'});
   }catch(error){
