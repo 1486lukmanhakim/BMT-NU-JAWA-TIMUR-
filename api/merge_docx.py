@@ -125,7 +125,7 @@ for _prefix, _uri in (
 ):
     ET.register_namespace(_prefix, _uri)
 
-PAPER_TWIPS = {"A4": (11906, 16838), "F4": (12189, 18709), "Letter": (12240, 15840)}
+PAPER_TWIPS = {"LEGAL": (12240, 20160), "A4": (11906, 16838), "F4": (12189, 18709), "Letter": (12240, 15840)}
 
 
 def _qn(namespace, local):
@@ -251,6 +251,30 @@ def _set_compatibility_mode(raw, word_version):
 
 
 def scale_docx_to_paper(raw, paper):
+    # Legal 8.5 x 14 in: change page dimensions only; preserve all content at 100%.
+    if paper == "LEGAL":
+        source = zipfile.ZipFile(io.BytesIO(raw), "r")
+        try:
+            output = io.BytesIO()
+            with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target:
+                for item in source.infolist():
+                    data = source.read(item.filename)
+                    if item.filename == "word/document.xml":
+                        root = ET.fromstring(data)
+                        sections = root.findall(".//w:sectPr", NS)
+                        if not sections:
+                            raise ValueError("Template tidak memiliki pengaturan halaman (sectPr).")
+                        for section in sections:
+                            size = section.find("w:pgSz", NS)
+                            if size is None:
+                                size = ET.SubElement(section, _qn(W_NS, "pgSz"))
+                            size.set(_qn(W_NS, "w"), str(PAPER_TWIPS["LEGAL"][0]))
+                            size.set(_qn(W_NS, "h"), str(PAPER_TWIPS["LEGAL"][1]))
+                        data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+                    target.writestr(item, data)
+            return output.getvalue()
+        finally:
+            source.close()
     if paper == "template":
         return raw
     if paper not in PAPER_TWIPS:
@@ -378,10 +402,10 @@ class handler(BaseHTTPRequestHandler):
                 return self.fail(413, "Ukuran paket dokumen terlalu besar. Coba kurangi jumlah dokumen.")
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
             documents = payload.get("documents", [])
-            paper = payload.get("paper", "template")
+            paper = payload.get("paper", "LEGAL")
             word_version = payload.get("word_version", "modern")
             single = payload.get("single", False) is True
-            if paper not in ("template", "A4", "F4", "Letter"):
+            if paper not in ("template", "LEGAL", "A4", "F4", "Letter"):
                 return self.fail(400, "Pilihan ukuran kertas tidak valid.")
             if word_version not in ("modern", "2007"):
                 return self.fail(400, "Pilihan kompatibilitas Word tidak valid.")
