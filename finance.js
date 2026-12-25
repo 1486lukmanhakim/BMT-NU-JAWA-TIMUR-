@@ -4,7 +4,7 @@ const rupiah = n => 'Rp' + new Intl.NumberFormat('id-ID').format(Number(n || 0))
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dayNumber = v => { const s=String(v??'').slice(0,10); const m=s.match(/^\d{4}-\d{2}-(\d{2})$/); if(m)return Number(m[1]); const d=new Date(v); return Number.isNaN(d.getTime())?99:d.getDate(); };
 const sortByDay = (rows,getDate) => [...(rows||[])].sort((a,b)=>dayNumber(getDate(a))-dayNumber(getDate(b)));
-const dateId = v => { if(!v)return '-'; const raw=String(v).trim(); const d=/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?new Date(raw+'T00:00:00'):new Date(raw); return Number.isNaN(d.getTime())?'-':d.toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}); };
+const dateId = v => { if(!v)return '-'; const raw=String(v).trim(); const d=/^\d{4}-\d{2}-\d{2}$/.test(raw)?new Date(raw+'T00:00:00'):new Date(raw); return Number.isNaN(d.getTime())?'-':d.toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}); };
 const style = `<style>
 .finance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
 .finance-stat{background:#fff;border:1px solid #e2ebe4;border-radius:15px;padding:18px}
@@ -182,21 +182,26 @@ export async function renderBranchSettings(db,root,user,branch){
   const btn=$('#saveBranchCredentials'),nama=$('#branchDisplayName').value.trim().replace(/\s+/g,' '),pin=$('#branchNewPin').value,pin2=$('#branchNewPinConfirm').value;
   if(nama.length<3||nama.length>80){await showAlert('Nama cabang harus 3–80 karakter.',{title:'Nama Cabang Tidak Valid',kind:'warning'});return}
   if(pin||pin2){
-   if(!/^\\d{6,12}$/.test(pin)){await showAlert('PIN baru harus terdiri dari 6–12 digit angka.',{title:'PIN Tidak Valid',kind:'warning'});return}
+   if(!/^\d{6,12}$/.test(pin)){await showAlert('PIN baru harus terdiri dari 6–12 digit angka.',{title:'PIN Tidak Valid',kind:'warning'});return}
    if(pin!==pin2){await showAlert('Ulangi PIN baru harus sama.',{title:'Konfirmasi PIN Tidak Cocok',kind:'warning'});return}
   }
   btn.disabled=true;btn.textContent='Menyimpan…';
   try{
-   const {data:sessionData,error:sessionError}=await db.auth.getSession();
-   if(sessionError||!sessionData?.session?.access_token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');
-   const response=await fetch('https://vfmblvkfentvokqlnhgh.supabase.co/functions/v1/branch-access',{
-    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+sessionData.session.access_token},
-    body:JSON.stringify({action:'update_credentials',nama,pin})
-   });
-   const result=await response.json();
-   if(!response.ok)throw new Error(result.error||'Pengaturan cabang gagal disimpan.');
-   branch.nama=result.branch.nama;
-   $('#branchDisplayName').value=result.branch.nama;
+   const {data:branchNames,error:branchNamesError}=await db.from('cabang').select('id,nama').neq('id',branch.id);
+   if(branchNamesError)throw branchNamesError;
+   if((branchNames||[]).some(item=>String(item.nama||'').trim().toLocaleLowerCase('id-ID')===nama.toLocaleLowerCase('id-ID')))throw new Error('Nama cabang tersebut sudah digunakan cabang lain.');
+   const previousName=branch.nama;
+   const {error:nameError}=await db.from('cabang').update({nama}).eq('id',branch.id);
+   if(nameError)throw nameError;
+   if(pin){
+    const {error:pinError}=await db.auth.updateUser({password:pin});
+    if(pinError){
+     if(nama!==previousName)await db.from('cabang').update({nama:previousName}).eq('id',branch.id);
+     throw pinError;
+    }
+   }
+   branch.nama=nama;
+   $('#branchDisplayName').value=nama;
    $('#branchNewPin').value='';$('#branchNewPinConfirm').value='';
    await showAlert(result.message||'Nama cabang dan PIN berhasil diperbarui.',{title:'Pengaturan Berhasil Disimpan',kind:'success'});
   }catch(error){
