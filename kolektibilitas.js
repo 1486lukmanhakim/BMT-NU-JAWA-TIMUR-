@@ -62,7 +62,7 @@ const excelDate = (value, XLSX) => {
 
 const style = `<style>
 .kol-wrap{display:grid;gap:14px}.kol-card{background:#fff;border:1px solid #e2ebe4;border-radius:15px;padding:16px;box-shadow:0 6px 20px #173b2810}
-.kol-muted{font-size:12px;color:#718178;line-height:1.5}.kol-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.kol-toolbar button{min-height:40px}.kol-bulk-delete{background:#ffebeb!important;color:#a32626!important;border:1px solid #f4caca!important}.kol-select-cell{text-align:center!important;width:38px}.kol-select-cell input{width:17px;height:17px;accent-color:#b42318;cursor:pointer}
+.kol-muted{font-size:12px;color:#718178;line-height:1.5}.kol-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.kol-toolbar button{min-height:40px}.kol-bulk-delete{background:#ffebeb!important;color:#a32626!important;border:1px solid #f4caca!important}.kol-select-cell{text-align:center!important;width:38px}.kol-table .kol-select-cell{display:none}.kol-table.kol-selecting .kol-select-cell{display:table-cell}.kol-select-cell input{width:17px;height:17px;accent-color:#b42318;cursor:pointer}
 .kol-search{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:9px;margin:12px 0}.kol-search input,.kol-search select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #dce6de;border-radius:9px;background:#fff}
 .kol-scroll{overflow:auto;border:1px solid #e5eee7;border-radius:11px}.kol-table{width:100%;min-width:850px;border-collapse:collapse}.kol-table th,.kol-table td{padding:10px 11px;border-bottom:1px solid #e8eee9;text-align:left;font-size:12px;vertical-align:middle;white-space:nowrap}.kol-table th{background:#f3f8f4;color:#496452;position:sticky;top:0}.kol-table tr.kol-paid td{background:#fff2b3!important}.kol-table tr.kol-paid:hover td{background:#ffe58a!important}.kol-table tr.kol-duplicate td{background:#ffd29a!important}.kol-table tr.kol-duplicate:hover td{background:#ffc477!important}
 .kol-actions{display:flex;gap:5px;flex-wrap:nowrap;flex:0 0 auto}.kol-actions button{min-height:32px;padding:6px 9px!important;border-radius:8px!important;font-size:11px;font-weight:750}.kol-delete{background:#ffebeb!important;color:#a32626!important;border:1px solid #f4caca!important}.kol-name-cell{display:flex;align-items:center;gap:10px;min-width:310px}.kol-name-text{min-width:0}.kol-name-text b{display:block;white-space:normal}.kol-name-text small{display:block;color:#718178;margin-top:4px;white-space:normal}.kol-pay{background:#e5f5e9!important;color:#17613d!important}.kol-promise{background:#fff4d9!important;color:#855514!important;border:1px solid #f0dfb8!important}
@@ -89,7 +89,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
         <button type="button" id="kolAdd">＋ Tambah Data</button>
         <button type="button" class="secondary" id="kolReplace">↻ Ganti Data</button>
         <button type="button" class="secondary" id="kolConfig">⚙ Konfigurasi Excel</button>
-        <button type="button" class="kol-bulk-delete" id="kolBulkDelete" disabled>Hapus Data Terpilih (0)</button>
+        <button type="button" class="kol-bulk-delete" id="kolBulkDelete">Hapus Data Masal</button><button type="button" class="secondary" id="kolCancelSelect" hidden>Batal</button>
         <input type="file" id="kolFile" accept=".xls,.xlsx,.xlsm" hidden>
       </div>
       <p class="kol-muted" id="kolStatus" role="status">Konfigurasi impor disimpan terpisah untuk setiap cabang.</p>
@@ -116,6 +116,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   const status = (message, error = false) => { $('#kolStatus').textContent = message; $('#kolStatus').style.color = error ? '#a33131' : '#718178'; };
   let records = [], payments = [], promises = [], activeConfig = defaultConfig(), pendingImport = null, importMode = 'add', activeMember = null;
   const selectedIds = new Set();
+  let selectionMode = false;
   const branchId = () => branchSelect.value;
   const memberLabel = id => records.find(x => x.id === id)?.nama || 'Anggota';
   const loadConfig = async () => {
@@ -175,13 +176,16 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       .filter(x => (filter === 'all' || String(x.kol) === filter) && (!term || (x.nama + ' ' + x.no_rekening).toLocaleLowerCase('id').includes(term)));
     $('#kolCount').textContent = rows.length.toLocaleString('id-ID') + ' anggota ditampilkan · ' + records.length.toLocaleString('id-ID') + ' anggota aktif di cabang ini.';
     $('#kolRows').innerHTML = rows.map(x => '<tr class="' + (x.duplicate ? 'kol-duplicate' : (x.payment.count ? 'kol-paid' : '')) + '"><td class="kol-select-cell"><input type="checkbox" data-kol-select="' + esc(x.id) + '" aria-label="Pilih ' + esc(x.nama) + '" ' + (selectedIds.has(x.id) ? 'checked' : '') + '></td><td><div class="kol-name-cell"><div class="kol-actions"><button type="button" class="kol-pay" data-kol-pay="' + esc(x.id) + '">Bayar</button><button type="button" class="kol-promise" data-kol-promise="' + esc(x.id) + '">Janji Bayar</button><button type="button" class="kol-delete" data-kol-delete="' + esc(x.id) + '">Hapus</button></div><div class="kol-name-text"><b>' + esc(x.nama) + '</b><small>' + esc(x.data?.alamat || '—') + '</small></div></div></td><td>' + esc(x.no_rekening) + '</td><td>Rp' + money(x.data?.jumlah_tunggakan) + '</td><td><span class="kol-tag ' + (x.kol > 1 ? 'k' + x.kol : '') + '">Kol ' + x.kol + '</span></td><td>Rp' + money(x.payment.total) + ' <small>(' + x.payment.count + 'x)</small></td><td>' + (x.promise ? dateLabel(x.promise.tanggal_janji) : '—') + '</td></tr>').join('') || '<tr><td colspan="7">Belum ada data anggota sesuai pencarian.</td></tr>';
+    $('#kolRows').closest('table').classList.toggle('kol-selecting', selectionMode);
     const visibleIds = rows.map(x => x.id);
     const selectVisible = $('#kolSelectVisible');
     selectVisible.checked = visibleIds.length > 0 && visibleIds.every(id => selectedIds.has(id));
     selectVisible.indeterminate = visibleIds.some(id => selectedIds.has(id)) && !selectVisible.checked;
     const bulkButton = $('#kolBulkDelete');
-    bulkButton.textContent = 'Hapus Data Terpilih (' + selectedIds.size.toLocaleString('id-ID') + ')';
-    bulkButton.disabled = selectedIds.size === 0;
+    bulkButton.textContent = selectionMode ? 'Hapus Terpilih (' + selectedIds.size.toLocaleString('id-ID') + ')' : 'Hapus Data Masal';
+    bulkButton.disabled = selectionMode && selectedIds.size === 0;
+    $('#kolCancelSelect').hidden = !selectionMode;
+    selectVisible.disabled = !selectionMode;
   };
   const actionModal = $('#kolActionModal');
   const openAction = (id, mode) => {
@@ -216,22 +220,15 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     if (error) { await showAlert('Janji bayar gagal disimpan: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); return; }
     closeAction(); await loadData(); await showAlert('Janji bayar berhasil dicatat. Tidak ada pengingat otomatis yang dibuat.', { title: 'Janji Bayar Tersimpan', kind: 'success' });
   };
-  $('#kolSelectVisible').addEventListener('change', e => {
-    const term = $('#kolSearch').value.trim().toLocaleLowerCase('id'), filter = $('#kolFilter').value;
-    records.filter(x => (filter === 'all' || String(classify(x.data || {})) === filter) && (!term || (x.nama + ' ' + x.no_rekening).toLocaleLowerCase('id').includes(term)))
-      .forEach(x => e.target.checked ? selectedIds.add(x.id) : selectedIds.delete(x.id));
+  const setSelectionMode = enabled => {
+    selectionMode = enabled;
+    selectedIds.clear();
     draw();
-  });
-  $('#kolRows').addEventListener('change', e => {
-    const checkbox = e.target.closest('[data-kol-select]');
-    if (!checkbox) return;
-    if (checkbox.checked) selectedIds.add(checkbox.dataset.kolSelect);
-    else selectedIds.delete(checkbox.dataset.kolSelect);
-    draw();
-  });
+  };
   $('#kolBulkDelete').onclick = async () => {
+    if (!selectionMode) { setSelectionMode(true); return; }
     const ids = [...selectedIds].filter(id => records.some(x => x.id === id));
-    if (!ids.length) { selectedIds.clear(); draw(); return; }
+    if (!ids.length) return;
     if (!await showConfirm('Anda akan menghapus ' + ids.length.toLocaleString('id-ID') + ' anggota terpilih beserta seluruh riwayat pembayaran dan janji bayarnya. Data yang dihapus tidak dapat dipulihkan. Lanjutkan?', { title: 'Hapus Data Kolektibilitas Masal', okText: 'Ya, Hapus Semua', kind: 'danger' })) return;
     const btn = $('#kolBulkDelete'); btn.disabled = true; btn.textContent = 'Menghapus…';
     try {
@@ -247,7 +244,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
         const { error } = await db.from('kolektibilitas_anggota').delete().in('id', batch).eq('cabang_id', idCabang);
         if (error) throw error;
       }
-      selectedIds.clear();
+      setSelectionMode(false);
       await loadData();
       status(ids.length.toLocaleString('id-ID') + ' anggota beserta riwayatnya berhasil dihapus.');
       await showAlert(ids.length.toLocaleString('id-ID') + ' anggota terpilih beserta riwayat pembayaran dan janji bayarnya berhasil dihapus.', { title: 'Hapus Masal Berhasil', kind: 'success' });
@@ -256,6 +253,20 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       await showAlert('Penghapusan masal tidak selesai seluruhnya. Periksa kembali data yang masih tersisa. Detail: ' + error.message, { title: 'Penghapusan Tidak Tuntas', kind: 'error' });
     }
   };
+  $('#kolCancelSelect').onclick = () => setSelectionMode(false);
+  $('#kolSelectVisible').addEventListener('change', e => {
+    const term = $('#kolSearch').value.trim().toLocaleLowerCase('id'), filter = $('#kolFilter').value;
+    records.filter(x => (filter === 'all' || String(classify(x.data || {})) === filter) && (!term || (x.nama + ' ' + x.no_rekening).toLocaleLowerCase('id').includes(term)))
+      .forEach(x => e.target.checked ? selectedIds.add(x.id) : selectedIds.delete(x.id));
+    draw();
+  });
+  $('#kolRows').addEventListener('change', e => {
+    const checkbox = e.target.closest('[data-kol-select]');
+    if (!checkbox || !selectionMode) return;
+    if (checkbox.checked) selectedIds.add(checkbox.dataset.kolSelect);
+    else selectedIds.delete(checkbox.dataset.kolSelect);
+    draw();
+  });
   $('#kolRows').addEventListener('click', async e => {
     const pay = e.target.closest('[data-kol-pay]'), promise = e.target.closest('[data-kol-promise]'), del = e.target.closest('[data-kol-delete]');
     if (pay) openAction(pay.dataset.kolPay, 'pay');
@@ -290,7 +301,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   $('#kolConfigModal').addEventListener('click', e => { if (e.target === $('#kolConfigModal')) $('#kolConfigModal').hidden = true; });
   $('#kolSearch').addEventListener('input', draw); $('#kolFilter').addEventListener('change', draw);
   $('#kolBranch').addEventListener('change', async () => {
-    selectedIds.clear();
+    setSelectionMode(false);
     active = allowed.find(b => b.id === branchId()) || active;
     try { status('Memuat data cabang…'); await loadConfig(); await loadData(); status('Data cabang ' + active.nama + ' berhasil dimuat.'); }
     catch (error) { status('Gagal memuat data cabang: ' + error.message, true); }
