@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
       if(duplicate)return reply({error:"Nama cabang tersebut sudah digunakan cabang lain."},409);
       const {error:updateBranchError}=await admin.from("cabang").update({nama}).eq("id",branch.id).eq("auth_user_id",account.id);
       if(updateBranchError)throw updateBranchError;
-      const userUpdate={user_metadata:{...(account.user_metadata||{}),nama_cabang:nama,kode_cabang:branch.kode}};
+      const userUpdate:any={user_metadata:{...(account.user_metadata||{}),nama_cabang:nama,kode_cabang:branch.kode}};
       if(pin)userUpdate.password=pin;
       const {error:updateAuthError}=await admin.auth.admin.updateUserById(account.id,userUpdate);
       if(updateAuthError){
