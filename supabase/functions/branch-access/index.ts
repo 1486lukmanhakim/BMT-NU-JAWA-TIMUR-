@@ -29,6 +29,41 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply({error:"Method tidak diizinkan."},405);
   try {
     const body=await req.json(); const action=String(body.action||"");
+    if(action==="update_credentials"){
+      const authorization=req.headers.get("Authorization")||"";
+      const token=authorization.replace(/^Bearer\\s+/i,"").trim();
+      if(!token)return reply({error:"Sesi login tidak ditemukan. Silakan login kembali."},401);
+      const {data:authData,error:authError}=await authClient.auth.getUser(token);
+      if(authError||!authData.user)return reply({error:"Sesi login tidak valid. Silakan login kembali."},401);
+      const account=authData.user;
+      if(account.app_metadata?.account_type!=="cabang"||!account.app_metadata?.cabang_id)return reply({error:"Akun ini bukan akun cabang yang valid."},403);
+      const {data:branch,error:branchError}=await admin.from("cabang").select("id,kode,nama,aktif,auth_user_id").eq("id",account.app_metadata.cabang_id).eq("auth_user_id",account.id).maybeSingle();
+      if(branchError)throw branchError;
+      if(!branch||!branch.aktif)return reply({error:"Akun cabang tidak ditemukan atau tidak aktif."},403);
+      const nama=String(body.nama||"").trim().replace(/\\s+/g," ");
+      const pin=String(body.pin||"");
+      if(nama.length<3||nama.length>80)return reply({error:"Nama cabang harus 3–80 karakter."},400);
+      if(pin&&!/^\\d{6,12}$/.test(pin))return reply({error:"PIN baru harus 6–12 digit angka."},400);
+      const {data:duplicates,error:duplicateError}=await admin.from("cabang").select("id").ilike("nama",nama).neq("id",branch.id).limit(1);
+      if(duplicateError)throw duplicateError;
+      if(duplicates?.length)return reply({error:"Nama cabang tersebut sudah digunakan cabang lain."},409);
+      const {error:updateBranchError}=await admin.from("cabang").update({nama}).eq("id",branch.id).eq("auth_user_id",account.id);
+      if(updateBranchError)throw updateBranchError;
+      if(pin){
+        const {error:updateAuthError}=await admin.auth.admin.updateUserById(account.id,{password:pin,user_metadata:{...(account.user_metadata||{}),nama_cabang:nama,kode_cabang:branch.kode}});
+        if(updateAuthError){
+          if(nama!==branch.nama)await admin.from("cabang").update({nama:branch.nama}).eq("id",branch.id).eq("auth_user_id",account.id);
+          throw updateAuthError;
+        }
+      }else{
+        const {error:metadataError}=await admin.auth.admin.updateUserById(account.id,{user_metadata:{...(account.user_metadata||{}),nama_cabang:nama,kode_cabang:branch.kode}});
+        if(metadataError){
+          if(nama!==branch.nama)await admin.from("cabang").update({nama:branch.nama}).eq("id",branch.id).eq("auth_user_id",account.id);
+          throw metadataError;
+        }
+      }
+      return reply({success:true,branch:{id:branch.id,kode:branch.kode,nama},message:pin?"Nama cabang dan PIN berhasil diperbarui. Gunakan nama dan PIN baru saat login berikutnya.":"Nama cabang berhasil diperbarui. Gunakan nama baru saat login berikutnya."});
+    }
     if(action==="list"){
       const {data,error}=await admin.from("cabang").select("kode,nama,aktif").eq("aktif",true).not("auth_user_id","is",null).order("nama");
       if(error)throw error; return reply({branches:data||[]});
