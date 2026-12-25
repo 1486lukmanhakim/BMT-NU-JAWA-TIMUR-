@@ -24,8 +24,9 @@ const monthDiff = (due, now = today()) => {
 };
 const classify = data => {
   const arrears = parseMoney(data?.jumlah_tunggakan);
-  if (arrears <= 0) return 1;
-  const months = monthDiff(data?.tanggal_jatuh_tempo);
+  const due = String(data?.tanggal_jatuh_tempo || '').slice(0, 10);
+  if (arrears <= 0 || (due && due >= today())) return 1;
+  const months = monthDiff(due);
   if (months <= 1) return 2;
   if (months <= 3) return 3;
   return 4;
