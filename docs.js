@@ -293,7 +293,7 @@ function fillPermohonanFixed(doc,d){
  field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
  let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');
  // Pastikan kapitalisasi mata uang tepat: Rp (bukan rp atau RP).
- need(atExact(p,/rp\s*\.{3,}/i,'Rp ..... '+String(d.plafond||'').trim()+' ..... '),'nominal pembiayaan');
+ need(at(p,/sebesar\s*rp\s*\.{3,}/i,'sebesar Rp ..... '+String(d.plafond||'').trim()+' ..... '),'nominal pembiayaan');
  boldText(p,'Rp');boldText(p,String(d.plafond||'').trim());
  // Cari baris terbilang berdasarkan konteks "selama ... bulan", bukan posisi awal paragraf.
  // Tetap cocok bila Word memecah teks ke beberapa run atau memakai titik elipsis.
@@ -301,7 +301,7 @@ function fillPermohonanFixed(doc,d){
  putCentered(amount,/(?<=\()[.…\s]{5,}(?=\)\s*selama)/i,d.terbilang,'terbilang');
  const durationStart=Math.max(0,txt(amount).toLowerCase().indexOf('selama')+'selama'.length);
  putCentered(amount, /\.{4,}(?=\s+bulan)/,d.tenor,'jangka waktu',3,durationStart);
- need(at(amount,/bulan\.?\s+yang/i,'bulan. Yang'),'titik dan kapitalisasi setelah jangka waktu');
+ need(at(amount,/bulan\.?\s+yang/i,'bulan. Yang '),'titik dan kapitalisasi setelah jangka waktu');
  const purpose=find(/^\s*[.…]{20,}\s*$/);need(purpose,'tujuan penggunaan');
  // Teks tujuan pada template dapat berubah kapitalisasi atau pilihan katanya; cukup kenali frasa pengantar yang stabil.
  const purposeIntro=find(/yang akan digunakan untuk/i)||find(/akan digunakan untuk/i);need(purposeIntro,'kalimat tujuan penggunaan');
