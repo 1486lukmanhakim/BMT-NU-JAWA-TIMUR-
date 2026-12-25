@@ -65,7 +65,7 @@ const style = `<style>
 .kol-muted{font-size:12px;color:#718178;line-height:1.5}.kol-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.kol-toolbar button{min-height:40px}
 .kol-search{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:9px;margin:12px 0}.kol-search input,.kol-search select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #dce6de;border-radius:9px;background:#fff}
 .kol-scroll{overflow:auto;border:1px solid #e5eee7;border-radius:11px}.kol-table{width:100%;min-width:850px;border-collapse:collapse}.kol-table th,.kol-table td{padding:10px 11px;border-bottom:1px solid #e8eee9;text-align:left;font-size:12px;vertical-align:middle;white-space:nowrap}.kol-table th{background:#f3f8f4;color:#496452;position:sticky;top:0}.kol-table tr.kol-paid td{background:#fff2b3!important}.kol-table tr.kol-paid:hover td{background:#ffe58a!important}.kol-table tr.kol-duplicate td{background:#ffd29a!important}.kol-table tr.kol-duplicate:hover td{background:#ffc477!important}
-.kol-actions{display:flex;gap:5px;flex-wrap:nowrap;flex:0 0 auto}.kol-actions button{min-height:32px;padding:6px 9px!important;border-radius:8px!important;font-size:11px;font-weight:750}.kol-name-cell{display:flex;align-items:center;gap:10px;min-width:310px}.kol-name-text{min-width:0}.kol-name-text b{display:block;white-space:normal}.kol-name-text small{display:block;color:#718178;margin-top:4px;white-space:normal}.kol-pay{background:#e5f5e9!important;color:#17613d!important}.kol-promise{background:#fff4d9!important;color:#855514!important;border:1px solid #f0dfb8!important}
+.kol-actions{display:flex;gap:5px;flex-wrap:nowrap;flex:0 0 auto}.kol-actions button{min-height:32px;padding:6px 9px!important;border-radius:8px!important;font-size:11px;font-weight:750}.kol-delete{background:#ffebeb!important;color:#a32626!important;border:1px solid #f4caca!important}.kol-name-cell{display:flex;align-items:center;gap:10px;min-width:310px}.kol-name-text{min-width:0}.kol-name-text b{display:block;white-space:normal}.kol-name-text small{display:block;color:#718178;margin-top:4px;white-space:normal}.kol-pay{background:#e5f5e9!important;color:#17613d!important}.kol-promise{background:#fff4d9!important;color:#855514!important;border:1px solid #f0dfb8!important}
 .kol-tag{display:inline-block;border-radius:20px;padding:4px 8px;background:#edf5ef;color:#18583d;font-size:11px;font-weight:800}.kol-tag.k2{background:#fff5df;color:#8a5b0c}.kol-tag.k3{background:#ffead2;color:#99500c}.kol-tag.k4{background:#ffe7e7;color:#a33131}
 .kol-modal[hidden]{display:none!important}.kol-modal{position:fixed;z-index:12000;inset:0;background:#10251bb8;display:grid;place-items:center;padding:14px}.kol-modal-card{width:min(560px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 20px 70px #0004}.kol-modal-card h3{margin:4px 0 8px}.kol-field{display:block;margin:12px 0;font-size:12px;font-weight:750;color:#42574a}.kol-field input,.kol-field textarea{display:block;width:100%;box-sizing:border-box;padding:11px;border:1px solid #dce6de;border-radius:9px;margin-top:6px;background:#fff;font:14px Arial}.kol-field textarea{min-height:76px;resize:vertical}.kol-modal-actions{display:flex;gap:8px;margin-top:14px}.kol-modal-actions button{flex:1;min-height:42px}.kol-preview{max-height:42dvh;overflow:auto;border:1px solid #e5eee7;border-radius:10px;margin:10px 0}.kol-preview table{width:100%;border-collapse:collapse;min-width:540px}.kol-preview th,.kol-preview td{padding:8px;border-bottom:1px solid #eee;text-align:left;font-size:11px}
 .kol-config-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}@media(max-width:650px){.kol-search{grid-template-columns:1fr}.kol-toolbar{display:grid;grid-template-columns:1fr 1fr}.kol-toolbar button{width:100%}.kol-card{padding:13px}.kol-modal{padding:8px;align-items:end}.kol-modal-card{border-radius:16px 16px 0 0;max-height:92dvh;padding:15px}.kol-config-grid{grid-template-columns:1fr}.kol-modal-actions{flex-direction:column}}
@@ -207,10 +207,33 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     if (error) { await showAlert('Janji bayar gagal disimpan: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); return; }
     closeAction(); await loadData(); await showAlert('Janji bayar berhasil dicatat. Tidak ada pengingat otomatis yang dibuat.', { title: 'Janji Bayar Tersimpan', kind: 'success' });
   };
-  $('#kolRows').addEventListener('click', e => {
-    const pay = e.target.closest('[data-kol-pay]'), promise = e.target.closest('[data-kol-promise]');
+  $('#kolRows').addEventListener('click', async e => {
+    const pay = e.target.closest('[data-kol-pay]'), promise = e.target.closest('[data-kol-promise]'), del = e.target.closest('[data-kol-delete]');
     if (pay) openAction(pay.dataset.kolPay, 'pay');
     if (promise) openAction(promise.dataset.kolPromise, 'promise');
+    if (del) {
+      const member = records.find(x => x.id === del.dataset.kolDelete);
+      if (!member) return;
+      if (!await showConfirm('Hapus anggota "' + member.nama + '" dengan nomor rekening ' + member.no_rekening + '? Riwayat pembayaran dan janji bayar anggota ini juga akan dihapus. Tindakan ini tidak dapat dibatalkan.', { title: 'Hapus Anggota Kolektibilitas', okText: 'Ya, Hapus', kind: 'danger' })) return;
+      del.disabled = true;
+      try {
+        const id = branchId();
+        const [payDel, promiseDel] = await Promise.all([
+          db.from('kolektibilitas_pembayaran').delete().eq('anggota_id', member.id).eq('cabang_id', id),
+          db.from('kolektibilitas_janji_bayar').delete().eq('anggota_id', member.id).eq('cabang_id', id)
+        ]);
+        if (payDel.error) throw payDel.error;
+        if (promiseDel.error) throw promiseDel.error;
+        const { error } = await db.from('kolektibilitas_anggota').delete().eq('id', member.id).eq('cabang_id', id);
+        if (error) throw error;
+        await loadData();
+        status('Anggota ' + member.nama + ' berhasil dihapus.');
+        await showAlert('Data anggota beserta riwayat pembayaran dan janji bayarnya berhasil dihapus.', { title: 'Anggota Dihapus', kind: 'success' });
+      } catch (error) {
+        del.disabled = false;
+        await showAlert('Anggota gagal dihapus: ' + error.message, { title: 'Gagal Menghapus', kind: 'error' });
+      }
+    }
   });
   $('#kolConfig').onclick = openConfig; $('#kolConfigClose').onclick = () => $('#kolConfigModal').hidden = true;
   $('#kolConfigReset').onclick = () => { activeConfig = defaultConfig(); openConfig(); };
