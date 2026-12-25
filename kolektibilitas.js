@@ -4,6 +4,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const money = v => Number(v || 0).toLocaleString('id-ID');
 const whatsappDigits = value => { let digits = String(value ?? '').replace(/\D/g, ''); if (digits.startsWith('0')) digits = '62' + digits.slice(1); else if (digits.startsWith('8')) digits = '62' + digits; return digits; };
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
 const dueDay = v => { const m = String(v || '').slice(0, 10).match(/^\d{4}-\d{2}-(\d{2})$/); return m ? Number(m[1]) : null; };
 const dateLabel = v => {
   if (!v) return '—';
@@ -154,7 +155,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   </div>
   <div class="kol-modal" id="kolActionModal" hidden role="dialog" aria-modal="true">
     <section class="kol-modal-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="eyebrow">CATAT AKTIVITAS ANGGOTA</div><h3 id="kolActionTitle">Anggota</h3></div><button type="button" class="secondary" id="kolActionClose">✕</button></div><p class="kol-muted" id="kolActionInfo"></p>
-      <div id="kolPaymentForm" hidden><label class="kol-field">Nominal pembayaran<input id="kolAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="Contoh: 500.000"></label><label class="kol-field">Catatan<textarea id="kolPaymentNote" placeholder="Catatan pembayaran (opsional)"></textarea></label><div class="kol-modal-actions"><button type="button" id="kolPaymentSave">Simpan Pembayaran</button><button type="button" class="secondary" id="kolPaymentCancel">Batal</button></div></div>
+      <div id="kolPaymentForm" hidden><label class="kol-field">Nominal pembayaran<input id="kolAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="Contoh: 500.000"></label><label class="kol-field">Catatan pembayaran<textarea id="kolPaymentNote" placeholder="Catatan pembayaran (opsional)"></textarea></label><button type="button" class="secondary" id="kolTogglePromise" style="width:100%;margin:4px 0 8px">＋ Tambahkan Janji Bayar</button><div id="kolPromiseFields" hidden><div class="kol-tag k2" style="margin:4px 0 8px">Janji pelunasan sisa tunggakan</div><label class="kol-field">Tanggal janji bayar<input id="kolCombinedPromiseDate" type="date" min="${today()}" value="${tomorrow()}"></label><label class="kol-field">Catatan janji bayar<textarea id="kolCombinedPromiseNote" placeholder="Catatan janji bayar (opsional)"></textarea></label></div><div class="kol-modal-actions"><button type="button" id="kolPaymentSave">Simpan</button><button type="button" class="secondary" id="kolPaymentCancel">Batal</button></div></div>
       <div id="kolPromiseForm" hidden><label class="kol-field">Tanggal janji bayar<input id="kolPromiseDate" type="date" min="${today()}"></label><label class="kol-field">Catatan<textarea id="kolPromiseNote" placeholder="Catatan janji bayar (opsional)"></textarea></label><div class="kol-modal-actions"><button type="button" id="kolPromiseSave">Simpan Janji Bayar</button><button type="button" class="secondary" id="kolPromiseCancel">Batal</button></div></div>
     </section>
   </div>
@@ -245,11 +246,20 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     activeMember = records.find(x => x.id === id); if (!activeMember) return;
     $('#kolActionTitle').textContent = activeMember.nama; $('#kolActionInfo').textContent = 'No. rekening: ' + activeMember.no_rekening + ' · Tunggakan: Rp' + money(activeMember.data?.jumlah_tunggakan);
     $('#kolPaymentForm').hidden = mode !== 'pay'; $('#kolPromiseForm').hidden = mode !== 'promise';
-    if (mode === 'pay') { $('#kolAmount').value = ''; $('#kolPaymentNote').value = ''; }
-    else { $('#kolPromiseDate').value = ''; $('#kolPromiseNote').value = ''; }
+    if (mode === 'pay') {
+      $('#kolAmount').value = ''; $('#kolPaymentNote').value = '';
+      $('#kolPromiseFields').hidden = true; $('#kolTogglePromise').textContent = '＋ Tambahkan Janji Bayar';
+      $('#kolCombinedPromiseDate').value = tomorrow(); $('#kolCombinedPromiseNote').value = '';
+    } else { $('#kolPromiseDate').value = tomorrow(); $('#kolPromiseNote').value = ''; }
     actionModal.hidden = false;
   };
   const closeAction = () => { actionModal.hidden = true; activeMember = null; };
+  $('#kolTogglePromise').onclick = () => {
+    const fields = $('#kolPromiseFields');
+    fields.hidden = !fields.hidden;
+    $('#kolTogglePromise').textContent = fields.hidden ? '＋ Tambahkan Janji Bayar' : '− Batalkan Janji Bayar';
+    if (!fields.hidden && !$('#kolCombinedPromiseDate').value) $('#kolCombinedPromiseDate').value = tomorrow();
+  };
   $('#kolActionClose').onclick = closeAction; $('#kolPaymentCancel').onclick = closeAction; $('#kolPromiseCancel').onclick = closeAction;
   actionModal.addEventListener('click', e => { if (e.target === actionModal) closeAction(); });
   $('#kolAmount').addEventListener('input', e => { const digits = e.target.value.replace(/\D/g, ''); e.target.value = digits ? Number(digits).toLocaleString('id-ID') : ''; });
@@ -257,11 +267,24 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     if (!activeMember) return;
     const nominal = Number($('#kolAmount').value.replace(/\D/g, ''));
     if (!Number.isSafeInteger(nominal) || nominal <= 0) { await showAlert('Masukkan nominal pembayaran lebih dari nol.', { title: 'Nominal Belum Benar', kind: 'warning' }); return; }
-    const btn = $('#kolPaymentSave'); btn.disabled = true;
+    const withPromise = !$('#kolPromiseFields').hidden;
+    const promiseDate = withPromise ? $('#kolCombinedPromiseDate').value : '';
+    if (withPromise && !promiseDate) { await showAlert('Pilih tanggal janji bayar terlebih dahulu.', { title: 'Tanggal Belum Dipilih', kind: 'warning' }); return; }
+    const btn = $('#kolPaymentSave'); btn.disabled = true; btn.textContent = 'Menyimpan…';
     const { error } = await db.from('kolektibilitas_pembayaran').insert({ anggota_id: activeMember.id, cabang_id: branchId(), owner_id: user.id, nominal, catatan: $('#kolPaymentNote').value.trim(), tanggal_bayar: today() });
-    btn.disabled = false;
-    if (error) { await showAlert('Pembayaran gagal disimpan: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); return; }
-    closeAction(); await loadData(); await showAlert('Pembayaran berhasil dicatat. Baris anggota sekarang ditandai kuning.', { title: 'Pembayaran Tersimpan', kind: 'success' });
+    if (error) { btn.disabled = false; btn.textContent = 'Simpan'; await showAlert('Pembayaran gagal disimpan: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); return; }
+    if (withPromise) {
+      const { error: promiseError } = await db.from('kolektibilitas_janji_bayar').insert({ anggota_id: activeMember.id, cabang_id: branchId(), owner_id: user.id, tanggal_janji: promiseDate, catatan: $('#kolCombinedPromiseNote').value.trim() });
+      if (promiseError) {
+        btn.disabled = false; btn.textContent = 'Simpan';
+        closeAction(); await loadData();
+        await showAlert('Pembayaran berhasil dicatat, tetapi janji bayar gagal disimpan: ' + promiseError.message + '. Silakan catat janji bayarnya kembali melalui tombol Janji Bayar.', { title: 'Pembayaran Tersimpan, Janji Gagal', kind: 'warning' });
+        return;
+      }
+    }
+    btn.disabled = false; btn.textContent = 'Simpan';
+    closeAction(); await loadData();
+    await showAlert(withPromise ? 'Pembayaran dan janji pelunasan berhasil dicatat.' : 'Pembayaran berhasil dicatat. Baris anggota sekarang ditandai kuning.', { title: 'Catatan Tersimpan', kind: 'success' });
   };
   $('#kolPromiseSave').onclick = async () => {
     if (!activeMember) return;
