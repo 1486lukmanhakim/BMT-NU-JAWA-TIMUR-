@@ -654,10 +654,11 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
  enableMouseDragScroll(root);
  const $=x=>root.querySelector(x);
  $('#reportHistoryPanel').hidden=isPromise;$('#reportPromisePanel').hidden=!isPromise;
+ const fetchPromiseRows=async()=>{const all=[];for(let offset=0;;offset+=1000){const {data,error}=await db.from('pengingat_excel_janji_bayar').select('id,nama,nomor_hp,tanggal_janji,status,created_at,produk,catatan').eq('cabang_id',branchId).order('created_at',{ascending:false}).range(offset,offset+999);if(error)return {data:null,error};all.push(...(data||[]));if(!data||data.length<1000)break}return {data:all,error:null}};
  const [legacy,current,promises]=await Promise.all([
    db.from('pengingat_anggota_riwayat').select('created_at,dikirim_pada,nama,nomor_hp,tanggal_jatuh_tempo,status,detail,pesan').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(500),
    db.from('pengingat_excel_riwayat').select('created_at,sent_at,nama,nomor_hp,tanggal_jatuh_tempo,tanggal_janji,promise_id,status,detail,failed_reason,jenis,delivered_at,read_at,pesan').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(1000),
-   db.from('pengingat_excel_janji_bayar').select('id,nama,nomor_hp,tanggal_janji,status,created_at,produk,catatan').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(1000)
+   fetchPromiseRows()
   ]);
   const statusIcon=x=>x==='dibaca'?'<b style="color:#1677df">✓✓ Dibaca</b>':x==='sampai'?'<b style="color:#66736c">✓✓ Diterima</b>':x==='terkirim'?'<b style="color:#66736c">✓ Terkirim</b>':x==='gagal'?'<b style="color:#b42318">Gagal</b>':x==='pending'||x==='queued'?'Menunggu':'—';
   const body=$('#rhHistory');
