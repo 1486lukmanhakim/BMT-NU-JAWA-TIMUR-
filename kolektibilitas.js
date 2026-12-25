@@ -139,15 +139,27 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     $('#kolConfigFields').innerHTML = configFields.map(([key, label]) => '<label class="kol-field">' + esc(label) + '<input data-kol-col="' + key + '" maxlength="3" placeholder="Contoh: A" value="' + esc(activeConfig.columns?.[key] || '') + '"></label>').join('');
     $('#kolConfigStatus').textContent = ''; $('#kolConfigModal').hidden = false;
   };
+  // Ambil seluruh halaman data karena batas default Supabase/PostgREST adalah 1.000 baris per permintaan.
+  const fetchAllRows = async query => {
+    const all = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await query.range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const page = data || [];
+      all.push(...page);
+      if (page.length < pageSize) break;
+    }
+    return all;
+  };
   const loadData = async () => {
     const id = branchId();
     const [a, p, j] = await Promise.all([
-      db.from('kolektibilitas_anggota').select('*').eq('cabang_id', id).eq('aktif', true).order('nama'),
-      db.from('kolektibilitas_pembayaran').select('anggota_id,nominal,tanggal_bayar,catatan').eq('cabang_id', id).order('tanggal_bayar', { ascending: false }),
-      db.from('kolektibilitas_janji_bayar').select('anggota_id,tanggal_janji,catatan,created_at').eq('cabang_id', id).order('created_at', { ascending: false })
+      fetchAllRows(db.from('kolektibilitas_anggota').select('*').eq('cabang_id', id).eq('aktif', true).order('nama').order('id')),
+      fetchAllRows(db.from('kolektibilitas_pembayaran').select('anggota_id,nominal,tanggal_bayar,catatan').eq('cabang_id', id).order('tanggal_bayar', { ascending: false }).order('id')),
+      fetchAllRows(db.from('kolektibilitas_janji_bayar').select('anggota_id,tanggal_janji,catatan,created_at').eq('cabang_id', id).order('created_at', { ascending: false }).order('id'))
     ]);
-    if (a.error) throw a.error; if (p.error) throw p.error; if (j.error) throw j.error;
-    records = a.data || []; payments = p.data || []; promises = j.data || [];
+    records = a; payments = p; promises = j;
     draw();
   };
   const draw = () => {
