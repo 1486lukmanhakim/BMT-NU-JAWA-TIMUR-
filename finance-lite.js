@@ -325,9 +325,10 @@ export async function renderDashboard(db,root,user,branch){
   const button=$('#rhRefreshQuota'),value=$('#rhQuota'),info=$('#rhQuotaInfo');
   button.disabled=true;value.textContent='Memeriksa…';info.textContent='Meminta data kuota dari Fonnte cabang '+(branch?.nama||'aktif')+'…';
   try{
-   const {data,error}=await db.rpc('ambil_kuota_fonnte',{p_cabang_id:branchId});
-   if(error)throw error;
-   fonnteQuotaCache.set(branchId,{data,error:null});
+   const {data:requested,error}=await db.rpc('ambil_kuota_fonnte',{p_cabang_id:branchId});
+    if(error)throw error;
+    const data=requested?.refreshing?await readQuotaStatus(db,branchId):requested;
+    fonnteQuotaCache.set(branchId,{data,error:null});
    if(!data?.ok){value.textContent='Tidak tersedia';info.textContent=data?.message||'Fonnte belum aktif pada cabang ini.'}
    else{
     value.textContent=formatQuota(data.sisa_kuota);
