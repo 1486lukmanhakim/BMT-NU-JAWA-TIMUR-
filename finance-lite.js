@@ -60,6 +60,10 @@ async function buildReminderPreview(db,branchId,userId,row){
  let template='';
  const {data:cfg,error}=await db.from('pengingat_excel_konfigurasi').select('konfigurasi').eq('cabang_id',branchId).eq('produk',product).eq('jenis',kategori).maybeSingle();
  if(error)throw error;template=cfg?.konfigurasi?.template||'';
+ if(!String(template).trim()&&product==='lainnya'){
+  const {data:personalCfg,error:personalError}=await db.from('pengingat_excel_konfigurasi').select('konfigurasi').eq('cabang_id',branchId).eq('produk','personal').eq('jenis',kategori).maybeSingle();
+  if(personalError)throw personalError;template=personalCfg?.konfigurasi?.template||'';
+ }
  if(!String(template).trim()&&(product==='personal'||product==='lainnya')){
   const {data:legacy,error:legacyError}=await db.from('pengingat_template_pesan').select('template').eq('cabang_id',branchId).eq('owner_id',userId).eq('kategori',kategori).maybeSingle();
   if(legacyError)throw legacyError;template=legacy?.template||'';
