@@ -650,14 +650,14 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
    <div class="promise-template-actions"><button type="button" id="savePromiseTemplate">Simpan Format Pesan</button><button type="button" id="cancelPromiseTemplate" class="secondary">Batal</button></div>
   </section>
  </div>
- <p class="reminder-home-muted">Riwayat semua janji bayar dan status pesan pengingat H-1.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Tanggal Dicatat</th><th>Nama</th><th>Janji Bayar</th><th>Status Janji</th><th>Status WhatsApp</th><th>Waktu Kirim</th></tr></thead><tbody id="rhPromises"><tr><td colspan="6">Memuat janji bayar…</td></tr></tbody></table></div></div></section>`;
+ <p class="reminder-home-muted">Riwayat semua janji bayar dan status pesan pengingat H-1.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Tanggal Dicatat</th><th>Nama</th><th>Sumber</th><th>Janji Bayar</th><th>Catatan</th><th>Status Janji</th><th>Status WhatsApp</th><th>Waktu Kirim</th></tr></thead><tbody id="rhPromises"><tr><td colspan="8">Memuat janji bayar…</td></tr></tbody></table></div></div></section>`;
  enableMouseDragScroll(root);
  const $=x=>root.querySelector(x);
  $('#reportHistoryPanel').hidden=isPromise;$('#reportPromisePanel').hidden=!isPromise;
  const [legacy,current,promises]=await Promise.all([
    db.from('pengingat_anggota_riwayat').select('created_at,dikirim_pada,nama,nomor_hp,tanggal_jatuh_tempo,status,detail,pesan').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(500),
    db.from('pengingat_excel_riwayat').select('created_at,sent_at,nama,nomor_hp,tanggal_jatuh_tempo,tanggal_janji,promise_id,status,detail,failed_reason,jenis,delivered_at,read_at,pesan').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(1000),
-   db.from('pengingat_excel_janji_bayar').select('id,nama,nomor_hp,tanggal_janji,status,created_at').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(1000)
+   db.from('pengingat_excel_janji_bayar').select('id,nama,nomor_hp,tanggal_janji,status,created_at,produk,catatan').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(1000)
   ]);
   const statusIcon=x=>x==='dibaca'?'<b style="color:#1677df">✓✓ Dibaca</b>':x==='sampai'?'<b style="color:#66736c">✓✓ Diterima</b>':x==='terkirim'?'<b style="color:#66736c">✓ Terkirim</b>':x==='gagal'?'<b style="color:#b42318">Gagal</b>':x==='pending'||x==='queued'?'Menunggu':'—';
   const body=$('#rhHistory');
@@ -676,8 +676,8 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
   }
   const historyPromise=current.data||[];
  const promiseBody=$('#rhPromises');
- if(promises.error){promiseBody.innerHTML='<tr><td colspan="6">Riwayat janji bayar tidak dapat dimuat.</td></tr>';showAlert('Riwayat janji bayar gagal dimuat: '+promises.error.message,{title:'Gagal Memuat Riwayat',kind:'error'})}
- else promiseBody.innerHTML=sortByDay(promises.data||[],p=>p.tanggal_janji).map(p=>{const h=historyPromise.find(x=>x.promise_id===p.id)||null;return '<tr><td>'+esc(new Date(p.created_at).toLocaleDateString('id-ID'))+'</td><td>'+esc(p.nama)+'<small style="display:block">'+esc(p.nomor_hp)+'</small></td><td>'+dateId(p.tanggal_janji)+'</td><td>'+esc(p.status==='aktif'?'Aktif':p.status==='terpenuhi'?'Terpenuhi':'Dibatalkan')+'</td><td>'+statusIcon(h?.status)+'</td><td>'+esc(h?.sent_at?new Date(h.sent_at).toLocaleString('id-ID'):'Belum dikirim')+'</td></tr>'}).join('')||'<tr><td colspan="6">Belum ada janji bayar yang dicatat.</td></tr>';
+ if(promises.error){promiseBody.innerHTML='<tr><td colspan="8">Riwayat janji bayar tidak dapat dimuat.</td></tr>';showAlert('Riwayat janji bayar gagal dimuat: '+promises.error.message,{title:'Gagal Memuat Riwayat',kind:'error'})}
+ else promiseBody.innerHTML=sortByDay(promises.data||[],p=>p.tanggal_janji).map(p=>{const h=historyPromise.find(x=>x.promise_id===p.id)||null;return '<tr><td>'+esc(new Date(p.created_at).toLocaleDateString('id-ID'))+'</td><td>'+esc(p.nama)+'<small style="display:block">'+esc(p.nomor_hp||'—')+'</small></td><td>'+esc(p.produk==='kolektibilitas'?'Kolektibilitas':String(p.produk||'').toUpperCase())+'</td><td>'+dateId(p.tanggal_janji)+'</td><td>'+esc(p.catatan||'—')+'</td><td>'+esc(p.status==='aktif'?'Aktif':p.status==='terpenuhi'?'Terpenuhi':'Dibatalkan')+'</td><td>'+statusIcon(h?.status)+'</td><td>'+esc(h?.sent_at?new Date(h.sent_at).toLocaleString('id-ID'):'Belum dikirim')+'</td></tr>'}).join('')||'<tr><td colspan="8">Belum ada janji bayar yang dicatat.</td></tr>';
 
  const fixedBranch=user?.app_metadata?.cabang_id||null;
  const templateBranches=(branches||[]).filter(b=>!fixedBranch||b.id===fixedBranch);
