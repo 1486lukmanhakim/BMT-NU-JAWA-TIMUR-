@@ -110,14 +110,14 @@ const style = `<style>
 .kol-name-cell{display:flex;flex-direction:column;align-items:stretch;gap:9px;min-width:0}.kol-name-text{order:1}
 .kol-table tbody td.kol-action-cell{display:block;text-align:left;border-bottom:0;padding-top:8px}.kol-table tbody td.kol-action-cell::before{display:none}
 .kol-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
-.kol-actions button{width:100%;min-width:0;padding:8px 4px!important;font-size:11px}
+.kol-actions button,.kol-actions a{width:100%;min-width:0;padding:8px 4px!important;font-size:11px}
 .kol-name-text b{font-size:13px;line-height:1.35}.kol-name-text small{font-size:11px;line-height:1.4}
 .kol-table tbody td.kol-select-cell{display:none}
 .kol-table.kol-selecting tbody td.kol-select-cell{display:flex;justify-content:flex-start;padding:8px 11px}
 .kol-table.kol-selecting tbody td.kol-select-cell::before{content:"Pilih anggota";display:block}
 .kol-table tbody td[colspan]{display:block;text-align:center}
 }
-@media(max-width:380px){.kol-toolbar{grid-template-columns:1fr}.kol-table tbody td{gap:8px;padding:9px}.kol-table tbody td::before{flex-basis:36%;max-width:36%}.kol-actions button{font-size:10px}}
+@media(max-width:380px){.kol-toolbar{grid-template-columns:1fr}.kol-table tbody td{gap:8px;padding:9px}.kol-table tbody td::before{flex-basis:36%;max-width:36%}.kol-actions button,.kol-actions a{font-size:10px}}
 </style>`;
 
 export async function renderKolektibilitas(db, root, user, branch, branches = []) {
