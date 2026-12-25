@@ -212,7 +212,7 @@ export async function renderDashboard(db,root,user,branch){
  .rh-modal-card{width:min(420px,100%);background:#fff;border-radius:17px;padding:20px;box-shadow:0 20px 70px #0004}
  .rh-modal-card input{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #dce8df;border-radius:10px;margin:8px 0 14px}
  .rh-modal-actions{display:flex;gap:8px}.rh-modal-actions button{flex:1;min-height:42px;border-radius:9px;border:1px solid #dce8df;font-weight:700}
- .rh-paid-row td{background:#e9f8ed!important}.rh-paid-row:hover td{background:#dcf3e2!important}
+ .rh-paid-row td{background:#fff2b3!important}.rh-paid-row:hover td{background:#ffe58a!important}
  .rh-stat-click{cursor:pointer;transition:transform .15s,box-shadow .15s}.rh-stat-click:hover{transform:translateY(-2px);box-shadow:0 8px 20px #1c6a4020}.rh-stat-click:focus{outline:2px solid #229b78;outline-offset:2px}
  .rh-modal-card-wide{width:min(1050px,100%);max-height:calc(100dvh - 36px);overflow:auto}
  @media(max-width:650px){.rh-quota{align-items:flex-start}.rh-actions{min-width:0}.rh-actions .rh-action{font-size:11px;padding:7px!important}.reminder-home-table{min-width:920px}}
@@ -349,7 +349,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  <style>
  .rh-actions{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:120px}
  .rh-actions .rh-action{width:100%;min-height:32px;min-width:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;padding:6px 8px!important;border:1px solid #d9e8dd!important;background:#f6faf7!important;color:#245a3b!important;border-radius:8px!important;font-weight:700!important;font-size:11px;cursor:pointer;text-decoration:none}
- .excel-paid-row td{background:#e9f8ed!important}.excel-paid-row:hover td{background:#dcf3e2!important}
+ .excel-paid-row td{background:#fff2b3!important}.excel-paid-row:hover td{background:#ffe58a!important}
  .rh-actions .rh-send{background:#e9f5ed!important;color:#17613d!important}
  .rh-actions .rh-promise{background:#fff7e8!important;color:#855514!important;border-color:#f0e1c1!important}
  .rh-actions .rh-contact{background:#edf5ff!important;color:#245b9b!important;border-color:#dce9f8!important}
