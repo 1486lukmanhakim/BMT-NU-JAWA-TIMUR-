@@ -566,6 +566,7 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
    (payments.data||[]).forEach(p=>{const product=p.produk==='lainnya'?'personal':p.produk||'personal',key=paymentKey(branchId,product,p.kategori,{no_rekening:p.no_rekening,tanggal_jatuh_tempo:p.tanggal_jatuh_tempo});if(!latest.has(key))latest.set(key,p)});
    const unpaid=(source||[]).filter(x=>x.data?.nama&&x.data?.no_rekening&&x.data?.tanggal_jatuh_tempo).map(x=>({...x,produk:(x.data?._produk||'lainnya')==='lainnya'?'personal':x.data?._produk||'personal'})).filter(x=>latest.get(paymentKey(branchId,x.produk,x.kategori,x.data))?.status!=='sudah_bayar');
    const dayOnlyReport=v=>{const m=String(v||'').slice(0,10).match(/^\d{4}-\d{2}-(\d{2})$/);return m?Number(m[1]):0};
+   const parseDayRange=value=>{const raw=String(value||'').trim();if(!raw)return {from:0,to:31};const m=raw.match(/^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?$/);if(!m)return {from:0,to:31};const from=Number(m[1]),to=m[2]===undefined?from:Number(m[2]);return from>=1&&from<=31&&to>=from&&to<=31?{from,to}:{from:0,to:31}};
    const productGroupKey=x=>x.produk+'|'+x.kategori;
    const productGroupLabel=x=>String(x.produk||'personal').toUpperCase()+' — '+(x.kategori==='tunggakan'?'Tunggakan':'Jatuh Tempo');
    const availableGroups=[...new Map(unpaid.map(x=>[productGroupKey(x),x])).values()].sort((a,b)=>productGroupLabel(a).localeCompare(productGroupLabel(b),'id'));
