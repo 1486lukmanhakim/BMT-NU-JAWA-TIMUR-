@@ -29,7 +29,7 @@ const dayNumber=v=>{const s=String(v??'').slice(0,10),m=s.match(/^\d{4}-\d{2}-(\
 const sortByDay=(rows,getDate)=>[...(rows||[])].sort((a,b)=>dayNumber(getDate(a))-dayNumber(getDate(b)));
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const paymentKey = (branchId,product,kategori,data) => [branchId,product||'personal',kategori||'',String(data?.no_rekening||'').trim(),String(data?.tanggal_jatuh_tempo||'').slice(0,10)].join('|');
-const dayOnly = value => { const s=String(value??'').slice(0,10),m=s.match(/^\\d{4}-\\d{2}-(\\d{2})$/); return m?Number(m[1]):0; };
+const dayOnly = value => { const s=String(value??'').slice(0,10),m=s.match(/^\d{4}-\d{2}-(\d{2})$/); return m?Number(m[1]):0; };
 
 // Cache kuota hanya berlaku selama sesi halaman. Pemeriksaan otomatis cukup sekali
 // saat dashboard pertama kali dibuka; pembukaan menu lain tidak memanggil Fonnte.
@@ -68,7 +68,7 @@ async function buildReminderPreview(db,branchId,userId,row){
  let message=String(template);
  for(const [token,value] of Object.entries(replacements))message=message.split(token).join(String(value??''));
  if(!message.trim())throw new Error('Isi pesan WhatsApp kosong. Lengkapi format pesan sebelum mengirim pengingat.');
- let phone=String(data.nomor_hp||'').replace(/\\D/g,'');
+ let phone=String(data.nomor_hp||'').replace(/\D/g,'');
  if(phone.startsWith('00'))phone=phone.slice(2);
  if(phone.startsWith('0'))phone='62'+phone.slice(1);
  else if(!phone.startsWith('62'))phone='62'+phone;
@@ -281,7 +281,7 @@ export async function renderDashboard(db,root,user,branch){
   const renderRows=rows=>rows.map(x=>{
    const h=lastReminder.get(x.id),st=h?.status||'belum',label=st==='dibaca'?'✓✓ Dibaca':st==='sampai'?'✓✓ Diterima':st==='terkirim'?'✓ Terkirim':st==='gagal'?'Gagal':st==='pending'?'Menunggu':'Belum diingatkan';
    const color=st==='dibaca'?'#1677df':st==='sampai'||st==='terkirim'?'#66736c':st==='gagal'?'#b42318':'#68796f';
-   const paid=isPaid(x),last=h?.sent_at||h?.created_at,rawPhone=String(x.data?.nomor_hp||'').replace(/\\D/g,''),wa=rawPhone?(rawPhone.startsWith('0')?'62'+rawPhone.slice(1):rawPhone.startsWith('62')?rawPhone:'62'+rawPhone):'';
+   const paid=isPaid(x),last=h?.sent_at||h?.created_at,rawPhone=String(x.data?.nomor_hp||'').replace(/\D/g,''),wa=rawPhone?(rawPhone.startsWith('0')?'62'+rawPhone.slice(1):rawPhone.startsWith('62')?rawPhone:'62'+rawPhone):'';
    return '<tr class="'+(paid?'rh-paid-row':'')+'"><td><div class="rh-actions"><button type="button" class="rh-action rh-send" data-rh-send="'+esc(x.id)+'" '+(paid?'disabled title="Sudah bayar"':'')+'>Ingatkan</button><button type="button" class="rh-action rh-promise" data-rh-promise="'+esc(x.id)+'" '+(paid?'disabled title="Sudah bayar"':'')+'>Janji Bayar</button>'+(wa?'<a class="rh-action rh-contact" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">Hubungi</a>':'<span class="reminder-home-muted">Nomor kosong</span>')+'<button type="button" class="rh-action rh-paid" data-rh-paid="'+esc(x.id)+'">'+(paid?'Batalkan Sudah Bayar':'Sudah Bayar')+'</button></div></td><td><b>'+esc(x.kind||((x.kategori==='tunggakan'?'Tunggakan ':'Jatuh Tempo ')+productLabel(productOf(x))))+'</b></td><td><b>'+esc(x.data?.nama||'—')+'</b></td><td>'+esc(x.data?.nomor_hp||'—')+'</td><td>'+dateId(x.data?.tanggal_jatuh_tempo)+'</td><td><b style="color:'+(paid?'#18733b':'#68796f')+'">'+(paid?'Sudah Bayar':'Belum Bayar')+'</b></td><td><b style="color:'+color+'">'+label+'</b>'+(st==='gagal'&&h?.failed_reason?'<small style="display:block;color:#b42318">'+esc(h.failed_reason)+'</small>':'')+'</td><td>'+esc(last?new Date(last).toLocaleString('id-ID'):'—')+'</td></tr>';
   }).join('')||'<tr><td colspan="8">Tidak ada data untuk tanggal dan kelompok yang dipilih.</td></tr>';
   const getGroupRows=key=>{const parts=key.split(':'),p=parts[0],k=parts[1];return allDashboardRows().filter(x=>productOf(x)===p&&x.kategori===k&&isDate(x,dateValue())&&statusMatch(x)).map(x=>({...x,kind:(k==='tunggakan'?'Tunggakan ':'Jatuh Tempo ')+productLabel(p)}));};
