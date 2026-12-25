@@ -673,7 +673,7 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
    showAlert('Riwayat pengiriman gagal dimuat: '+historyErrors.map(e=>e.message).join(' · '),{title:'Gagal Memuat Riwayat',kind:'error'});
   }else{
    body.innerHTML=historyRows.map((x,i)=>'<tr><td>'+esc(new Date(x.waktu||x.created_at).toLocaleString('id-ID'))+'</td><td>'+esc(x.nama||'—')+'</td><td>'+esc(x.nomor_hp||'—')+'</td><td>'+dateId(x.tanggal_jatuh_tempo)+'</td><td>'+statusIcon(x.status)+'</td><td>'+esc(x.alasan||x.jenis||'—')+(x.pesan?'<button type="button" class="secondary" data-report-message="'+i+'" style="margin-top:6px">Lihat isi pesan</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6">Belum ada riwayat pengiriman.</td></tr>';
-   body.querySelectorAll('[data-report-message]').forEach(btn=>btn.onclick=()=>{const x=historyRows[Number(btn.dataset.reportMessage)];if(x?.pesan)showWhatsAppPreview({name:x.nama||'Anggota',phone:x.nomor_hp||'',message:x.pesan,sendable:false})});
+   body.querySelectorAll('[data-report-message]').forEach(btn=>btn.onclick=()=>{const x=historyRows[Number(btn.dataset.reportMessage)];if(x?.pesan)showWhatsAppPreview({name:x.nama||'Anggota',phone:x.nomor_hp||'',message:x.pesan,status:x.status,sendable:false})});
    if(historyErrors.length)showAlert('Sebagian sumber riwayat tidak dapat dibaca: '+historyErrors.map(e=>e.message).join(' · '),{title:'Riwayat Sebagian',kind:'warning'});
   }
   const historyPromise=current.data||[];
