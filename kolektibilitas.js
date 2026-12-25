@@ -2,7 +2,7 @@ import { showAlert, showConfirm } from './dialogs.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = v => Number(v || 0).toLocaleString('id-ID');
-const whatsappDigits = value => { let digits = String(value ?? '').replace(/\\D/g, ''); if (digits.startsWith('0')) digits = '62' + digits.slice(1); else if (digits.startsWith('8')) digits = '62' + digits; return digits; };
+const whatsappDigits = value => { let digits = String(value ?? '').replace(/\D/g, ''); if (digits.startsWith('0')) digits = '62' + digits.slice(1); else if (digits.startsWith('8')) digits = '62' + digits; return digits; };
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const dueDay = v => { const m = String(v || '').slice(0, 10).match(/^\d{4}-\d{2}-(\d{2})$/); return m ? Number(m[1]) : null; };
 const dateLabel = v => {
