@@ -68,7 +68,29 @@ const style = `<style>
 .kol-actions{display:flex;gap:5px;flex-wrap:nowrap;flex:0 0 auto}.kol-actions button{min-height:32px;padding:6px 9px!important;border-radius:8px!important;font-size:11px;font-weight:750}.kol-delete{background:#ffebeb!important;color:#a32626!important;border:1px solid #f4caca!important}.kol-name-cell{display:flex;align-items:center;gap:10px;min-width:310px}.kol-name-text{min-width:0}.kol-name-text b{display:block;white-space:normal}.kol-name-text small{display:block;color:#718178;margin-top:4px;white-space:normal}.kol-pay{background:#e5f5e9!important;color:#17613d!important}.kol-promise{background:#fff4d9!important;color:#855514!important;border:1px solid #f0dfb8!important}
 .kol-tag{display:inline-block;border-radius:20px;padding:4px 8px;background:#edf5ef;color:#18583d;font-size:11px;font-weight:800}.kol-tag.k2{background:#fff5df;color:#8a5b0c}.kol-tag.k3{background:#ffead2;color:#99500c}.kol-tag.k4{background:#ffe7e7;color:#a33131}
 .kol-modal[hidden]{display:none!important}.kol-modal{position:fixed;z-index:12000;inset:0;background:#10251bb8;display:grid;place-items:center;padding:14px}.kol-modal-card{width:min(560px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 20px 70px #0004}.kol-modal-card h3{margin:4px 0 8px}.kol-field{display:block;margin:12px 0;font-size:12px;font-weight:750;color:#42574a}.kol-field input,.kol-field textarea{display:block;width:100%;box-sizing:border-box;padding:11px;border:1px solid #dce6de;border-radius:9px;margin-top:6px;background:#fff;font:14px Arial}.kol-field textarea{min-height:76px;resize:vertical}.kol-modal-actions{display:flex;gap:8px;margin-top:14px}.kol-modal-actions button{flex:1;min-height:42px}.kol-preview{max-height:42dvh;overflow:auto;border:1px solid #e5eee7;border-radius:10px;margin:10px 0}.kol-preview table{width:100%;border-collapse:collapse;min-width:540px}.kol-preview th,.kol-preview td{padding:8px;border-bottom:1px solid #eee;text-align:left;font-size:11px}
-.kol-config-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}@media(max-width:650px){.kol-search{grid-template-columns:1fr}.kol-toolbar{display:grid;grid-template-columns:1fr 1fr}.kol-toolbar button{width:100%}.kol-card{padding:13px}.kol-modal{padding:8px;align-items:end}.kol-modal-card{border-radius:16px 16px 0 0;max-height:92dvh;padding:15px}.kol-config-grid{grid-template-columns:1fr}.kol-modal-actions{flex-direction:column}}
+.kol-config-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}@media(max-width:760px){
+.kol-search{grid-template-columns:1fr}.kol-toolbar{display:grid;grid-template-columns:1fr 1fr}.kol-toolbar button{width:100%}
+.kol-card{padding:13px}.kol-modal{padding:8px;align-items:end}.kol-modal-card{border-radius:16px 16px 0 0;max-height:92dvh;padding:15px}.kol-config-grid{grid-template-columns:1fr}.kol-modal-actions{flex-direction:column}
+.kol-scroll{overflow:visible;border:0}
+.kol-table{display:block;width:100%;min-width:0;border-collapse:separate}
+.kol-table thead{display:none}
+.kol-table tbody{display:grid;gap:10px}
+.kol-table tbody tr{display:block;overflow:hidden;border:1px solid #e2ebe4;border-radius:12px;background:#fff;box-shadow:0 2px 8px #173b280a}
+.kol-table tbody td{display:flex;align-items:center;justify-content:space-between;gap:12px;width:auto;min-width:0;padding:10px 11px;white-space:normal;font-size:12px;text-align:right}
+.kol-table tbody td:not(:last-child){border-bottom:1px solid #edf1ed}
+.kol-table tbody td::before{content:attr(data-label);flex:0 0 40%;max-width:40%;color:#68786d;font-size:11px;font-weight:700;text-align:left}
+.kol-table tbody td[data-label="Anggota"]{display:block;text-align:left}
+.kol-table tbody td[data-label="Anggota"]::before{display:none}
+.kol-name-cell{display:flex;flex-direction:column;align-items:stretch;gap:9px;min-width:0}
+.kol-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+.kol-actions button{width:100%;min-width:0;padding:8px 4px!important;font-size:11px}
+.kol-name-text b{font-size:13px;line-height:1.35}.kol-name-text small{font-size:11px;line-height:1.4}
+.kol-table tbody td.kol-select-cell{display:none}
+.kol-table.kol-selecting tbody td.kol-select-cell{display:flex;justify-content:flex-start;padding:8px 11px}
+.kol-table.kol-selecting tbody td.kol-select-cell::before{content:"Pilih anggota";display:block}
+.kol-table tbody td[colspan]{display:block;text-align:center}
+}
+@media(max-width:380px){.kol-toolbar{grid-template-columns:1fr}.kol-table tbody td{gap:8px;padding:9px}.kol-table tbody td::before{flex-basis:36%;max-width:36%}.kol-actions button{font-size:10px}}
 </style>`;
 
 export async function renderKolektibilitas(db, root, user, branch, branches = []) {
