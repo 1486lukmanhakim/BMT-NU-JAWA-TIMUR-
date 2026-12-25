@@ -360,7 +360,8 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true, raw: false });
     const ws = wb.Sheets[wb.SheetNames[0]]; if (!ws) throw new Error('Lembar Excel tidak ditemukan.');
     // raw:false membaca nilai sesuai format tampilan Excel, termasuk nol di depan pada format angka.
-    const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+    // Ambil nilai asli sel Excel (bukan teks hasil format tampilan). Ini mencegah 8.800.000,00 dibaca keliru sebagai 880.000.000.
+    const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
     const cfg = activeConfig || defaultConfig(), start = Math.max(0, Number(cfg.startRow || 2) - 1), map = cfg.columns || {};
     const out = [];
     for (let i = start; i < matrix.length; i++) {
