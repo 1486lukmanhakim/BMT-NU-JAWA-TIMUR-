@@ -191,10 +191,18 @@ export async function renderBranchSettings(db,root,user,branch){
   btn.disabled=true;btn.textContent='Menyimpan…';
   try{
    if(String(branch.id)!==String(user?.app_metadata?.cabang_id||''))throw new Error('PIN dan nama login hanya dapat diubah untuk cabang dari akun yang sedang masuk.');
-   const {data:sessionData,error:sessionError}=await db.auth.getSession();
-   if(sessionError||!sessionData?.session?.access_token)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');
+   let {data:sessionData,error:sessionError}=await db.auth.getSession();
+   if(sessionError)throw new Error('Tidak dapat membaca sesi login. Silakan login kembali.');
+   let activeSession=sessionData?.session||null;
+   if(!activeSession?.refresh_token)throw new Error('Sesi login sudah berakhir. Silakan login kembali.');
+   // Perbarui access token sebelum memanggil Edge Function agar token kedaluwarsa tidak dikirim.
+   const refreshed=await db.auth.refreshSession();
+   if(refreshed.error||!refreshed.data?.session?.access_token)throw new Error('Sesi login sudah berakhir. Silakan login kembali.');
+   activeSession=refreshed.data.session;
+   const {data:verifiedUser,error:verifyError}=await db.auth.getUser(activeSession.access_token);
+   if(verifyError||!verifiedUser?.user)throw new Error('Sesi login tidak valid. Silakan login kembali.');
    const response=await fetch('https://vfmblvkfentvokqlnhgh.supabase.co/functions/v1/branch-access',{
-    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+sessionData.session.access_token},
+    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+activeSession.access_token},
     body:JSON.stringify({action:'update_credentials',nama,pin,old_pin:oldPin})
    });
    const result=await response.json();
