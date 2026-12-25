@@ -28,6 +28,8 @@ const dateId = v => v ? new Date(String(v).slice(0,10)+'T00:00:00').toLocaleDate
 const dayNumber=v=>{const s=String(v??'').slice(0,10),m=s.match(/^\d{4}-\d{2}-(\d{2})$/);if(m)return Number(m[1]);const d=new Date(v);return Number.isNaN(d.getTime())?99:d.getDate()};
 const sortByDay=(rows,getDate)=>[...(rows||[])].sort((a,b)=>dayNumber(getDate(a))-dayNumber(getDate(b)));
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const paymentKey = (branchId,product,kategori,data) => [branchId,product||'personal',kategori||'',String(data?.no_rekening||'').trim(),String(data?.tanggal_jatuh_tempo||'').slice(0,10)].join('|');
+const dayOnly = value => { const s=String(value??'').slice(0,10),m=s.match(/^\\d{4}-\\d{2}-(\\d{2})$/); return m?Number(m[1]):0; };
 
 // Cache kuota hanya berlaku selama sesi halaman. Pemeriksaan otomatis cukup sekali
 // saat dashboard pertama kali dibuka; pembukaan menu lain tidak memanggil Fonnte.
@@ -201,8 +203,8 @@ export async function renderDashboard(db,root,user,branch){
  .rh-quota{display:flex;align-items:center;justify-content:space-between;gap:14px;background:linear-gradient(130deg,#eaf7ee,#f7fbf8);border:1px solid #d7eadc;border-radius:14px;padding:14px 16px;margin-top:14px}
  .rh-quota strong{display:block;font-size:25px;letter-spacing:-.5px;color:#145b3b;margin-top:3px}
  .rh-quota button,.rh-action{border:1px solid #d9e8dd!important;background:#f6faf7!important;color:#245a3b!important;border-radius:9px!important;padding:8px 10px!important;font-weight:750!important;cursor:pointer}
- .rh-actions{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:205px}
- .rh-actions .rh-action{width:100%;min-height:44px;min-width:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;padding:10px 12px!important}
+ .rh-actions{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:145px}
+ .rh-actions .rh-action{width:100%;min-height:32px;min-width:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;padding:6px 8px!important;font-size:11px}
  .rh-actions .rh-send{background:#e9f5ed!important;color:#17613d!important}
  .rh-actions .rh-promise{background:#fff7e8!important;color:#855514!important;border-color:#f0e1c1!important}
  .rh-actions .rh-contact{background:#edf5ff!important;color:#245b9b!important;border-color:#dce9f8!important;text-decoration:none}
@@ -210,28 +212,32 @@ export async function renderDashboard(db,root,user,branch){
  .rh-modal-card{width:min(420px,100%);background:#fff;border-radius:17px;padding:20px;box-shadow:0 20px 70px #0004}
  .rh-modal-card input{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #dce8df;border-radius:10px;margin:8px 0 14px}
  .rh-modal-actions{display:flex;gap:8px}.rh-modal-actions button{flex:1;min-height:42px;border-radius:9px;border:1px solid #dce8df;font-weight:700}
+ .rh-paid-row td{background:#e9f8ed!important}.rh-paid-row:hover td{background:#dcf3e2!important}
+ .rh-stat-click{cursor:pointer;transition:transform .15s,box-shadow .15s}.rh-stat-click:hover{transform:translateY(-2px);box-shadow:0 8px 20px #1c6a4020}.rh-stat-click:focus{outline:2px solid #229b78;outline-offset:2px}
+ .rh-modal-card-wide{width:min(1050px,100%);max-height:calc(100dvh - 36px);overflow:auto}
  @media(max-width:650px){.rh-quota{align-items:flex-start}.rh-actions{min-width:0}.rh-actions .rh-action{font-size:11px;padding:7px!important}.reminder-home-table{min-width:920px}}
  </style>
  <div class="reminder-home">
   <section class="reminder-home-card">
    <div class="eyebrow">RINGKASAN PENGINGAT</div><h2>Aktivitas Pengingat</h2>
    <p class="reminder-home-muted">Ringkasan khusus cabang <b>${esc(branch?.nama||'aktif')}</b>. Daftar mengikuti hari pengingat (tanggal saja); bulan dan tahun tidak menjadi syarat pencocokan.</p>
-   <div class="excel-grid" style="align-items:end"><label class="excel-field">Pilih tanggal<input id="rhDate" type="date" value="${initialDate}"></label><label class="excel-field">Kelompok data<select id="rhProduct"><option value="all">Semua kategori</option><option value="personal">PERSONAL</option><option value="lasisma">LASISMA</option><option value="mgb">MGB</option></select></label></div>
-   <div class="reminder-home-grid"><div class="reminder-home-stat" id="rhJatuhCard"><small>JATUH TEMPO PERSONAL</small><strong id="rhJatuh">—</strong></div><div class="reminder-home-stat" id="rhTunggakanCard"><small>TUNGGAKAN PERSONAL</small><strong id="rhTunggakan">—</strong></div><div class="reminder-home-stat" id="rhLasismaJatuhCard"><small>JATUH TEMPO LASISMA</small><strong id="rhLasismaJatuh">—</strong></div><div class="reminder-home-stat" id="rhLasismaTunggakanCard"><small>TUNGGAKAN LASISMA</small><strong id="rhLasismaTunggakan">—</strong></div><div class="reminder-home-stat" id="rhMgbCard"><small>JATUH TEMPO MGB</small><strong id="rhMgb">—</strong></div></div>
+   <div class="excel-grid" style="align-items:end"><label class="excel-field">Pilih tanggal<input id="rhDate" type="date" value="${initialDate}"></label><label class="excel-field">Kelompok data<select id="rhProduct"><option value="all">Semua kategori</option><option value="personal">PERSONAL</option><option value="lasisma">LASISMA</option><option value="mgb">MGB</option></select></label><label class="excel-field">Status pembayaran<select id="rhPaymentStatus"><option value="all">Semua status</option><option value="sudah_bayar">Sudah Bayar</option><option value="belum_bayar">Belum Bayar</option></select></label></div>
+   <div class="reminder-home-grid"><div class="reminder-home-stat" id="rhJatuhCard" class="rh-stat-click" role="button" tabindex="0" data-rh-group="personal:jatuh_tempo"><small>JATUH TEMPO PERSONAL</small><strong id="rhJatuh">—</strong></div><div class="reminder-home-stat" id="rhTunggakanCard" class="rh-stat-click" role="button" tabindex="0" data-rh-group="personal:tunggakan"><small>TUNGGAKAN PERSONAL</small><strong id="rhTunggakan">—</strong></div><div class="reminder-home-stat" id="rhLasismaJatuhCard" class="rh-stat-click" role="button" tabindex="0" data-rh-group="lasisma:jatuh_tempo"><small>JATUH TEMPO LASISMA</small><strong id="rhLasismaJatuh">—</strong></div><div class="reminder-home-stat" id="rhLasismaTunggakanCard" class="rh-stat-click" role="button" tabindex="0" data-rh-group="lasisma:tunggakan"><small>TUNGGAKAN LASISMA</small><strong id="rhLasismaTunggakan">—</strong></div><div class="reminder-home-stat" id="rhMgbCard" class="rh-stat-click" role="button" tabindex="0" data-rh-group="mgb:jatuh_tempo"><small>JATUH TEMPO MGB</small><strong id="rhMgb">—</strong></div></div>
    <div class="rh-quota"><div><small style="font-weight:800;color:#557361">SISA KUOTA FONNTE · ${esc(branch?.nama||'CABANG AKTIF')}</small><strong id="rhQuota">Memuat…</strong><span class="reminder-home-muted" id="rhQuotaInfo">Mengambil kuota khusus cabang ini</span></div><button type="button" id="rhRefreshQuota" aria-label="Perbarui kuota">↻ Perbarui</button></div>
    <p class="reminder-home-muted" style="margin-bottom:0">Kuota diambil menggunakan token Fonnte cabang ini. Kuota cabang lain tidak digabungkan.</p>
   </section>
   <section class="reminder-home-card">
    <h3 id="rhListTitle">Daftar yang perlu diperhatikan</h3>
-   <div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Aksi</th><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr></thead><tbody id="rhRows"><tr><td colspan="7">Memuat data…</td></tr></tbody></table></div>
+   <div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Aksi</th><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Bayar</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr></thead><tbody id="rhRows"><tr><td colspan="8">Memuat data…</td></tr></tbody></table></div>
    <p class="reminder-home-muted" id="rhFoot">Memuat ringkasan…</p>
   </section>
  </div>
+ <div class="rh-modal" id="rhGroupModal" hidden><div class="rh-modal-card rh-modal-card-wide"><button type="button" class="secondary" id="rhGroupClose" style="float:right">✕ Tutup</button><h3 id="rhGroupTitle">Data Kelompok</h3><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Aksi</th><th>Kelompok</th><th>Nama</th><th>Nomor HP</th><th>Tanggal</th><th>Status Bayar</th><th>Status Pengingat</th><th>Terakhir Diingatkan</th></tr></thead><tbody id="rhGroupRows"></tbody></table></div></div></div>
  <div class="rh-modal" id="rhPromiseModal" hidden><div class="rh-modal-card"><h3>Catat Janji Bayar</h3><p id="rhPromiseName" class="reminder-home-muted"></p><label class="excel-field">Tanggal janji bayar<input id="rhPromiseDate" type="date"></label><div class="rh-modal-actions"><button type="button" id="rhPromiseSave">Simpan Janji</button><button type="button" id="rhPromiseCancel">Batal</button></div></div></div>`;
  enableMouseDragScroll(root);
- const $=s=>root.querySelector(s),body=$('#rhRows');
- if(!branchId){body.innerHTML='<tr><td colspan="7">Cabang aktif belum dipilih.</td></tr>';return}
- let promiseTarget=null,quotaBusy=false;
+ const $=s=>root.querySelector(s),body=$('#rhRows'),groupBody=$('#rhGroupRows');
+ if(!branchId){body.innerHTML='<tr><td colspan="8">Cabang aktif belum dipilih.</td></tr>';return}
+ let promiseTarget=null,quotaBusy=false,dashboardRows=[],paymentMap=new Map();
  const formatQuota=v=>{if(v===null||v===undefined||v==='')return 'Belum tersedia';const n=Number(v);return Number.isFinite(n)?n.toLocaleString('id-ID'):String(v)};
  async function refreshQuota(){
   if(quotaBusy)return;quotaBusy=true;
@@ -255,8 +261,8 @@ export async function renderDashboard(db,root,user,branch){
   return all;
  }
  try{
-  const [jatuhRows,tunggakanRows,history]=await Promise.all([readCategory('jatuh_tempo'),readCategory('tunggakan'),db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,failed_reason').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(3000)]);
-  const lastReminder=new Map();(history.data||[]).forEach(x=>{if(x.source_row_id&&!lastReminder.has(x.source_row_id))lastReminder.set(x.source_row_id,x)});
+  const [jatuhRows,tunggakanRows,history,payments]=await Promise.all([readCategory('jatuh_tempo'),readCategory('tunggakan'),db.from('pengingat_excel_riwayat').select('source_row_id,status,created_at,sent_at,failed_reason').eq('cabang_id',branchId).order('created_at',{ascending:false}).limit(3000),db.from('pengingat_excel_pembayaran').select('*').eq('cabang_id',branchId)]);
+  const lastReminder=new Map();(history.data||[]).forEach(x=>{if(x.source_row_id&&!lastReminder.has(x.source_row_id))lastReminder.set(x.source_row_id,x)});if(payments.error)throw payments.error;paymentMap=new Map((payments.data||[]).map(x=>[paymentKey(branchId,x.produk,x.kategori,{no_rekening:x.no_rekening,tanggal_jatuh_tempo:x.tanggal_jatuh_tempo}),x]));
   // Dashboard mencocokkan HARI saja: bulan dan tahun pada tanggal jatuh tempo
   // tidak menjadi syarat karena data diperbarui setiap bulan.
    // Dashboard menampilkan data berdasarkan angka hari jatuh tempo saja.
