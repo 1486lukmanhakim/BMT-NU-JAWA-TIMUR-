@@ -662,18 +662,18 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
  .promise-template-card select{display:block;width:100%;padding:11px;border:1px solid #dce6de;border-radius:10px;background:#fff;margin-top:6px}
  @media(max-width:520px){.promise-template-card{padding:15px;border-radius:15px}.promise-template-actions{flex-direction:column}.promise-template-actions button{width:100%}}
  </style>
- <div class="excel-actions"><button type="button" id="openPromiseTemplate" class="secondary">💬 Format Pesan Janji Bayar</button></div>
- <div class="promise-template-modal" id="promiseTemplateModal" hidden role="dialog" aria-modal="true" aria-labelledby="promiseTemplateTitle">
+ <div class="excel-actions"><button type="button" id="openPromiseSchedule" class="secondary">🕒 Atur Jadwal Janji Bayar</button><button type="button" id="openPromiseTemplate" class="secondary">💬 Format Pesan Janji Bayar</button></div>
+ <style>.promise-schedule-modal[hidden]{display:none!important}.promise-schedule-modal{position:fixed;z-index:11090;inset:0;display:grid;place-items:center;padding:16px;background:rgba(12,31,21,.62);backdrop-filter:blur(5px)}.promise-schedule-card{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:#fff;border:1px solid #dce9df;border-radius:18px;padding:20px;box-shadow:0 22px 70px #0005;color:#20372b}.promise-schedule-card label{display:block;margin:12px 0;font-size:13px;font-weight:700}.promise-schedule-card input,.promise-schedule-card select{display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:6px;border:1px solid #dce6de;border-radius:10px;background:#fff}.promise-schedule-actions{display:flex;gap:9px;margin-top:14px}.promise-schedule-actions button{flex:1;min-height:42px}</style><div class="promise-schedule-modal" id="promiseScheduleModal" hidden role="dialog" aria-modal="true" aria-labelledby="promiseScheduleTitle"><section class="promise-schedule-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h3 id="promiseScheduleTitle">Jadwal Janji Bayar</h3><button type="button" class="secondary" id="closePromiseSchedule">✕</button></div><p class="reminder-home-muted">Pengingat dihitung dari tanggal janji bayar. Perubahan akan langsung mengganti cron cabang ini.</p><label>Cabang<select id="promiseScheduleBranch"></select></label><label>Hari pengingat<select id="promiseScheduleDays"></select></label><label>Jam pengiriman (WIB)<input id="promiseScheduleTime" type="time" step="60" value="07:30"></label><label>Status<select id="promiseScheduleEnabled"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label><p id="promiseScheduleStatus" class="reminder-home-muted" aria-live="polite"></p><div class="promise-schedule-actions"><button type="button" id="savePromiseSchedule">Simpan Jadwal</button><button type="button" class="secondary" id="cancelPromiseSchedule">Batal</button></div></section></div><div class="promise-template-modal" id="promiseTemplateModal" hidden role="dialog" aria-modal="true" aria-labelledby="promiseTemplateTitle">
   <section class="promise-template-card">
    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div><div class="eyebrow">FORMAT PESAN WHATSAPP CABANG</div><h3 id="promiseTemplateTitle" style="margin:7px 0 4px">Format Pesan Janji Bayar</h3></div><button type="button" id="closePromiseTemplate" class="secondary" aria-label="Tutup popup">✕</button></div>
-   <p class="reminder-home-muted">Format ini hanya digunakan untuk pengingat Janji Bayar H-1. Setiap cabang menyimpan formatnya sendiri. Gunakan variabel {nama}, {no_rekening}, {alamat}, {jenis_barang}, {tanggal_transaksi}, dan {tanggal_janji}.</p>
+   <p class="reminder-home-muted">Format ini digunakan untuk pengingat Janji Bayar sesuai pengaturan H- dan jam masing-masing cabang. Gunakan variabel {nama}, {no_rekening}, {alamat}, {jenis_barang}, {tanggal_transaksi}, dan {tanggal_janji}.</p>
    <label class="excel-field">Cabang<select id="promiseTemplateBranch"></select></label>
    <label class="excel-field">Isi format pesan<textarea id="promiseTemplateText" rows="7" placeholder="Tempel atau tulis format pesan WhatsApp Janji Bayar…"></textarea></label>
    <p class="reminder-home-muted" id="promiseTemplateStatus" aria-live="polite">Format tersimpan akan dimuat sesuai cabang yang dipilih.</p>
    <div class="promise-template-actions"><button type="button" id="savePromiseTemplate">Simpan Format Pesan</button><button type="button" id="cancelPromiseTemplate" class="secondary">Batal</button></div>
   </section>
  </div>
- <p class="reminder-home-muted">Riwayat semua janji bayar dan status pesan pengingat H-1.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Tanggal Dicatat</th><th>Nama</th><th>Sumber</th><th>Janji Bayar</th><th>Catatan</th><th>Status Janji</th><th>Status WhatsApp</th><th>Waktu Kirim</th></tr></thead><tbody id="rhPromises"><tr><td colspan="8">Memuat janji bayar…</td></tr></tbody></table></div></div></section>`;
+ <p class="reminder-home-muted">Riwayat semua janji bayar dan status pesan pengingat sesuai jadwal cabang.</p><div class="reminder-home-scroll"><table class="reminder-home-table"><thead><tr><th>Tanggal Dicatat</th><th>Nama</th><th>Sumber</th><th>Janji Bayar</th><th>Catatan</th><th>Status Janji</th><th>Status WhatsApp</th><th>Waktu Kirim</th></tr></thead><tbody id="rhPromises"><tr><td colspan="8">Memuat janji bayar…</td></tr></tbody></table></div></div></section>`;
  enableMouseDragScroll(root);
  const $=x=>root.querySelector(x);
  $('#reportHistoryPanel').hidden=isPromise;$('#reportPromisePanel').hidden=!isPromise;
@@ -706,7 +706,31 @@ export async function renderReport(db,root,user,branch,page='whatsapp',branches=
  const fixedBranch=user?.app_metadata?.cabang_id||null;
  const templateBranches=(branches||[]).filter(b=>!fixedBranch||b.id===fixedBranch);
  const branchOptions=templateBranches.length?templateBranches:(branch?[branch]:[]);
- $('#promiseTemplateBranch').innerHTML=branchOptions.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.nama)+'</option>').join('');
+ 
+  $('#promiseScheduleBranch').innerHTML=branchOptions.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.nama)+'</option>').join('');
+  $('#promiseScheduleDays').innerHTML=Array.from({length:31},(_,i)=>'<option value="'+i+'">H-'+i+(i===0?' (Hari H)':'')+'</option>').join('');
+  const promiseScheduleModal=$('#promiseScheduleModal'),promiseScheduleStatus=$('#promiseScheduleStatus');
+  const closePromiseSchedule=()=>{promiseScheduleModal.hidden=true};
+  async function loadPromiseSchedule(){
+   const id=$('#promiseScheduleBranch').value;promiseScheduleStatus.textContent='Memuat jadwal…';
+   const {data,error}=await db.rpc('get_jadwal_pengingat_excel',{p_cabang_id:id,p_produk:'janji_bayar',p_jenis:'janji_bayar'});
+   if(error){promiseScheduleStatus.textContent='Gagal memuat jadwal: '+error.message;return}
+   $('#promiseScheduleDays').value=String(data?.hari_sebelum??1);$('#promiseScheduleTime').value=data?.jam_kirim||'07:30';$('#promiseScheduleEnabled').value=String(data?.enabled!==false);promiseScheduleStatus.textContent='';
+  }
+  $('#openPromiseSchedule').onclick=async()=>{promiseScheduleModal.hidden=false;$('#promiseScheduleBranch').value=branchOptions.some(b=>b.id===branch?.id)?branch.id:(branchOptions[0]?.id||'');await loadPromiseSchedule()};
+  $('#closePromiseSchedule').onclick=closePromiseSchedule;$('#cancelPromiseSchedule').onclick=closePromiseSchedule;
+  promiseScheduleModal.addEventListener('click',e=>{if(e.target===promiseScheduleModal)closePromiseSchedule()});
+  $('#promiseScheduleBranch').onchange=loadPromiseSchedule;
+  $('#savePromiseSchedule').onclick=async()=>{
+   const btn=$('#savePromiseSchedule'),id=$('#promiseScheduleBranch').value,time=$('#promiseScheduleTime').value,days=Number($('#promiseScheduleDays').value),enabled=$('#promiseScheduleEnabled').value==='true';
+   if(!id||!time||!Number.isInteger(days)||days<0||days>30){promiseScheduleStatus.textContent='Periksa cabang, hari pengingat, dan jam pengiriman.';return}
+   btn.disabled=true;btn.textContent='Menyimpan…';
+   const {error}=await db.rpc('simpan_jadwal_pengingat_excel',{p_cabang_id:id,p_produk:'janji_bayar',p_jenis:'janji_bayar',p_hari_sebelum:days,p_jam_kirim:time,p_enabled:enabled});
+   btn.disabled=false;btn.textContent='Simpan Jadwal';
+   if(error){promiseScheduleStatus.textContent='Jadwal gagal disimpan: '+error.message;return}
+   await showAlert(enabled?'Jadwal Janji Bayar tersimpan: H-'+days+' pukul '+time+' WIB. Cron langsung diperbarui.':'Jadwal Janji Bayar dinonaktifkan. Cron cabang ini dihentikan.',{title:'Jadwal Berhasil Disimpan',kind:'success'});closePromiseSchedule();
+  };
+  $('#promiseTemplateBranch').innerHTML=branchOptions.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.nama)+'</option>').join('');
  const templateModal=$('#promiseTemplateModal'),templateBranch=$('#promiseTemplateBranch'),templateText=$('#promiseTemplateText'),templateStatus=$('#promiseTemplateStatus');
  async function loadPromiseTemplate(){
   const id=templateBranch.value;
