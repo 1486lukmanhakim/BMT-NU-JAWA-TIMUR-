@@ -43,10 +43,19 @@ async function changeMemberPhone(db,branchId,row){
   return false;
  }
  const updatedData={...(row.data||{}),nomor_hp:value};
- const {error}=await db.from('pengingat_excel_lainnya').update({data:updatedData}).eq('id',row.id).eq('cabang_id',branchId);
+ const {data:saved,error}=await db.from('pengingat_excel_lainnya')
+  .update({data:updatedData})
+  .eq('id',row.id).eq('cabang_id',branchId)
+  .select('id,data').maybeSingle();
  if(error){await showAlert('Nomor WhatsApp gagal diperbarui: '+error.message,{title:'Gagal Mengganti Nomor',kind:'error'});return false}
- row.data=updatedData;
- await showAlert('Nomor WhatsApp anggota berhasil diperbarui menjadi '+value+'.',{title:'Nomor Berhasil Diperbarui',kind:'success'});
+ if(!saved?.id){await showAlert('Database belum mengonfirmasi perubahan nomor. Silakan muat ulang data dan periksa kembali.',{title:'Perubahan Belum Terkonfirmasi',kind:'warning'});return false}
+ const confirmedData=saved.data&&typeof saved.data==='object'?saved.data:updatedData;
+ // Mutasi objek data yang sama agar tabel Dashboard, Personal, MGB, Lasisma,
+ // dan laporan yang memakai baris sumber ini langsung melihat nomor terbaru.
+ if(row.data&&typeof row.data==='object')Object.assign(row.data,confirmedData,{nomor_hp:confirmedData.nomor_hp||value});
+ else row.data={...confirmedData,nomor_hp:confirmedData.nomor_hp||value};
+ const savedPhone=String(row.data.nomor_hp||value);
+ await showAlert('Nomor WhatsApp anggota berhasil diperbarui menjadi '+savedPhone+'. Tampilan langsung diperbarui.',{title:'Nomor Berhasil Diperbarui',kind:'success'});
  return true;
 }
 
