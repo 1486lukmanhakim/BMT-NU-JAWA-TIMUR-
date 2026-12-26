@@ -139,7 +139,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
         <button type="button" id="kolAdd">＋ Tambah Data</button>
         <button type="button" class="secondary" id="kolReplace">↻ Ganti Data</button>
         <button type="button" class="secondary" id="kolConfig">⚙ Konfigurasi Excel</button>
-        <button type="button" class="kol-bulk-delete" id="kolBulkDelete">Nonaktifkan Data Masal</button><button type="button" class="secondary" id="kolCancelSelect" hidden>Batal</button>
+        <button type="button" class="kol-bulk-delete" id="kolBulkDelete">Hapus Data Masal</button><button type="button" class="secondary" id="kolCancelSelect" hidden>Batal</button>
         <input type="file" id="kolFile" accept=".xls,.xlsx,.xlsm" hidden>
       </div>
       <p class="kol-muted" id="kolStatus" role="status">Konfigurasi impor disimpan terpisah untuk setiap cabang.</p>
@@ -236,7 +236,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     selectVisible.checked = visibleIds.length > 0 && visibleIds.every(id => selectedIds.has(id));
     selectVisible.indeterminate = visibleIds.some(id => selectedIds.has(id)) && !selectVisible.checked;
     const bulkButton = $('#kolBulkDelete');
-    bulkButton.textContent = selectionMode ? 'Nonaktifkan Terpilih (' + selectedIds.size.toLocaleString('id-ID') + ')' : 'Nonaktifkan Data Masal';
+    bulkButton.textContent = selectionMode ? 'Hapus Terpilih (' + selectedIds.size.toLocaleString('id-ID') + ')' : 'Hapus Data Masal';
     bulkButton.disabled = selectionMode && selectedIds.size === 0;
     $('#kolCancelSelect').hidden = !selectionMode;
     selectVisible.disabled = !selectionMode;
@@ -316,29 +316,36 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     if (!selectionMode) { setSelectionMode(true); return; }
     const ids = [...selectedIds].filter(id => records.some(x => x.id === id));
     if (!ids.length) return;
-    if (!await showConfirm('Anda akan menonaktifkan ' + ids.length.toLocaleString('id-ID') + ' anggota terpilih. Riwayat pembayaran dan WhatsApp tetap disimpan; Janji Bayar aktif dibatalkan agar tidak mengirim pengingat untuk anggota yang dinonaktifkan. Lanjutkan?', { title: 'Nonaktifkan Data Kolektibilitas Masal', okText: 'Ya, Nonaktifkan', kind: 'danger' })) return;
-    const btn = $('#kolBulkDelete'); btn.disabled = true; btn.textContent = 'Menonaktifkan…';
+    if (!await showConfirm(
+      'Anda akan menghapus permanen ' + ids.length.toLocaleString('id-ID') + ' anggota Kolektibilitas terpilih beserta seluruh riwayat WhatsApp, pembayaran, dan Janji Bayar yang terhubung. Data yang dihapus tidak dapat dipulihkan. Anggota yang tidak dipilih, cabang lain, serta kelompok Personal, MGB, dan Lasisma tetap aman. Lanjutkan?',
+      { title: 'Hapus Data Kolektibilitas Masal', okText: 'Ya, Hapus Permanen', kind: 'danger' }
+    )) return;
+    const btn = $('#kolBulkDelete'); btn.disabled = true; btn.textContent = 'Menghapus…';
     try {
-      const idCabang = branchId();
-      for (let i = 0; i < ids.length; i += 100) {
-        const batch = ids.slice(i, i + 100);
-        const { error: memberError } = await db.from('kolektibilitas_anggota')
-          .update({ aktif: false, updated_at: new Date().toISOString() })
-          .in('id', batch).eq('cabang_id', idCabang).eq('owner_id', user.id);
-        if (memberError) throw memberError;
-        const { error: promiseError } = await db.from('pengingat_excel_janji_bayar')
-          .update({ status: 'dibatalkan', updated_at: new Date().toISOString() })
-          .in('anggota_kolektibilitas_id', batch).eq('cabang_id', idCabang)
-          .eq('owner_id', user.id).eq('produk', 'kolektibilitas').eq('status', 'aktif');
-        if (promiseError) throw promiseError;
+      const { data: result, error } = await db.rpc('hapus_kolektibilitas_masal', {
+        p_cabang_id: branchId(),
+        p_anggota_ids: ids
+      });
+      if (error) throw error;
+      if (!result || Number(result.deleted_members) !== ids.length) {
+        throw new Error('Jumlah anggota yang dihapus tidak sesuai. Silakan muat ulang dan periksa data.');
       }
       setSelectionMode(false);
       await loadData();
-      status(ids.length.toLocaleString('id-ID') + ' anggota berhasil dinonaktifkan; seluruh riwayat tetap tersimpan.');
-      await showAlert(ids.length.toLocaleString('id-ID') + ' anggota terpilih berhasil dinonaktifkan. Riwayat transaksi dan WhatsApp tetap tersimpan.', { title: 'Hapus Masal Berhasil', kind: 'success' });
+      status(Number(result.deleted_members).toLocaleString('id-ID') + ' anggota dan riwayat terkait berhasil dihapus permanen.');
+      await showAlert(
+        result.deleted_members.toLocaleString('id-ID') + ' anggota berhasil dihapus permanen, termasuk ' +
+        Number(result.deleted_whatsapp_history || 0).toLocaleString('id-ID') + ' riwayat WhatsApp, ' +
+        Number(result.deleted_payments || 0).toLocaleString('id-ID') + ' catatan pembayaran, dan ' +
+        Number(result.deleted_promises || 0).toLocaleString('id-ID') + ' Janji Bayar.',
+        { title: 'Hapus Data Berhasil', kind: 'success' }
+      );
     } catch (error) {
       await loadData();
-      await showAlert('Penghapusan masal tidak selesai seluruhnya. Periksa kembali data yang masih tersisa. Detail: ' + error.message, { title: 'Penghapusan Tidak Tuntas', kind: 'error' });
+      await showAlert('Penghapusan masal gagal. Tidak ada penghapusan sebagian karena proses dilakukan dalam satu transaksi. Detail: ' + error.message, { title: 'Gagal Menghapus', kind: 'error' });
+    } finally {
+      btn.disabled = false;
+      draw();
     }
   };
   $('#kolCancelSelect').onclick = () => setSelectionMode(false);
