@@ -490,7 +490,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   const fileInput = $('#kolFile');
   const openImport = mode => { importMode = mode; fileInput.value = ''; fileInput.click(); };
   $('#kolAdd').onclick = () => openImport('add'); $('#kolReplace').onclick = async () => {
-    if (!await showConfirm('Ganti Data akan menandai data anggota lama pada cabang ini sebagai tidak aktif, lalu mengaktifkan data dari file baru. Riwayat pembayaran dan janji bayar tetap disimpan.', { title: 'Konfirmasi Ganti Data', okText: 'Pilih Excel' })) return;
+    if (!await showConfirm('Ganti Data akan menghapus seluruh anggota Kolektibilitas lama pada cabang ini beserta riwayat WhatsApp, pembayaran, dan seluruh Janji Bayar (aktif maupun selesai). Setelah itu data dari Excel baru akan dimasukkan. Data cabang lain dan kelompok pembiayaan lain tidak akan diubah. Proses dilakukan sekaligus; jika penyimpanan data baru gagal, penghapusan dibatalkan.', { title: 'Konfirmasi Ganti Data', okText: 'Pilih Excel' })) return;
     openImport('replace');
   };
   fileInput.onchange = async () => {
@@ -511,24 +511,30 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     const btn = $('#kolImportConfirm'); btn.disabled = true; btn.textContent = 'Menyimpan…';
     try {
       const id = branchId();
-      if (importMode === 'replace') {
-        const { error: promiseError } = await db.from('pengingat_excel_janji_bayar')
-          .update({ status: 'dibatalkan', updated_at: new Date().toISOString() })
-          .eq('cabang_id', id).eq('owner_id', user.id).eq('produk', 'kolektibilitas').eq('status', 'aktif');
-        if (promiseError) throw promiseError;
-        const { error } = await db.from('kolektibilitas_anggota')
-          .update({ aktif: false, updated_at: new Date().toISOString() })
-          .eq('cabang_id', id).eq('owner_id', user.id).eq('aktif', true);
-        if (error) throw error;
-      }
       const payload = pendingImport.map(d => ({ cabang_id: id, owner_id: user.id, no_rekening: d.no_rekening, nama: d.nama, data: d, kolektibilitas: classify(d), aktif: true, updated_at: new Date().toISOString() }));
-      for (let i = 0; i < payload.length; i += 200) {
-        const { error } = await db.from('kolektibilitas_anggota').insert(payload.slice(i, i + 200));
+      if (importMode === 'replace') {
+        const { data: result, error } = await db.rpc('ganti_data_kolektibilitas', {
+          p_cabang_id: id,
+          p_data: payload.map(({ no_rekening, nama, data, kolektibilitas }) => ({ no_rekening, nama, data, kolektibilitas }))
+        });
         if (error) throw error;
+        if (!result || Number(result.inserted_members) !== payload.length) {
+          throw new Error('Jumlah anggota yang tersimpan tidak sesuai dengan jumlah data Excel. Silakan periksa hasil impor.');
+        }
+      } else {
+        for (let i = 0; i < payload.length; i += 200) {
+          const { error } = await db.from('kolektibilitas_anggota').insert(payload.slice(i, i + 200));
+          if (error) throw error;
+        }
       }
       closePreview(); await loadData();
       status(payload.length.toLocaleString('id-ID') + ' data anggota berhasil disimpan pada cabang ini.');
-      await showAlert('Impor Kolektibilitas berhasil. Riwayat pembayaran dan janji bayar yang sudah ada tetap dipertahankan.', { title: 'Impor Berhasil', kind: 'success' });
+      await showAlert(
+        importMode === 'replace'
+          ? 'Ganti Data Kolektibilitas berhasil. Anggota lama beserta riwayat WhatsApp, pembayaran, dan Janji Bayar yang terhubung telah dihapus. Data Excel baru berhasil dimasukkan.'
+          : 'Impor Kolektibilitas berhasil. Data baru telah ditambahkan tanpa menghapus anggota dan riwayat yang sudah ada.',
+        { title: importMode === 'replace' ? 'Penggantian Berhasil' : 'Impor Berhasil', kind: 'success' }
+      );
     } catch (error) { status('Gagal menyimpan data Excel: ' + error.message, true); await showAlert('Gagal menyimpan data Excel: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); }
     finally { btn.disabled = false; btn.textContent = 'Simpan Data'; }
   };
