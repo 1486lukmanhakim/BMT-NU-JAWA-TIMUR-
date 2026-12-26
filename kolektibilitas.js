@@ -212,9 +212,9 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   const loadData = async () => {
     const id = branchId();
     const [a, p, j] = await Promise.all([
-      fetchAllRows(db.from('kolektibilitas_anggota').select('*').eq('cabang_id', id).eq('aktif', true).order('nama').order('id')),
-      fetchAllRows(db.from('kolektibilitas_pembayaran').select('anggota_id,nominal,tanggal_bayar,catatan').eq('cabang_id', id).order('tanggal_bayar', { ascending: false }).order('id')),
-      fetchAllRows(db.from('pengingat_excel_janji_bayar').select('id,data_snapshot,tanggal_janji,catatan,created_at,status').eq('cabang_id', id).eq('produk', 'kolektibilitas').order('created_at', { ascending: false }).order('id'))
+      fetchAllRows(db.from('kolektibilitas_anggota').select('*').eq('cabang_id', id).eq('owner_id', user.id).eq('aktif', true).order('nama').order('id')),
+      fetchAllRows(db.from('pengingat_excel_pembayaran').select('id,anggota_kolektibilitas_id,nominal,tanggal_bayar,catatan,dibuat').eq('cabang_id', id).eq('owner_id', user.id).eq('produk', 'kolektibilitas').eq('kategori', 'kolektibilitas').order('tanggal_bayar', { ascending: false }).order('dibuat', { ascending: false })),
+      fetchAllRows(db.from('pengingat_excel_janji_bayar').select('id,anggota_kolektibilitas_id,tanggal_janji,catatan,created_at,status').eq('cabang_id', id).eq('owner_id', user.id).eq('produk', 'kolektibilitas').eq('kategori', 'kolektibilitas').order('created_at', { ascending: false }).order('id'))
     ]);
     records = a; payments = p; promises = j;
     draw();
@@ -224,7 +224,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     const paymentMap = new Map(), promiseMap = new Map(), accountCounts = new Map();
     records.forEach(x => { const key = normalizeAccount(x.no_rekening); accountCounts.set(key, (accountCounts.get(key) || 0) + 1); });
     payments.forEach(p => { const x = paymentMap.get(p.anggota_id) || { total: 0, count: 0 }; x.total += Number(p.nominal || 0); x.count++; paymentMap.set(p.anggota_id, x); });
-    promises.forEach(p => { const memberId = p.data_snapshot?._kolektibilitas_anggota_id; if (memberId && !promiseMap.has(memberId)) promiseMap.set(memberId, p); });
+    promises.forEach(p => { const memberId = p.anggota_kolektibilitas_id; if (memberId && !promiseMap.has(memberId)) promiseMap.set(memberId, p); });
     const rows = records.map(x => { const key = normalizeAccount(x.no_rekening); return { ...x, duplicate: (accountCounts.get(key) || 0) > 1, kol: classify(x.data || {}), payment: paymentMap.get(x.id) || { total: 0, count: 0 }, promise: promiseMap.get(x.id) }; })
       .sort((a, b) => { const da = dueDay(a.data?.tanggal_jatuh_tempo) ?? 99, db = dueDay(b.data?.tanggal_jatuh_tempo) ?? 99; return da - db || normalizeAccount(a.no_rekening).localeCompare(normalizeAccount(b.no_rekening), 'id') || String(a.nama || '').localeCompare(String(b.nama || ''), 'id'); })
       .filter(x => (filter === 'all' || String(x.kol) === filter) && (paymentFilter === 'all' || (paymentFilter === 'paid' ? x.payment.count > 0 : x.payment.count === 0)) && (dueDayFilter === 'all' || String(dueDay(x.data?.tanggal_jatuh_tempo) || '') === dueDayFilter) && (!term || (x.nama + ' ' + x.no_rekening + ' ' + (x.data?.nomor_hp || '')).toLocaleLowerCase('id').includes(term)));
@@ -271,7 +271,18 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     const promiseDate = withPromise ? $('#kolCombinedPromiseDate').value : '';
     if (withPromise && !promiseDate) { await showAlert('Pilih tanggal janji bayar terlebih dahulu.', { title: 'Tanggal Belum Dipilih', kind: 'warning' }); return; }
     const btn = $('#kolPaymentSave'); btn.disabled = true; btn.textContent = 'Menyimpan…';
-    const { error } = await db.from('kolektibilitas_pembayaran').insert({ anggota_id: activeMember.id, cabang_id: branchId(), owner_id: user.id, nominal, catatan: $('#kolPaymentNote').value.trim(), tanggal_bayar: today() });
+    const paymentPayload = {
+      cabang_id: branchId(), owner_id: user.id, source_row_id: activeMember.id,
+      anggota_kolektibilitas_id: activeMember.id, produk: 'kolektibilitas', kategori: 'kolektibilitas',
+      no_rekening: activeMember.no_rekening, nama: activeMember.nama,
+      nomor_hp: activeMember.data?.nomor_hp || null, alamat: activeMember.data?.alamat || null,
+      tanggal_jatuh_tempo: activeMember.data?.tanggal_jatuh_tempo || null,
+      tanggal_bayar: today(), status: 'sudah_bayar', nominal,
+      catatan: $('#kolPaymentNote').value.trim(), dicatat_oleh: user.id,
+      dicatat_oleh_nama: user.user_metadata?.full_name || user.email || 'Petugas',
+      diperbarui: new Date().toISOString()
+    };
+    const { error } = await db.from('pengingat_excel_pembayaran').insert(paymentPayload);
     if (error) { btn.disabled = false; btn.textContent = 'Simpan'; await showAlert('Pembayaran gagal disimpan: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); return; }
     if (withPromise) {
       const { error: promiseError } = await db.rpc('buat_janji_bayar_kolektibilitas', { p_cabang_id: branchId(), p_anggota_id: activeMember.id, p_tanggal_janji: promiseDate, p_catatan: $('#kolCombinedPromiseNote').value.trim() });
@@ -305,25 +316,26 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     if (!selectionMode) { setSelectionMode(true); return; }
     const ids = [...selectedIds].filter(id => records.some(x => x.id === id));
     if (!ids.length) return;
-    if (!await showConfirm('Anda akan menghapus ' + ids.length.toLocaleString('id-ID') + ' anggota terpilih beserta seluruh riwayat pembayaran dan janji bayarnya. Data yang dihapus tidak dapat dipulihkan. Lanjutkan?', { title: 'Hapus Data Kolektibilitas Masal', okText: 'Ya, Hapus Semua', kind: 'danger' })) return;
+    if (!await showConfirm('Anda akan menghapus ' + ids.length.toLocaleString('id-ID') + ' anggota terpilih Anggota akan dinonaktifkan. Riwayat pembayaran, Janji Bayar, dan WhatsApp tetap disimpan sebagai arsip. Lanjutkan?', { title: 'Hapus Data Kolektibilitas Masal', okText: 'Ya, Hapus Semua', kind: 'danger' })) return;
     const btn = $('#kolBulkDelete'); btn.disabled = true; btn.textContent = 'Menghapus…';
     try {
       const idCabang = branchId();
       for (let i = 0; i < ids.length; i += 100) {
         const batch = ids.slice(i, i + 100);
-        const [payDel, promiseDel] = await Promise.all([
-          db.from('kolektibilitas_pembayaran').delete().in('anggota_id', batch).eq('cabang_id', idCabang),
-          db.from('kolektibilitas_janji_bayar').delete().in('anggota_id', batch).eq('cabang_id', idCabang)
-        ]);
-        if (payDel.error) throw payDel.error;
-        if (promiseDel.error) throw promiseDel.error;
-        const { error } = await db.from('kolektibilitas_anggota').delete().in('id', batch).eq('cabang_id', idCabang);
-        if (error) throw error;
+        const { error: memberError } = await db.from('kolektibilitas_anggota')
+          .update({ aktif: false, updated_at: new Date().toISOString() })
+          .in('id', batch).eq('cabang_id', idCabang).eq('owner_id', user.id);
+        if (memberError) throw memberError;
+        const { error: promiseError } = await db.from('pengingat_excel_janji_bayar')
+          .update({ status: 'dibatalkan', updated_at: new Date().toISOString() })
+          .in('anggota_kolektibilitas_id', batch).eq('cabang_id', idCabang)
+          .eq('owner_id', user.id).eq('produk', 'kolektibilitas').eq('status', 'aktif');
+        if (promiseError) throw promiseError;
       }
       setSelectionMode(false);
       await loadData();
       status(ids.length.toLocaleString('id-ID') + ' anggota beserta riwayatnya berhasil dihapus.');
-      await showAlert(ids.length.toLocaleString('id-ID') + ' anggota terpilih beserta riwayat pembayaran dan janji bayarnya berhasil dihapus.', { title: 'Hapus Masal Berhasil', kind: 'success' });
+      await showAlert(ids.length.toLocaleString('id-ID') + ' anggota terpilih berhasil dinonaktifkan. Riwayat transaksi dan WhatsApp tetap tersimpan.', { title: 'Hapus Masal Berhasil', kind: 'success' });
     } catch (error) {
       await loadData();
       await showAlert('Penghapusan masal tidak selesai seluruhnya. Periksa kembali data yang masih tersisa. Detail: ' + error.message, { title: 'Penghapusan Tidak Tuntas', kind: 'error' });
@@ -348,7 +360,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   const openHistory = id => {
     const member = records.find(x => x.id === id);
     if (!member) return;
-    const items = payments.filter(p => p.anggota_id === id);
+    const items = payments.filter(p => p.anggota_kolektibilitas_id === id);
     const total = items.reduce((sum, p) => sum + Number(p.nominal || 0), 0);
     $('#kolHistoryTitle').textContent = member.nama || 'Anggota';
     $('#kolHistoryInfo').textContent = 'No. rekening: ' + member.no_rekening;
@@ -385,7 +397,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     const btn = $('#kolPhoneSave'); btn.disabled = true; btn.textContent = 'Menyimpan…';
     try {
       const updatedData = { ...(phoneMember.data || {}), nomor_hp: raw };
-      const { error } = await db.from('kolektibilitas_anggota').update({ data: updatedData, updated_at: new Date().toISOString() }).eq('id', phoneMember.id).eq('cabang_id', branchId());
+      const { error } = await db.from('kolektibilitas_anggota').update({ data: updatedData, updated_at: new Date().toISOString() }).eq('id', phoneMember.id).eq('cabang_id', branchId()).eq('owner_id', user.id);
       if (error) throw error;
       const memberName = phoneMember.nama;
       closePhoneModal();
@@ -410,17 +422,18 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       del.disabled = true;
       try {
         const id = branchId();
-        const [payDel, promiseDel] = await Promise.all([
-          db.from('kolektibilitas_pembayaran').delete().eq('anggota_id', member.id).eq('cabang_id', id),
-          db.from('kolektibilitas_janji_bayar').delete().eq('anggota_id', member.id).eq('cabang_id', id)
-        ]);
-        if (payDel.error) throw payDel.error;
-        if (promiseDel.error) throw promiseDel.error;
-        const { error } = await db.from('kolektibilitas_anggota').delete().eq('id', member.id).eq('cabang_id', id);
-        if (error) throw error;
+        const { error: memberError } = await db.from('kolektibilitas_anggota')
+          .update({ aktif: false, updated_at: new Date().toISOString() })
+          .eq('id', member.id).eq('cabang_id', id).eq('owner_id', user.id);
+        if (memberError) throw memberError;
+        const { error: promiseError } = await db.from('pengingat_excel_janji_bayar')
+          .update({ status: 'dibatalkan', updated_at: new Date().toISOString() })
+          .eq('anggota_kolektibilitas_id', member.id).eq('cabang_id', id)
+          .eq('owner_id', user.id).eq('produk', 'kolektibilitas').eq('status', 'aktif');
+        if (promiseError) throw promiseError;
         await loadData();
         status('Anggota ' + member.nama + ' berhasil dihapus.');
-        await showAlert('Data anggota beserta riwayat pembayaran dan janji bayarnya berhasil dihapus.', { title: 'Anggota Dihapus', kind: 'success' });
+        await showAlert('Anggota berhasil dinonaktifkan. Riwayat transaksi dan WhatsApp tetap tersimpan.', { title: 'Anggota Dihapus', kind: 'success' });
       } catch (error) {
         del.disabled = false;
         await showAlert('Anggota gagal dihapus: ' + error.message, { title: 'Gagal Menghapus', kind: 'error' });
