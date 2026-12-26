@@ -441,7 +441,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
           p_anggota_ids: [member.id]
         });
         if (error) throw error;
-        if (Number(result?.anggota_terhapus) !== 1) throw new Error('Penghapusan tidak terkonfirmasi. Tidak ada pemberitahuan berhasil yang dapat diberikan.');
+        if (Number(result?.deleted_members) !== 1) throw new Error('Penghapusan tidak terkonfirmasi. Tidak ada pemberitahuan berhasil yang dapat diberikan.');
         await loadData();
         status('Anggota ' + member.nama + ' beserta seluruh data turunannya berhasil dihapus.');
         await showAlert('Anggota ' + member.nama + ' berhasil dihapus permanen beserta seluruh riwayat WhatsApp, pembayaran, dan Janji Bayar yang terkait.', { title: 'Penghapusan Berhasil', kind: 'success' });
