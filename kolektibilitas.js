@@ -294,7 +294,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     const { error } = await db.rpc('buat_janji_bayar_kolektibilitas', { p_cabang_id: branchId(), p_anggota_id: activeMember.id, p_tanggal_janji: tanggal, p_catatan: $('#kolPromiseNote').value.trim() });
     btn.disabled = false;
     if (error) { await showAlert('Janji bayar gagal disimpan: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' }); return; }
-    closeAction(); await loadData(); await showAlert('Janji bayar berhasil dicatat. Pengingat WhatsApp khusus janji bayar dijadwalkan otomatis H-1.', { title: 'Janji Bayar Tersimpan', kind: 'success' });
+    closeAction(); await loadData(); await showAlert('Janji bayar berhasil dicatat. Pengingat WhatsApp khusus janji bayar mengikuti jadwal Janji Bayar khusus cabang ini.', { title: 'Janji Bayar Tersimpan', kind: 'success' });
   };
   const setSelectionMode = enabled => {
     selectionMode = enabled;
