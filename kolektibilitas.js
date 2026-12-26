@@ -397,12 +397,20 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     const btn = $('#kolPhoneSave'); btn.disabled = true; btn.textContent = 'Menyimpan…';
     try {
       const updatedData = { ...(phoneMember.data || {}), nomor_hp: raw };
-      const { error } = await db.from('kolektibilitas_anggota').update({ data: updatedData, updated_at: new Date().toISOString() }).eq('id', phoneMember.id).eq('cabang_id', branchId()).eq('owner_id', user.id);
+      const { data: saved, error } = await db.from('kolektibilitas_anggota')
+        .update({ data: updatedData, updated_at: new Date().toISOString() })
+        .eq('id', phoneMember.id).eq('cabang_id', branchId()).eq('owner_id', user.id)
+        .select('id,data').maybeSingle();
       if (error) throw error;
+      if (!saved?.id) throw new Error('Data anggota tidak ditemukan atau perubahan belum tersimpan. Silakan periksa akses cabang dan coba kembali.');
       const memberName = phoneMember.nama;
+      const savedPhone = saved.data?.nomor_hp || raw;
+      const index = records.findIndex(x => x.id === saved.id);
+      if (index >= 0) records[index] = { ...records[index], data: { ...(records[index].data || {}), ...(saved.data || {}), nomor_hp: savedPhone } };
+      draw();
       closePhoneModal();
-      await loadData();
-      await showAlert('Nomor WhatsApp ' + memberName + ' berhasil diperbarui.', { title: 'Nomor Diperbarui', kind: 'success' });
+      status('Nomor WhatsApp ' + memberName + ' berhasil diperbarui menjadi ' + savedPhone + '.');
+      await showAlert('Nomor WhatsApp ' + memberName + ' berhasil diperbarui menjadi ' + savedPhone + '. Tampilan sudah diperbarui.', { title: 'Nomor Diperbarui', kind: 'success' });
     } catch (error) {
       await showAlert('Nomor WhatsApp gagal diperbarui: ' + error.message, { title: 'Gagal Menyimpan', kind: 'error' });
     } finally { btn.disabled = false; btn.textContent = 'Simpan Nomor'; }
