@@ -229,7 +229,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       .sort((a, b) => { const da = dueDay(a.data?.tanggal_jatuh_tempo) ?? 99, db = dueDay(b.data?.tanggal_jatuh_tempo) ?? 99; return da - db || normalizeAccount(a.no_rekening).localeCompare(normalizeAccount(b.no_rekening), 'id') || String(a.nama || '').localeCompare(String(b.nama || ''), 'id'); })
       .filter(x => (filter === 'all' || String(x.kol) === filter) && (paymentFilter === 'all' || (paymentFilter === 'paid' ? x.payment.count > 0 : x.payment.count === 0)) && (dueDayFilter === 'all' || String(dueDay(x.data?.tanggal_jatuh_tempo) || '') === dueDayFilter) && (!term || (x.nama + ' ' + x.no_rekening + ' ' + (x.data?.nomor_hp || '')).toLocaleLowerCase('id').includes(term)));
     $('#kolCount').textContent = rows.length.toLocaleString('id-ID') + ' anggota ditampilkan · ' + records.length.toLocaleString('id-ID') + ' anggota aktif di cabang ini.';
-    $('#kolRows').innerHTML = rows.map(x => '<tr class="' + (x.duplicate ? 'kol-duplicate' : (x.payment.count ? 'kol-paid' : '')) + '"><td class="kol-select-cell"><input type="checkbox" data-kol-select="' + esc(x.id) + '" aria-label="Pilih ' + esc(x.nama) + '" ' + (selectedIds.has(x.id) ? 'checked' : '') + '></td><td data-label="Anggota"><div class="kol-name-cell"><div class="kol-name-text"><b>' + esc(x.nama) + '</b><small>' + esc(x.data?.alamat || '—') + '</small></div><button type="button" class="kol-card-delete" data-kol-delete="' + esc(x.id) + '" aria-label="Nonaktifkan anggota ' + esc(x.nama) + '" title="Hapus anggota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></div></td><td data-label="No. Rekening">' + esc(x.no_rekening) + '</td><td data-label="WhatsApp">' + esc(x.data?.nomor_hp || '—') + '</td><td data-label="Jatuh Tempo">' + dateLabel(x.data?.tanggal_jatuh_tempo) + '</td><td data-label="Tunggakan">Rp' + money(x.data?.jumlah_tunggakan) + '</td><td data-label="Kolektibilitas"><span class="kol-tag ' + (x.kol > 1 ? 'k' + x.kol : '') + '">Kol ' + x.kol + '</span></td><td data-label="Total Pembayaran"><button type="button" class="kol-history-trigger" data-kol-history="' + esc(x.id) + '" aria-label="Lihat riwayat pembayaran ' + esc(x.nama) + '">Rp' + money(x.payment.total) + ' <small>(' + x.payment.count + 'x)</small></button></td><td data-label="Janji Bayar Terakhir">' + (x.promise ? dateLabel(x.promise.tanggal_janji) : '—') + '</td><td data-label="Aksi" class="kol-action-cell"><div class="kol-actions"><button type="button" class="kol-pay" data-kol-pay="' + esc(x.id) + '">Bayar</button><button type="button" class="kol-promise" data-kol-promise="' + esc(x.id) + '">Janji Bayar</button>' + (whatsappDigits(x.data?.nomor_hp).length >= 8 ? '<a class="kol-contact" href="https://wa.me/' + whatsappDigits(x.data?.nomor_hp) + '" target="_blank" rel="noopener noreferrer">Hubungi</a>' : '<span class="kol-muted" aria-label="Nomor WhatsApp belum tersedia">—</span>') + '<button type="button" class="kol-change-phone" data-kol-phone="' + esc(x.id) + '">Ganti Nomor</button></div></td></tr>').join('') || '<tr><td colspan="10">Belum ada data anggota sesuai pencarian.</td></tr>';
+    $('#kolRows').innerHTML = rows.map(x => '<tr class="' + (x.duplicate ? 'kol-duplicate' : (x.payment.count ? 'kol-paid' : '')) + '"><td class="kol-select-cell"><input type="checkbox" data-kol-select="' + esc(x.id) + '" aria-label="Pilih ' + esc(x.nama) + '" ' + (selectedIds.has(x.id) ? 'checked' : '') + '></td><td data-label="Anggota"><div class="kol-name-cell"><div class="kol-name-text"><b>' + esc(x.nama) + '</b><small>' + esc(x.data?.alamat || '—') + '</small></div><button type="button" class="kol-card-delete" data-kol-delete="' + esc(x.id) + '" aria-label="Hapus anggota ' + esc(x.nama) + '" title="Hapus anggota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></div></td><td data-label="No. Rekening">' + esc(x.no_rekening) + '</td><td data-label="WhatsApp">' + esc(x.data?.nomor_hp || '—') + '</td><td data-label="Jatuh Tempo">' + dateLabel(x.data?.tanggal_jatuh_tempo) + '</td><td data-label="Tunggakan">Rp' + money(x.data?.jumlah_tunggakan) + '</td><td data-label="Kolektibilitas"><span class="kol-tag ' + (x.kol > 1 ? 'k' + x.kol : '') + '">Kol ' + x.kol + '</span></td><td data-label="Total Pembayaran"><button type="button" class="kol-history-trigger" data-kol-history="' + esc(x.id) + '" aria-label="Lihat riwayat pembayaran ' + esc(x.nama) + '">Rp' + money(x.payment.total) + ' <small>(' + x.payment.count + 'x)</small></button></td><td data-label="Janji Bayar Terakhir">' + (x.promise ? dateLabel(x.promise.tanggal_janji) : '—') + '</td><td data-label="Aksi" class="kol-action-cell"><div class="kol-actions"><button type="button" class="kol-pay" data-kol-pay="' + esc(x.id) + '">Bayar</button><button type="button" class="kol-promise" data-kol-promise="' + esc(x.id) + '">Janji Bayar</button>' + (whatsappDigits(x.data?.nomor_hp).length >= 8 ? '<a class="kol-contact" href="https://wa.me/' + whatsappDigits(x.data?.nomor_hp) + '" target="_blank" rel="noopener noreferrer">Hubungi</a>' : '<span class="kol-muted" aria-label="Nomor WhatsApp belum tersedia">—</span>') + '<button type="button" class="kol-change-phone" data-kol-phone="' + esc(x.id) + '">Ganti Nomor</button></div></td></tr>').join('') || '<tr><td colspan="10">Belum ada data anggota sesuai pencarian.</td></tr>';
     $('#kolRows').closest('table').classList.toggle('kol-selecting', selectionMode);
     const visibleIds = rows.map(x => x.id);
     const selectVisible = $('#kolSelectVisible');
@@ -433,25 +433,21 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     if (del) {
       const member = records.find(x => x.id === del.dataset.kolDelete);
       if (!member) return;
-      if (!await showConfirm('Nonaktifkan anggota "' + member.nama + '" dengan nomor rekening ' + member.no_rekening + '? Riwayat pembayaran dan WhatsApp tetap disimpan. Janji Bayar aktif anggota ini akan dibatalkan.', { title: 'Nonaktifkan Anggota Kolektibilitas', okText: 'Ya, Nonaktifkan', kind: 'warning' })) return;
+      if (!await showConfirm('Hapus permanen anggota "' + member.nama + '" dengan nomor rekening ' + member.no_rekening + '? Seluruh riwayat WhatsApp, pembayaran, semua Janji Bayar (aktif maupun selesai), serta riwayat WhatsApp Janji Bayar yang terkait akan ikut dihapus. Data anggota lain dan cabang lain tetap aman.', { title: 'Hapus Anggota Kolektibilitas', okText: 'Ya, Hapus Permanen', kind: 'danger' })) return;
       del.disabled = true;
       try {
-        const id = branchId();
-        const { error: memberError } = await db.from('kolektibilitas_anggota')
-          .update({ aktif: false, updated_at: new Date().toISOString() })
-          .eq('id', member.id).eq('cabang_id', id).eq('owner_id', user.id);
-        if (memberError) throw memberError;
-        const { error: promiseError } = await db.from('pengingat_excel_janji_bayar')
-          .update({ status: 'dibatalkan', updated_at: new Date().toISOString() })
-          .eq('anggota_kolektibilitas_id', member.id).eq('cabang_id', id)
-          .eq('owner_id', user.id).eq('produk', 'kolektibilitas').eq('status', 'aktif');
-        if (promiseError) throw promiseError;
+        const { data: result, error } = await db.rpc('hapus_kolektibilitas_masal', {
+          p_cabang_id: branchId(),
+          p_anggota_ids: [member.id]
+        });
+        if (error) throw error;
+        if (Number(result?.anggota_terhapus) !== 1) throw new Error('Penghapusan tidak terkonfirmasi. Tidak ada pemberitahuan berhasil yang dapat diberikan.');
         await loadData();
-        status('Anggota ' + member.nama + ' berhasil dinonaktifkan; riwayat tetap tersimpan.');
-        await showAlert('Anggota berhasil dinonaktifkan. Riwayat transaksi dan WhatsApp tetap tersimpan.', { title: 'Anggota Dihapus', kind: 'success' });
+        status('Anggota ' + member.nama + ' beserta seluruh data turunannya berhasil dihapus.');
+        await showAlert('Anggota ' + member.nama + ' berhasil dihapus permanen beserta seluruh riwayat WhatsApp, pembayaran, dan Janji Bayar yang terkait.', { title: 'Penghapusan Berhasil', kind: 'success' });
       } catch (error) {
         del.disabled = false;
-        await showAlert('Anggota gagal dihapus: ' + error.message, { title: 'Gagal Menghapus', kind: 'error' });
+        await showAlert('Anggota gagal dihapus: ' + error.message + '. Jika proses gagal, transaksi dibatalkan dan data tetap utuh.', { title: 'Gagal Menghapus', kind: 'error' });
       }
     }
   });
