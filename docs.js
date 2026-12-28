@@ -187,10 +187,15 @@ function fillFixed(doc,type,d){
   dotted(p,/(?<=tanggal\s)\.{3,}/,bilangan(d.tanggal_hari),'tanggal');
   dotted(p,/(?<=bulan\s)\.{3,}/,d.bulan,'bulan');
   dotted(p,/Dua Ribu Dua Puluh\s+\.{3,}/,String(d.tahun_terbilang||'').replace(/\s*Rupiah$/,''),'tahun');
-  let manager=find(/MERI WAHYUNI/);if(d.pengelola_nama&&!/^\.+$/.test(d.pengelola_nama)){put(manager,/MERI WAHYUNI/,upper(d.pengelola_nama),'nama pengelola');boldValue(manager,upper(d.pengelola_nama))}
-  let sigTable=Array.from(doc.getElementsByTagNameNS(W,'tbl')).find(t=>Array.from(t.getElementsByTagNameNS(W,'p')).some(q=>/MERI WAHYUNI/.test(txt(q)))),sigCells=sigTable&&Array.from(sigTable.getElementsByTagNameNS(W,'tc')),member=sigCells&&sigCells[1]&&Array.from(sigCells[1].getElementsByTagNameNS(W,'p')).find(q=>/[.…]{5,}/.test(txt(q)));if(!member){const mi=ps.indexOf(manager),after=ps.slice(mi>=0?mi+1:0);member=after.slice().reverse().find(q=>/\(\s*[.…]{5,}\s*\)/.test(txt(q)))||after.slice().reverse().find(q=>/[.…]{5,}/.test(txt(q)))}
+  let manager=find(/MERI WAHYUNI/);
+  let sigTable=Array.from(doc.getElementsByTagNameNS(W,'tbl')).find(t=>manager&&Array.from(t.getElementsByTagNameNS(W,'p')).includes(manager)),sigCells=sigTable&&Array.from(sigTable.getElementsByTagNameNS(W,'tc')),member=sigCells&&sigCells[1]&&Array.from(sigCells[1].getElementsByTagNameNS(W,'p')).find(q=>/[.…]{5,}/.test(txt(q)));if(!member){const mi=ps.indexOf(manager),after=ps.slice(mi>=0?mi+1:0);member=after.slice().reverse().find(q=>/\(\s*[.…]{5,}\s*\)/.test(txt(q)))||after.slice().reverse().find(q=>/[.…]{5,}/.test(txt(q)))}
+  const managerName=String(d.pengelola_nama||'').trim();
+  if(managerName&&!/^\.+$/.test(managerName)){put(manager,/MERI WAHYUNI/,upper(managerName),'nama pengelola');boldValue(manager,upper(managerName))}
+  else put(manager,/MERI WAHYUNI/,'........ .......','placeholder nama pengelola');
   plainField(member,/[.…]{5,}/,d.nama,'nama penandatangan');
-  if(d.pengelola_nip&&!/^\.+$/.test(d.pengelola_nip)){const nip=find(/^NIP:/);put(nip,/(?<=NIP:\s)\S+/,upper(d.pengelola_nip),'NIP');boldValue(nip,upper(d.pengelola_nip))}
+  const managerNip=String(d.pengelola_nip||'').trim(),nip=find(/^NIP:/);
+  if(managerNip&&!/^\.+$/.test(managerNip)){put(nip,/(?<=NIP:\s)\S+/,upper(managerNip),'NIP pengelola');boldValue(nip,upper(managerNip))}
+  else put(nip,/(?<=NIP:\s)\S+/,'.'.repeat(18),'placeholder NIP pengelola');
  }
 }
 function fillPermohonanFixed(doc,d){

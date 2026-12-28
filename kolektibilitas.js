@@ -168,7 +168,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   const branchSelect = $('#kolBranch');
   branchSelect.value = active.id;
   const status = (message, error = false) => { $('#kolStatus').textContent = message; $('#kolStatus').style.color = error ? '#a33131' : '#718178'; };
-  let records = [], payments = [], promises = [], activeConfig = defaultConfig(), pendingImport = null, importMode = 'add', activeMember = null;
+  let records = [], payments = [], promises = [], activeConfig = defaultConfig(), pendingImport = null, importMode = 'add', activeMember = null, visibleIds = [];
   const selectedIds = new Set();
   let selectionMode = false;
   const branchId = () => branchSelect.value;
@@ -231,7 +231,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
     $('#kolCount').textContent = rows.length.toLocaleString('id-ID') + ' anggota ditampilkan · ' + records.length.toLocaleString('id-ID') + ' anggota aktif di cabang ini.';
     $('#kolRows').innerHTML = rows.map(x => '<tr class="' + (x.duplicate ? 'kol-duplicate' : (x.payment.count ? 'kol-paid' : '')) + '"><td class="kol-select-cell"><input type="checkbox" data-kol-select="' + esc(x.id) + '" aria-label="Pilih ' + esc(x.nama) + '" ' + (selectedIds.has(x.id) ? 'checked' : '') + '></td><td data-label="Anggota"><div class="kol-name-cell"><div class="kol-name-text"><b>' + esc(x.nama) + '</b><small>' + esc(x.data?.alamat || '—') + '</small></div><button type="button" class="kol-card-delete" data-kol-delete="' + esc(x.id) + '" aria-label="Hapus anggota ' + esc(x.nama) + '" title="Hapus anggota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></div></td><td data-label="No. Rekening">' + esc(x.no_rekening) + '</td><td data-label="WhatsApp">' + esc(x.data?.nomor_hp || '—') + '</td><td data-label="Jatuh Tempo">' + dateLabel(x.data?.tanggal_jatuh_tempo) + '</td><td data-label="Tunggakan">Rp' + money(x.data?.jumlah_tunggakan) + '</td><td data-label="Kolektibilitas"><span class="kol-tag ' + (x.kol > 1 ? 'k' + x.kol : '') + '">Kol ' + x.kol + '</span></td><td data-label="Total Pembayaran"><button type="button" class="kol-history-trigger" data-kol-history="' + esc(x.id) + '" aria-label="Lihat riwayat pembayaran ' + esc(x.nama) + '">Rp' + money(x.payment.total) + ' <small>(' + x.payment.count + 'x)</small></button></td><td data-label="Janji Bayar Terakhir">' + (x.promise ? dateLabel(x.promise.tanggal_janji) : '—') + '</td><td data-label="Aksi" class="kol-action-cell"><div class="kol-actions"><button type="button" class="kol-pay" data-kol-pay="' + esc(x.id) + '">Bayar</button><button type="button" class="kol-promise" data-kol-promise="' + esc(x.id) + '">Janji Bayar</button>' + (whatsappDigits(x.data?.nomor_hp).length >= 8 ? '<a class="kol-contact" href="https://wa.me/' + whatsappDigits(x.data?.nomor_hp) + '" target="_blank" rel="noopener noreferrer">Hubungi</a>' : '<span class="kol-muted" aria-label="Nomor WhatsApp belum tersedia">—</span>') + '<button type="button" class="kol-change-phone" data-kol-phone="' + esc(x.id) + '">Ganti Nomor</button></div></td></tr>').join('') || '<tr><td colspan="10">Belum ada data anggota sesuai pencarian.</td></tr>';
     $('#kolRows').closest('table').classList.toggle('kol-selecting', selectionMode);
-    const visibleIds = rows.map(x => x.id);
+    visibleIds = rows.map(x => x.id);
     const selectVisible = $('#kolSelectVisible');
     selectVisible.checked = visibleIds.length > 0 && visibleIds.every(id => selectedIds.has(id));
     selectVisible.indeterminate = visibleIds.some(id => selectedIds.has(id)) && !selectVisible.checked;
@@ -350,9 +350,7 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   };
   $('#kolCancelSelect').onclick = () => setSelectionMode(false);
   $('#kolSelectVisible').addEventListener('change', e => {
-    const term = $('#kolSearch').value.trim().toLocaleLowerCase('id'), filter = $('#kolFilter').value;
-    records.filter(x => (filter === 'all' || String(classify(x.data || {})) === filter) && (!term || (x.nama + ' ' + x.no_rekening).toLocaleLowerCase('id').includes(term)))
-      .forEach(x => e.target.checked ? selectedIds.add(x.id) : selectedIds.delete(x.id));
+    visibleIds.forEach(id => e.target.checked ? selectedIds.add(id) : selectedIds.delete(id));
     draw();
   });
   $('#kolRows').addEventListener('change', e => {
@@ -455,7 +453,11 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
   $('#kolConfigReset').onclick = () => { activeConfig = defaultConfig(); openConfig(); };
   $('#kolConfigSave').onclick = saveConfig;
   $('#kolConfigModal').addEventListener('click', e => { if (e.target === $('#kolConfigModal')) $('#kolConfigModal').hidden = true; });
-  $('#kolSearch').addEventListener('input', draw); $('#kolFilter').addEventListener('change', draw); $('#kolPaymentFilter').addEventListener('change', draw); $('#kolDueDayFilter').addEventListener('change', draw);
+  const redrawAfterFilterChange = () => { selectedIds.clear(); draw(); };
+  $('#kolSearch').addEventListener('input', redrawAfterFilterChange);
+  $('#kolFilter').addEventListener('change', redrawAfterFilterChange);
+  $('#kolPaymentFilter').addEventListener('change', redrawAfterFilterChange);
+  $('#kolDueDayFilter').addEventListener('change', redrawAfterFilterChange);
   $('#kolBranch').addEventListener('change', async () => {
     setSelectionMode(false);
     active = allowed.find(b => b.id === branchId()) || active;
