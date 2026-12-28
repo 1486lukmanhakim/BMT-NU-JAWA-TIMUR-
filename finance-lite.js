@@ -2,11 +2,32 @@ import { showAlert, showWhatsAppPreview, showPrompt } from './dialogs.js';
 import { renderBranchSettings } from './finance.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const integerNominal = value => {
+ if(value===null||value===undefined||String(value).trim()==='')return null;
+ if(typeof value==='number')return Number.isFinite(value)?Math.trunc(value):null;
+ let raw=String(value).trim().replace(/\s/g,'').replace(/Rp/gi,'').replace(/[^0-9,.-]/g,'');
+ if(!raw||!/[0-9]/.test(raw))return null;
+ const comma=raw.lastIndexOf(','),dot=raw.lastIndexOf('.');
+ let decimal=-1;
+ if(comma>=0&&dot>=0){
+  const last=Math.max(comma,dot),tail=raw.length-last-1;
+  if(tail>0&&tail<=2)decimal=last;
+ }else if(comma>=0||dot>=0){
+  const last=Math.max(comma,dot),tail=raw.length-last-1;
+  const count=(raw.match(/[,.]/g)||[]).length;
+  if(tail>0&&tail<=2)decimal=last;
+  else if(count===1&&tail===3)decimal=-1;
+ }
+ let whole=decimal>=0?raw.slice(0,decimal):raw;
+ whole=whole.replace(/[,.]/g,'');
+ const sign=whole.startsWith('-')?-1:1,digits=whole.replace(/\D/g,'');
+ if(!digits)return 0;
+ const amount=Number(digits)*sign;
+ return Number.isFinite(amount)?amount:null;
+};
 const formatNominal = value => {
- if(value===null||value===undefined||String(value).trim()==='')return '';
- const raw=String(value).trim(),digits=raw.replace(/[^\d-]/g,'');
- if(!/^-?\d+$/.test(digits))return raw;
- return Number(digits).toLocaleString('id-ID',{maximumFractionDigits:0});
+ const amount=integerNominal(value);
+ return amount===null?'':amount.toLocaleString('id-ID',{maximumFractionDigits:0});
 };
 const formatTanggalLengkap = value => {
  if(value===null||value===undefined||String(value).trim()==='')return '';
@@ -506,9 +527,9 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  root.insertAdjacentHTML('beforeend',"<div class=\"rh-action-modal\" id=\"excelActionModal\" hidden><div class=\"rh-action-card\"><div class=\"rh-action-close\"><button type=\"button\" class=\"secondary\" id=\"excelActionClose\">✕ Tutup</button></div><div class=\"eyebrow\">AKSI ANGGOTA</div><h3 id=\"excelActionName\" style=\"margin:7px 0 2px\"></h3><p class=\"reminder-home-muted\" id=\"excelActionInfo\"></p><div class=\"rh-action-grid\" id=\"excelActionButtons\"></div></div></div>\n ");
  const $=s=>root.querySelector(s), status=(t,err=false)=>{if(t)showAlert(t,{title:err?'Terjadi Kesalahan':'Pemberitahuan',kind:err?'error':'success'})};
  const selectedBranch=()=>allowed.find(b=>b.id===$('#excelBranch').value)||active;
- const formatMoney=n=>Number(n||0).toLocaleString('id-ID');
+ const formatMoney=n=>Math.trunc(Number(n)||0).toLocaleString('id-ID');
  const formatMonths=v=>{const n=Number(v);if(!Number.isFinite(n)||n<=0)return '0 bulan';const whole=Math.floor(n+1e-9);if(whole===0)return 'Kurang dari 1 bulan';return whole+' bulan'+(n-whole>1e-9?' lebih':'')};
- const asNum=v=>{if(v===null||v===undefined||v==='')return 0;if(typeof v==='number')return Number.isFinite(v)?v:0;let s=String(v).trim().replace(/Rp/gi,'').replace(/\s/g,'');if(s.includes(',')&&s.includes('.'))s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(s.includes(','))s=s.replace(',','.');else if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,'');const n=Number(s);return Number.isFinite(n)?n:0};
+ const asNum=v=>integerNominal(v)??0;
  const phone=v=>{let n=String(v??'').trim().replace(/\D/g,'');if(!n)return '';if(n.startsWith('00'))n=n.slice(2);if(n.startsWith('0'))n='62'+n.slice(1);else if(!n.startsWith('62'))n='62'+n;return /^62\d{8,13}$/.test(n)?n:''};
  const dateVal=(v,XLSX)=>{if(v instanceof Date&&!Number.isNaN(v.getTime()))return [v.getFullYear(),String(v.getMonth()+1).padStart(2,'0'),String(v.getDate()).padStart(2,'0')].join('-');if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);if(d)return d.y+'-'+String(d.m).padStart(2,'0')+'-'+String(d.d).padStart(2,'0')}const s=String(v??'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;let m=s.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');return ''};
  const cell=(row,i)=>row?.[i]??'';
