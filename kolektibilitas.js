@@ -1,7 +1,7 @@
 import { showAlert, showConfirm } from './dialogs.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money = v => Number(v || 0).toLocaleString('id-ID');
+const money = v => Math.trunc(Number(v || 0)).toLocaleString('id-ID');
 const whatsappDigits = value => { let digits = String(value ?? '').replace(/\D/g, ''); if (digits.startsWith('0')) digits = '62' + digits.slice(1); else if (digits.startsWith('8')) digits = '62' + digits; return digits; };
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
@@ -12,24 +12,23 @@ const dateLabel = v => {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 };
 const parseMoney = v => {
-  if (typeof v === 'number') return Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0;
-  let raw = String(v ?? '').trim().replace(/[^0-9,.-]/g, '');
-  if (!raw) return 0;
-  const lastComma = raw.lastIndexOf(','), lastDot = raw.lastIndexOf('.');
-  if (lastComma >= 0 && lastDot >= 0) {
-    // Format Indonesia: 8.800.000,00. Format internasional juga dikenali.
-    if (lastComma > lastDot) raw = raw.replace(/\./g, '').replace(',', '.');
-    else raw = raw.replace(/,/g, '');
-  } else if (lastComma >= 0) {
-    const decimals = raw.length - lastComma - 1;
-    raw = decimals > 0 && decimals <= 2 ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(/,/g, '');
-  } else if (lastDot >= 0) {
-    const decimals = raw.length - lastDot - 1;
-    const dots = (raw.match(/\./g) || []).length;
-    if (dots > 1 || decimals === 3) raw = raw.replace(/\./g, '');
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.max(0, Math.trunc(v)) : 0;
+  let raw = String(v ?? '').trim().replace(/\s/g, '').replace(/Rp/gi, '').replace(/[^0-9,.-]/g, '');
+  if (!raw || !/[0-9]/.test(raw)) return 0;
+  const comma = raw.lastIndexOf(','), dot = raw.lastIndexOf('.');
+  let decimal = -1;
+  if (comma >= 0 && dot >= 0) {
+    const last = Math.max(comma, dot), tail = raw.length - last - 1;
+    if (tail > 0 && tail <= 2) decimal = last;
+  } else if (comma >= 0 || dot >= 0) {
+    const last = Math.max(comma, dot), tail = raw.length - last - 1;
+    if (tail > 0 && tail <= 2) decimal = last;
   }
-  const amount = Number(raw);
-  return Number.isFinite(amount) ? Math.max(0, Math.round(amount)) : 0;
+  let whole = decimal >= 0 ? raw.slice(0, decimal) : raw;
+  whole = whole.replace(/[,.]/g, '');
+  const digits = whole.replace(/\D/g, '');
+  const amount = Number(digits || 0) * (whole.startsWith('-') ? -1 : 1);
+  return Number.isFinite(amount) ? Math.max(0, amount) : 0;
 };
 const monthDiff = (due, now = today()) => {
   if (!due) return 0;
