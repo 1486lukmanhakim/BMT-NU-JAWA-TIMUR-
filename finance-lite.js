@@ -10,13 +10,12 @@ const integerNominal = value => {
  const comma=raw.lastIndexOf(','),dot=raw.lastIndexOf('.');
  let decimal=-1;
  if(comma>=0&&dot>=0){
-  const last=Math.max(comma,dot),tail=raw.length-last-1;
-  if(tail>0&&tail<=2)decimal=last;
+  decimal=Math.max(comma,dot);
  }else if(comma>=0||dot>=0){
   const last=Math.max(comma,dot),tail=raw.length-last-1;
   const count=(raw.match(/[,.]/g)||[]).length;
-  if(tail>0&&tail<=2)decimal=last;
-  else if(count===1&&tail===3)decimal=-1;
+  const digitsBefore=(raw.slice(0,last).match(/\d/g)||[]).length;
+  if(tail>0&&!(tail===3&&(count>1||digitsBefore<=3)))decimal=last;
  }
  let whole=decimal>=0?raw.slice(0,decimal):raw;
  whole=whole.replace(/[,.]/g,'');
