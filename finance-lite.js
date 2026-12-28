@@ -529,6 +529,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  const formatMoney=n=>Math.trunc(Number(n)||0).toLocaleString('id-ID');
  const formatMonths=v=>{const n=Number(v);if(!Number.isFinite(n)||n<=0)return '0 bulan';const whole=Math.floor(n+1e-9);if(whole===0)return 'Kurang dari 1 bulan';return whole+' bulan'+(n-whole>1e-9?' lebih':'')};
  const asNum=v=>integerNominal(v)??0;
+ const asDecimal=v=>{if(v===null||v===undefined||v==='')return 0;if(typeof v==='number')return Number.isFinite(v)?v:0;let s=String(v).trim().replace(/Rp/gi,'').replace(/\s/g,'');if(s.includes(',')&&s.includes('.'))s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(s.includes(','))s=s.replace(',','.');else if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,'');const n=Number(s);return Number.isFinite(n)?n:0};
  const phone=v=>{let n=String(v??'').trim().replace(/\D/g,'');if(!n)return '';if(n.startsWith('00'))n=n.slice(2);if(n.startsWith('0'))n='62'+n.slice(1);else if(!n.startsWith('62'))n='62'+n;return /^62\d{8,13}$/.test(n)?n:''};
  const dateVal=(v,XLSX)=>{if(v instanceof Date&&!Number.isNaN(v.getTime()))return [v.getFullYear(),String(v.getMonth()+1).padStart(2,'0'),String(v.getDate()).padStart(2,'0')].join('-');if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);if(d)return d.y+'-'+String(d.m).padStart(2,'0')+'-'+String(d.d).padStart(2,'0')}const s=String(v??'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;let m=s.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');return ''};
  const cell=(row,i)=>row?.[i]??'';
@@ -548,7 +549,7 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
    if(!no||!nama)continue;
    d.nama=nama;d.no_rekening=no;d.alamat=String(d.alamat??'').trim();d.nomor_hp=phone(d.nomor_hp);d.tanggal_jatuh_tempo=sheetDate(d.tanggal_jatuh_tempo);if(d.tanggal_transaksi)d.tanggal_transaksi=sheetDate(d.tanggal_transaksi);
    if(!d.tanggal_jatuh_tempo){issues.push('Baris '+(i+1)+': nomor rekening '+no+' memiliki tanggal jatuh tempo kosong/tidak valid');continue;}
-   d.jenis_barang=String(d.jenis_barang??'').trim();for(const k of ['plafond','angsuran_tertunggak','pokok','jasa','pokok_terbayarkan','tunggakan_pokok','tunggakan_jasa','jumlah_tunggakan','total_angsuran_excel'])if(d[k]!==undefined)d[k]=asNum(d[k]);if(category==='mgb')d.sejumlah=d.jumlah_tunggakan;
+   d.jenis_barang=String(d.jenis_barang??'').trim();if(d.angsuran_tertunggak!==undefined)d.angsuran_tertunggak=asDecimal(d.angsuran_tertunggak);for(const k of ['plafond','pokok','jasa','pokok_terbayarkan','tunggakan_pokok','tunggakan_jasa','jumlah_tunggakan','total_angsuran_excel'])if(d[k]!==undefined)d[k]=asNum(d[k]);if(category==='mgb')d.sejumlah=d.jumlah_tunggakan;
    d.jumlah_angsuran=asNum(d.pokok)+asNum(d.jasa);
    data.push(d);
   }
