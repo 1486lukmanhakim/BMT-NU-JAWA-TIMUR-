@@ -59,6 +59,25 @@ Deno.serve(async (req: Request) => {
       if(error)throw error;
       return reply(data||{});
     }
+    if(action==="platform_update_branch"){
+      const {user}=await platformAuth();
+      const {data,error}=await admin.rpc("platform_update_branch_profile",{p_actor_id:user.id,p_branch_id:String(body.branch_id||""),p_nama:String(body.nama||""),p_pengelola_nama:String(body.pengelola_nama||""),p_pengelola_nip:String(body.pengelola_nip||"")});
+      if(error)throw error;
+      return reply({success:true,branch:data});
+    }
+    if(action==="platform_delete_branch"){
+      const {user}=await platformAuth();
+      const {data,error}=await admin.rpc("platform_delete_branch",{p_actor_id:user.id,p_branch_id:String(body.branch_id||""),p_confirm_name:String(body.confirm_name||"")});
+      if(error)throw error;
+      const authId=data?.auth_user_id;
+      if(authId){
+        const {error:authDeleteError}=await admin.auth.admin.deleteUser(authId);
+        const {error:markError}=await admin.rpc("platform_mark_auth_cleanup",{p_auth_user_id:authId,p_success:!authDeleteError,p_error:authDeleteError?.message||null});
+        if(markError)console.error("Audit status cleanup gagal:",markError.message);
+        if(authDeleteError)return reply({success:false,branch_deleted:true,auth_cleanup_pending:true,message:"Data cabang sudah terhapus, tetapi pembersihan akun login belum selesai. Perlu percobaan ulang oleh pengelola."},207);
+      }
+      return reply({success:true,branch_deleted:true,message:"Cabang dan data turunannya berhasil dihapus."});
+    }
     if(action==="platform_create_admin"){
       const {user,account}=await platformAuth();
       if(account.role!=="super_admin")return reply({error:"Hanya Super Admin yang dapat membuat Admin."},403);
