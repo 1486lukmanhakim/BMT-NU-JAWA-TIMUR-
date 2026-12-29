@@ -202,3 +202,55 @@ grant execute on function public.platform_context_for_user(uuid) to service_role
 grant execute on function public.platform_admin_details(uuid) to service_role;
 grant execute on function public.platform_create_admin_record(uuid,text,text,uuid,uuid[]) to service_role;
 grant execute on function public.platform_update_admin_access(uuid,uuid,uuid[],jsonb) to service_role;
+
+
+create or replace function public.platform_update_branch_profile(p_actor_id uuid,p_branch_id uuid,p_nama text,p_pengelola_nama text,p_pengelola_nip text)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare a private.platform_accounts%rowtype; p private.admin_permissions%rowtype; b public.cabang%rowtype;
+begin
+  select * into a from private.platform_accounts where user_id=p_actor_id and is_active=true;
+  if not found then raise exception 'Akses platform tidak aktif'; end if;
+  if a.role='admin' then
+    select * into p from private.admin_permissions where admin_user_id=p_actor_id;
+    if not found or not p.manage_branch_profile then raise exception 'Izin mengelola profil cabang tidak tersedia'; end if;
+    if not exists(select 1 from private.admin_cabang_access where admin_user_id=p_actor_id and cabang_id=p_branch_id) then raise exception 'Cabang di luar penugasan Admin'; end if;
+  end if;
+  if length(trim(p_nama))<3 or length(trim(p_nama))>80 then raise exception 'Nama cabang harus 3–80 karakter'; end if;
+  if exists(select 1 from public.cabang where lower(nama)=lower(trim(p_nama)) and id<>p_branch_id) then raise exception 'Nama cabang sudah digunakan'; end if;
+  update public.cabang set nama=trim(p_nama),pengelola_nama=nullif(trim(coalesce(p_pengelola_nama,'')),''),pengelola_nip=nullif(trim(coalesce(p_pengelola_nip,'')),'')
+  where id=p_branch_id returning * into b;
+  if not found then raise exception 'Cabang tidak ditemukan'; end if;
+  insert into private.platform_activity_logs(actor_user_id,actor_role,action,target_branch_id,target_branch_name)
+  values(p_actor_id,a.role,'update_branch_profile',b.id,b.nama);
+  return jsonb_build_object('id',b.id,'kode',b.kode,'nama',b.nama,'aktif',b.aktif,'pengelola_nama',b.pengelola_nama,'pengelola_nip',b.pengelola_nip);
+end;
+$$;
+
+create or replace function public.platform_delete_branch(p_actor_id uuid,p_branch_id uuid,p_confirm_name text)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare a private.platform_accounts%rowtype; p private.admin_permissions%rowtype; b public.cabang%rowtype; auth_id uuid;
+begin
+  select * into a from private.platform_accounts where user_id=p_actor_id and is_active=true;
+  if not found then raise exception 'Akses platform tidak aktif'; end if;
+  if a.role='admin' then
+    select * into p from private.admin_permissions where admin_user_id=p_actor_id;
+    if not found or not p.delete_branch then raise exception 'Izin menghapus cabang tidak tersedia'; end if;
+    if not exists(select 1 from private.admin_cabang_access where admin_user_id=p_actor_id and cabang_id=p_branch_id) then raise exception 'Cabang di luar penugasan Admin'; end if;
+  end if;
+  select * into b from public.cabang where id=p_branch_id for update;
+  if not found then raise exception 'Cabang tidak ditemukan'; end if;
+  if trim(coalesce(p_confirm_name,''))<>b.nama then raise exception 'Nama cabang untuk konfirmasi tidak cocok'; end if;
+  auth_id:=b.auth_user_id;
+  insert into private.platform_activity_logs(actor_user_id,actor_role,action,target_branch_id,target_branch_name,details)
+  values(p_actor_id,a.role,'delete_branch',b.id,b.nama,jsonb_build_object('auth_user_id',auth_id,'auth_cleanup','pending'));
+  delete from public.cabang where id=b.id;
+  return jsonb_build_object('branch_name',b.nama,'auth_user_id',auth_id);
+end;
+$$;
+
+revoke all on function public.platform_update_branch_profile(uuid,uuid,text,text,text) from public,anon,authenticated;
+revoke all on function public.platform_delete_branch(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.platform_update_branch_profile(uuid,uuid,text,text,text) to service_role;
+grant execute on function public.platform_delete_branch(uuid,uuid,text) to service_role;
