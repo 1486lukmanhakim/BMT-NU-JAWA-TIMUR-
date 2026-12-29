@@ -254,3 +254,14 @@ revoke all on function public.platform_update_branch_profile(uuid,uuid,text,text
 revoke all on function public.platform_delete_branch(uuid,uuid,text) from public,anon,authenticated;
 grant execute on function public.platform_update_branch_profile(uuid,uuid,text,text,text) to service_role;
 grant execute on function public.platform_delete_branch(uuid,uuid,text) to service_role;
+
+
+create or replace function public.platform_mark_auth_cleanup(p_auth_user_id uuid,p_success boolean,p_error text default null)
+returns void language sql security definer set search_path=''
+as $$
+  update private.platform_activity_logs
+  set details=details||jsonb_build_object('auth_cleanup',case when p_success then 'complete' else 'pending' end,'auth_cleanup_error',case when p_success then null else left(coalesce(p_error,'cleanup failed'),300) end)
+  where id=(select id from private.platform_activity_logs where action='delete_branch' and details->>'auth_user_id'=p_auth_user_id::text order by created_at desc,id desc limit 1);
+$$;
+revoke all on function public.platform_mark_auth_cleanup(uuid,boolean,text) from public,anon,authenticated;
+grant execute on function public.platform_mark_auth_cleanup(uuid,boolean,text) to service_role;
