@@ -35,7 +35,6 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply({error:"Method tidak diizinkan."},405);
   try {
     const body=await req.json(); const action=String(body.action||"");
-
     const platformAuth = async () => {
       const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
       if(!token)throw Object.assign(new Error("Sesi login tidak ditemukan."),{status:401});
