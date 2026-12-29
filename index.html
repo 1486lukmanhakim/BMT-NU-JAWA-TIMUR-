@@ -122,6 +122,8 @@ function showOutputs(items){
  list.querySelectorAll('[data-doc]').forEach(btn=>btn.onclick=async()=>{const item=items[Number(btn.dataset.doc)],status=list.querySelector('[data-error="'+btn.dataset.doc+'"]');if(btn.disabled)return;btn.disabled=true;btn.classList.add('is-loading');const old=btn.innerHTML;btn.innerHTML='<span class="mini-spinner"></span> Menyiapkan…';status.textContent='Sedang membuat dokumen…';status.className='download-status';try{await makeDoc(item.type,item.data,item.no,btn.dataset.format,{paper:$('#paperChoice')?.value||'LEGAL',wordVersion:$('#wordChoice')?.value||'modern'});showAlert('Dokumen berhasil dibuat dan unduhan dimulai.',{title:'Berhasil',kind:'success'})}catch(e){showAlert('Gagal mengunduh dokumen: '+(e.message||String(e)),{title:'Unduhan Gagal',kind:'error'})}finally{btn.disabled=false;btn.classList.remove('is-loading');btn.innerHTML=old}});
 }
 async function openCombinedPreview(blob){
+ // docx-preview mengakses JSZip melalui global window, sedangkan aplikasi mengimpornya sebagai ES module.
+ window.JSZip=JSZip;
  const modal=$('#docPreviewModal'),pages=$('#previewPages');
  if(!modal||!pages)throw new Error('Panel preview tidak ditemukan.');
  if(!window.docx||typeof window.docx.renderAsync!=='function')throw new Error('Mesin preview belum berhasil dimuat. Muat ulang halaman lalu coba kembali.');
