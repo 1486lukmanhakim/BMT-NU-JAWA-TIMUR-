@@ -94,6 +94,10 @@ Deno.serve(async (req: Request) => {
       }
       let wa:any[]=[];if(isSuper||permissions.view_reports||permissions.manage_whatsapp){const {data,error}=await admin.from("pengingat_excel_riwayat").select("nama,nomor_hp,jenis,produk,status,detail,failed_reason,created_at").eq("cabang_id",branchId).order("created_at",{ascending:false}).limit(20);if(error)throw error;wa=data||[]}
       let janji:any[]=[];if(isSuper||permissions.view_reports){const {data,error}=await admin.from("pengingat_excel_janji_bayar").select("nama,nomor_hp,tanggal_janji,status,catatan").eq("cabang_id",branchId).order("created_at",{ascending:false}).limit(20);if(error)throw error;janji=data||[]}
+      const {data:paidRows,error:paidError}=await admin.from("pengingat_excel_pembayaran").select("produk,no_rekening,status").eq("cabang_id",branchId).eq("status","sudah_bayar");
+      if(paidError)throw paidError;
+      const paidSet=new Set((paidRows||[]).map((x:any)=>String(x.produk||"").toLowerCase()+"|"+String(x.no_rekening||"").trim()));
+      members.forEach((x:any)=>{const group=String(x.kelompok||"").toLowerCase();const product=group==="personal"?"personal":group==="lasisma"?"lasisma":group==="mgb"?"mgb":"kolektibilitas";x.sudah_bayar=paidSet.has(product+"|"+String(x.no_rekening||"").trim())});
       return reply({branch:{id:branch.id,nama:branch.nama,kode:branch.kode},counts:{personal,lasisma,mgb,kolektibilitas,whatsapp,promises,config,templates},notification:!!notification.data,members,whatsapp:wa,promises:janji});
     }
     if(action==="platform_context"){
