@@ -47,29 +47,19 @@ Deno.serve(async (req: Request) => {
       return {user:data.user,account};
     };
     if(action==="platform_bootstrap_super_admin"){
-      // One-time bootstrap is disabled unless a high-entropy server secret is configured.
-      // Never accept a public first-user claim based on username/PIN alone.
-      const configuredSecret=Deno.env.get("PLATFORM_BOOTSTRAP_SECRET")||"";
-      const suppliedSecret=String(body.bootstrap_secret||"");
-      if(configuredSecret.length<32 || !suppliedSecret || suppliedSecret.length!==configuredSecret.length) {
-        return reply({error:"Aktivasi Super Admin pertama belum dikonfigurasi oleh pengelola sistem."},503);
-      }
-      const enc=new TextEncoder();
-      const a=await crypto.subtle.digest("SHA-256",enc.encode(configuredSecret));
-      const b=await crypto.subtle.digest("SHA-256",enc.encode(suppliedSecret));
-      const aa=new Uint8Array(a),bb=new Uint8Array(b);
-      let diff=0; for(let i=0;i<aa.length;i++) diff|=aa[i]^bb[i];
-      if(diff!==0)return reply({error:"Kunci aktivasi tidak valid."},403);
       const username=String(body.username||"").trim().toLowerCase();
-      const displayName=String(body.display_name||"").trim();
+      const displayName=String(body.display_name||username).trim();
       const pin=String(body.pin||"");
       if(!/^[a-z0-9._-]{3,64}$/.test(username)||displayName.length<2||displayName.length>80||!/^[0-9]{6,12}$/.test(pin))
         return reply({error:"Username, nama, atau PIN tidak memenuhi ketentuan."},400);
+      const {data:allowed,error:guardError}=await admin.rpc("platform_check_bootstrap_pin",{p_username:username,p_pin:pin});
+      if(guardError)throw guardError;
+      if(allowed!==true)return reply({error:"Aktivasi pertama tidak valid, sudah ditutup, atau sementara dikunci."},403);
       const email="platform-"+username+"@platform.bmt-nu-jatim.org";
       const password=await hmacPin(username,pin);
       const {data:created,error:createError}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{account_type:"platform"},user_metadata:{display_name:displayName}});
       if(createError||!created.user)return reply({error:createError?.message||"Gagal membuat akun Super Admin."},409);
-      const {error:recordError}=await admin.rpc("platform_bootstrap_super_admin_record",{p_user_id:created.user.id,p_username:username,p_display_name:displayName});
+      const {error:recordError}=await admin.rpc("platform_bootstrap_super_admin_record",{p_user_id:created.user.id,p_username:username,p_display_name:displayName,p_pin:pin});
       if(recordError){
         await admin.auth.admin.deleteUser(created.user.id);
         if(recordError.message?.includes("sudah dibuat"))return reply({error:"Akun platform sudah pernah dibuat. Aktivasi pertama telah ditutup."},409);
