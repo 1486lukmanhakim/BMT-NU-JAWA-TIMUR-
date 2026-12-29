@@ -244,7 +244,7 @@ begin
   if trim(coalesce(p_confirm_name,''))<>b.nama then raise exception 'Nama cabang untuk konfirmasi tidak cocok'; end if;
   auth_id:=b.auth_user_id;
   insert into private.platform_activity_logs(actor_user_id,actor_role,action,target_branch_id,target_branch_name,details)
-  values(p_actor_id,a.role,'delete_branch',b.id,b.nama,jsonb_build_object('auth_user_id',auth_id,'auth_cleanup','pending'));
+  values(p_actor_id,a.role,'delete_branch',b.id,b.nama,jsonb_build_object('auth_user_id',auth_id,'auth_cleanup',case when auth_id is null then 'not_required' else 'pending' end));
   delete from public.cabang where id=b.id;
   return jsonb_build_object('branch_name',b.nama,'auth_user_id',auth_id);
 end;
