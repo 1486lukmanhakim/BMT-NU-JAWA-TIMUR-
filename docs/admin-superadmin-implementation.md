@@ -18,11 +18,11 @@
 - The current login is a custom username/PIN flow handled by `supabase/functions/branch-access/index.ts`; it is not a conventional email/password login form. The existing login UI can remain unchanged, but the Edge Function must safely distinguish platform accounts from branch accounts.
 - `public.app_users.role` currently contains branch-level roles and must remain separate from platform roles.
 - Several branch-linked tables already cascade on branch deletion, including the four reminder-member group tables, financing tables, reminder history tables, branch notification configuration, and Fonnte schedule/config tables.
-- The following direct branch foreign keys do not cascade: `anggota.cabang_id`, `app_users.cabang_id` (currently RESTRICT), and `dokumen_terbit.cabang_id`.
-- `pengingat_excel_janji_bayar` and `pengingat_excel_pembayaran` link to member rows with `ON DELETE SET NULL`; a permanent branch deletion must explicitly remove these records before member deletion or they will remain as orphaned branch data.
+- Before the preview cascade migration, the following direct branch foreign keys did not cascade: `anggota.cabang_id`, `app_users.cabang_id` (RESTRICT), and `dokumen_terbit.cabang_id`. The preview migration changes these to `ON DELETE CASCADE`.
+- `pengingat_excel_janji_bayar` links to member rows with `ON DELETE SET NULL` and previously had no FK from its own `cabang_id`; the preview migration adds a branch FK with `ON DELETE CASCADE`. `pengingat_excel_pembayaran` links to member rows with `ON DELETE SET NULL`, but already has a branch FK with `ON DELETE CASCADE`, so it is removed with the branch.
 - `pengingat_excel_riwayat` has a direct `cabang_id` FK (cascade), and its Fonnte request child rows cascade from the history row.
-- `private.fonnte_status_event_queue` has a `cabang_id` column; its FK behavior must be included in the deletion review.
-- `public.cabang.auth_user_id` references Auth users with `ON DELETE SET NULL`. The account deletion must be coordinated by the trusted Edge Function, not assumed to happen from deleting the branch row.
+- `private.fonnte_status_event_queue` has a `cabang_id` column but previously had no FK; the preview migration adds an `ON DELETE CASCADE` relationship.
+- Financing rows in `pembiayaan_personal`, `pembiayaan_lasisma`, and `pembiayaan_mgb` previously used `ON DELETE RESTRICT` to their member rows. The preview migration changes those three member relationships to `ON DELETE CASCADE` so branch-level cascades cannot be blocked by financing descendants.\n- A read-only orphan check found zero existing orphan rows in `pengingat_excel_janji_bayar`, `private.fonnte_status_event_queue`, `anggota`, `app_users`, and `dokumen_terbit` at inspection time.\n- `public.cabang.auth_user_id` references Auth users with `ON DELETE SET NULL`. The account deletion must be coordinated by the trusted Edge Function, not assumed to happen from deleting the branch row.
 - Two existing private scheduler tables currently have RLS disabled: `private.pengingat_excel_jadwal` and `private.pengingat_excel_fonnte_schedule_state`. This was surfaced as an existing security warning. Do not enable RLS without first defining the intended server-side policies/privileges.
 
 ## Permanent branch deletion
@@ -38,3 +38,10 @@ The final deletion endpoint must:
 
 ## Migration safety
 The initial migration is additive. It creates private role, assignment, permission, and audit tables with RLS enabled and no browser policies. It does not alter current production data, existing branch login, existing branch policies, or deletion constraints.
+
+## Preview branch cascade migration
+- Added `supabase/migrations/20261229000200_branch_history_cascade.sql`.
+- It changes branch/member descendants to cascade, adds missing branch FKs for Janji Bayar and the private Fonnte status queue, and changes financing-to-member FKs from RESTRICT to CASCADE.
+- The following existing relationships already cascade and remain unchanged: member-group tables, payment snapshots, reminder history, Fonnte request children, branch settings/configuration, and reminder schedule state.
+- This is only committed to the preview Git branch. It has not been applied to the production database.
+- Platform audit logs intentionally remain outside branch cascade relationships, preserving the minimal deletion audit.
