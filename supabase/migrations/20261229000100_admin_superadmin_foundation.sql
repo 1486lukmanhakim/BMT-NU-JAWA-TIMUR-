@@ -110,3 +110,95 @@ $$;
 
 revoke all on function public.platform_account_for_login(text) from public, anon, authenticated;
 grant execute on function public.platform_account_for_login(text) to service_role;
+
+
+create or replace function public.platform_account_by_user(p_user_id uuid)
+returns jsonb language sql security definer set search_path=''
+as $$
+  select to_jsonb(a) from private.platform_accounts a where a.user_id=p_user_id limit 1;
+$$;
+
+create or replace function public.platform_context_for_user(p_user_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare a private.platform_accounts%rowtype; p jsonb; b jsonb; admins jsonb;
+begin
+  select * into a from private.platform_accounts where user_id=p_user_id and is_active=true;
+  if not found then raise exception 'Akses platform tidak aktif'; end if;
+  select to_jsonb(x) into p from private.admin_permissions x where x.admin_user_id=p_user_id;
+  if a.role='super_admin' then
+    select coalesce(jsonb_agg(to_jsonb(c) order by c.nama),'[]'::jsonb) into b from public.cabang c;
+    select coalesce(jsonb_agg(jsonb_build_object('user_id',x.user_id,'username',x.username,'display_name',x.display_name,'is_active',x.is_active,'created_at',x.created_at) order by x.display_name),'[]'::jsonb) into admins from private.platform_accounts x where x.role='admin';
+  else
+    select coalesce(jsonb_agg(to_jsonb(c) order by c.nama),'[]'::jsonb) into b from public.cabang c join private.admin_cabang_access x on x.cabang_id=c.id where x.admin_user_id=p_user_id;
+    admins='[]'::jsonb;
+  end if;
+  return jsonb_build_object('account',jsonb_build_object('user_id',a.user_id,'username',a.username,'display_name',a.display_name,'role',a.role,'is_active',a.is_active),'permissions',coalesce(p,'{}'::jsonb),'branches',coalesce(b,'[]'::jsonb),'admins',coalesce(admins,'[]'::jsonb));
+end;
+$$;
+
+create or replace function public.platform_admin_details(p_admin_user_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare ids jsonb; p jsonb;
+begin
+  if not exists(select 1 from private.platform_accounts where user_id=p_admin_user_id and role='admin') then
+    raise exception 'Akun Admin tidak ditemukan';
+  end if;
+  select coalesce(jsonb_agg(cabang_id),'[]'::jsonb) into ids from private.admin_cabang_access where admin_user_id=p_admin_user_id;
+  select to_jsonb(x) into p from private.admin_permissions x where x.admin_user_id=p_admin_user_id;
+  return jsonb_build_object('branch_ids',coalesce(ids,'[]'::jsonb),'permissions',coalesce(p,'{}'::jsonb));
+end;
+$$;
+
+create or replace function public.platform_create_admin_record(p_user_id uuid,p_username text,p_display_name text,p_created_by uuid,p_branch_ids uuid[])
+returns void language plpgsql security definer set search_path=''
+as $$
+begin
+  if exists(select 1 from private.platform_accounts where username=lower(trim(p_username))) then raise exception 'Username sudah digunakan'; end if;
+  if cardinality(coalesce(p_branch_ids,'{}'::uuid[])) <> (select count(*) from public.cabang where id=any(coalesce(p_branch_ids,'{}'::uuid[]))) then raise exception 'Cabang tidak valid'; end if;
+  insert into private.platform_accounts(user_id,username,display_name,role,is_active,created_by)
+  values(p_user_id,lower(trim(p_username)),trim(p_display_name),'admin',true,p_created_by);
+  insert into private.admin_permissions(admin_user_id,updated_by) values(p_user_id,p_created_by);
+  insert into private.admin_cabang_access(admin_user_id,cabang_id,assigned_by)
+  select p_user_id,x,p_created_by from unnest(coalesce(p_branch_ids,'{}'::uuid[])) x;
+  insert into private.platform_activity_logs(actor_user_id,actor_role,action,details)
+  values(p_created_by,'super_admin','create_admin',jsonb_build_object('username',lower(trim(p_username)),'branch_count',cardinality(coalesce(p_branch_ids,'{}'::uuid[]))));
+end;
+$$;
+
+create or replace function public.platform_update_admin_access(p_actor_id uuid,p_admin_user_id uuid,p_branch_ids uuid[],p_permissions jsonb)
+returns void language plpgsql security definer set search_path=''
+as $$
+declare k text;
+begin
+  if not exists(select 1 from private.platform_accounts where user_id=p_admin_user_id and role='admin') then raise exception 'Akun Admin tidak ditemukan'; end if;
+  if cardinality(coalesce(p_branch_ids,'{}'::uuid[])) <> (select count(*) from public.cabang where id=any(coalesce(p_branch_ids,'{}'::uuid[]))) then raise exception 'Cabang tidak valid'; end if;
+  delete from private.admin_cabang_access where admin_user_id=p_admin_user_id;
+  insert into private.admin_cabang_access(admin_user_id,cabang_id,assigned_by)
+  select p_admin_user_id,x,p_actor_id from unnest(coalesce(p_branch_ids,'{}'::uuid[])) x;
+  update private.admin_permissions set
+    view_reports=coalesce((p_permissions->>'view_reports')::boolean,view_reports),
+    manage_branch_profile=coalesce((p_permissions->>'manage_branch_profile')::boolean,manage_branch_profile),
+    manage_branch_account=coalesce((p_permissions->>'manage_branch_account')::boolean,manage_branch_account),
+    manage_branch_settings=coalesce((p_permissions->>'manage_branch_settings')::boolean,manage_branch_settings),
+    manage_whatsapp=coalesce((p_permissions->>'manage_whatsapp')::boolean,manage_whatsapp),
+    delete_branch=coalesce((p_permissions->>'delete_branch')::boolean,delete_branch),
+    updated_by=p_actor_id,updated_at=now()
+  where admin_user_id=p_admin_user_id;
+  insert into private.platform_activity_logs(actor_user_id,actor_role,action,details)
+  select p_actor_id,'super_admin','update_admin_access',jsonb_build_object('username',username,'branch_count',cardinality(coalesce(p_branch_ids,'{}'::uuid[])))
+  from private.platform_accounts where user_id=p_admin_user_id;
+end;
+$$;
+
+revoke all on function public.platform_account_by_user(uuid) from public,anon,authenticated;
+revoke all on function public.platform_context_for_user(uuid) from public,anon,authenticated;
+revoke all on function public.platform_admin_details(uuid) from public,anon,authenticated;
+revoke all on function public.platform_create_admin_record(uuid,text,text,uuid,uuid[]) from public,anon,authenticated;
+revoke all on function public.platform_update_admin_access(uuid,uuid,uuid[],jsonb) from public,anon,authenticated;
+grant execute on function public.platform_account_by_user(uuid) to service_role;
+grant execute on function public.platform_context_for_user(uuid) to service_role;
+grant execute on function public.platform_admin_details(uuid) to service_role;
+grant execute on function public.platform_create_admin_record(uuid,text,text,uuid,uuid[]) to service_role;
+grant execute on function public.platform_update_admin_access(uuid,uuid,uuid[],jsonb) to service_role;
