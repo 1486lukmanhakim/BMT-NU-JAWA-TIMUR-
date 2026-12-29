@@ -127,10 +127,10 @@ begin
   if not found then raise exception 'Akses platform tidak aktif'; end if;
   select to_jsonb(x) into p from private.admin_permissions x where x.admin_user_id=p_user_id;
   if a.role='super_admin' then
-    select coalesce(jsonb_agg(to_jsonb(c) order by c.nama),'[]'::jsonb) into b from public.cabang c;
+    select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'kode',c.kode,'nama',c.nama,'aktif',c.aktif) order by c.nama),'[]'::jsonb) into b from public.cabang c;
     select coalesce(jsonb_agg(jsonb_build_object('user_id',x.user_id,'username',x.username,'display_name',x.display_name,'is_active',x.is_active,'created_at',x.created_at) order by x.display_name),'[]'::jsonb) into admins from private.platform_accounts x where x.role='admin';
   else
-    select coalesce(jsonb_agg(to_jsonb(c) order by c.nama),'[]'::jsonb) into b from public.cabang c join private.admin_cabang_access x on x.cabang_id=c.id where x.admin_user_id=p_user_id;
+    select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'kode',c.kode,'nama',c.nama,'aktif',c.aktif) order by c.nama),'[]'::jsonb) into b from public.cabang c join private.admin_cabang_access x on x.cabang_id=c.id where x.admin_user_id=p_user_id;
     admins='[]'::jsonb;
   end if;
   return jsonb_build_object('account',jsonb_build_object('user_id',a.user_id,'username',a.username,'display_name',a.display_name,'role',a.role,'is_active',a.is_active),'permissions',coalesce(p,'{}'::jsonb),'branches',coalesce(b,'[]'::jsonb),'admins',coalesce(admins,'[]'::jsonb));
