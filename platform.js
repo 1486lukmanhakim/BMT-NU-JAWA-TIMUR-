@@ -8,7 +8,7 @@ let noticeTimer=null;function notice(t,error=false){let el=$('#toast');if(!el){e
 
 let branchData=null;
 const fmt=v=>Number(v||0).toLocaleString('id-ID');
-function fullDate(value){if(!value)return '—';const s=String(value);const m=s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);if(!m)return s;const dt=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return dt.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});}\nfunction renderBranchData(d){
+function fullDate(value){if(!value)return '—';const s=String(value);const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return s;const dt=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return dt.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});}\nfunction renderBranchData(d){
  branchData=d;const p=$('#dataPanel');if(!p)return;
  const cards=[['Personal',d.counts.personal],['LASISMA',d.counts.lasisma],['MGB',d.counts.mgb],['Kolektibilitas',d.counts.kolektibilitas],['Riwayat WhatsApp',d.counts.whatsapp],['Janji Bayar',d.counts.promises]];
  $('#dataStats').innerHTML=cards.map(x=>'<div class="stat"><b>'+fmt(x[1])+'</b>'+x[0]+'</div>').join('');
