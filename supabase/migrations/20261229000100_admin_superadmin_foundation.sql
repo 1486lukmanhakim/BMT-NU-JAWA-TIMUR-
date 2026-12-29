@@ -92,3 +92,21 @@ comment on table private.admin_permissions is
   'Per-Admin management capabilities; branch scope is additionally enforced by admin_cabang_access.';
 comment on table private.platform_activity_logs is
   'Security audit trail. Branch IDs and names are snapshots so deletion does not erase the audit event.';
+
+
+-- Narrow service-role-only lookup used by the existing login Edge Function.
+-- The private schema does not need to be exposed through the browser Data API.
+create or replace function public.platform_account_for_login(p_username text)
+returns table(user_id uuid, username text, display_name text, role text, is_active boolean)
+language sql
+security definer
+set search_path = ''
+as $$
+  select a.user_id, a.username, a.display_name, a.role, a.is_active
+  from private.platform_accounts a
+  where a.username = lower(trim(p_username))
+  limit 1;
+$$;
+
+revoke all on function public.platform_account_for_login(text) from public, anon, authenticated;
+grant execute on function public.platform_account_for_login(text) to service_role;
