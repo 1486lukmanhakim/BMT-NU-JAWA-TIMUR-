@@ -66,6 +66,36 @@ Deno.serve(async (req: Request) => {
       }
       return reply({success:true,message:"Akun Super Admin pertama berhasil dibuat. Silakan login melalui halaman login yang sama."},201);
     }
+    if(action==="platform_branch_data"){
+      const {user,account}=await platformAuth();
+      const {data:ctx,error:ctxError}=await admin.rpc("platform_context_for_user",{p_user_id:user.id});
+      if(ctxError)throw ctxError;
+      const branchId=String(body.branch_id||"");
+      const branch=(ctx?.branches||[]).find((x:any)=>x.id===branchId);
+      if(!branch)return reply({error:"Cabang tidak termasuk dalam penugasan akun ini."},403);
+      const isSuper=account.role==="super_admin";
+      const permissions=ctx?.permissions||{};
+      if(!isSuper&&!permissions.view_reports&&!permissions.manage_whatsapp&&!permissions.manage_branch_settings)
+        return reply({error:"Akun ini tidak memiliki izin melihat data cabang."},403);
+      const count=async(table:string)=>{const {count,error}=await admin.from(table).select("id",{count:"exact",head:true}).eq("cabang_id",branchId);if(error)throw error;return count||0};
+      const [personal,lasisma,mgb,kolektibilitas,whatsapp,promises,config,templates,notification]=await Promise.all([
+        count("pembiayaan_personal"),count("pembiayaan_lasisma"),count("pembiayaan_mgb"),count("kolektibilitas_anggota"),
+        count("pengingat_excel_riwayat"),count("pengingat_excel_janji_bayar"),count("pengingat_excel_konfigurasi"),count("pengingat_template_pesan"),
+        admin.from("cabang_notifikasi").select("cabang_id").eq("cabang_id",branchId).maybeSingle()
+      ]);
+      const members:any[]=[];
+      if(isSuper||permissions.view_reports){
+        for(const [table,kelompok] of [["pembiayaan_personal","Personal"],["pembiayaan_lasisma","LASISMA"],["pembiayaan_mgb","MGB"]] as const){
+          const {data,error}=await admin.from(table).select("no_rekening,nama,nomor_hp,tanggal_jatuh_tempo,jumlah_tunggakan").eq("cabang_id",branchId).order("nama").limit(100);
+          if(error)throw error;(data||[]).forEach((x:any)=>members.push({...x,kelompok}));
+        }
+        const {data,error}=await admin.from("kolektibilitas_anggota").select("no_rekening,nama,kolektibilitas,aktif").eq("cabang_id",branchId).order("nama").limit(100);
+        if(error)throw error;(data||[]).forEach((x:any)=>members.push({...x,kelompok:"Kolektibilitas"}));
+      }
+      let wa:any[]=[];if(isSuper||permissions.view_reports||permissions.manage_whatsapp){const {data,error}=await admin.from("pengingat_excel_riwayat").select("nama,nomor_hp,jenis,produk,status,detail,failed_reason,created_at").eq("cabang_id",branchId).order("created_at",{ascending:false}).limit(20);if(error)throw error;wa=data||[]}
+      let janji:any[]=[];if(isSuper||permissions.view_reports){const {data,error}=await admin.from("pengingat_excel_janji_bayar").select("nama,nomor_hp,tanggal_janji,status,catatan").eq("cabang_id",branchId).order("created_at",{ascending:false}).limit(20);if(error)throw error;janji=data||[]}
+      return reply({branch:{id:branch.id,nama:branch.nama,kode:branch.kode},counts:{personal,lasisma,mgb,kolektibilitas,whatsapp,promises,config,templates},notification:!!notification.data,members,whatsapp:wa,promises:janji});
+    }
     if(action==="platform_context"){
       const {user}=await platformAuth();
       const {data,error}=await admin.rpc("platform_context_for_user",{p_user_id:user.id});
