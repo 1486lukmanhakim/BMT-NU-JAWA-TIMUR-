@@ -51,8 +51,7 @@ Deno.serve(async (req: Request) => {
       // Never accept a public first-user claim based on username/PIN alone.
       const configuredSecret=Deno.env.get("PLATFORM_BOOTSTRAP_SECRET")||"";
       const suppliedSecret=String(body.bootstrap_secret||"");
-      if(configuredSecret.length<32 || !suppliedSecret || suppliedSecret.length!==configuredSecret.length ||
-         !crypto.subtle.timingSafeEqual) {
+      if(configuredSecret.length<32 || !suppliedSecret || suppliedSecret.length!==configuredSecret.length) {
         return reply({error:"Aktivasi Super Admin pertama belum dikonfigurasi oleh pengelola sistem."},503);
       }
       const enc=new TextEncoder();
