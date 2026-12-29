@@ -65,9 +65,6 @@ Deno.serve(async (req: Request) => {
       const pin=String(body.pin||"");
       if(!/^[a-z0-9._-]{3,64}$/.test(username)||displayName.length<2||displayName.length>80||!/^[0-9]{6,12}$/.test(pin))
         return reply({error:"Username, nama, atau PIN tidak memenuhi ketentuan."},400);
-      const {data:countRows,error:countError}=await admin.rpc("platform_bootstrap_status");
-      if(countError)throw countError;
-      if(countRows?.has_accounts)return reply({error:"Akun platform sudah pernah dibuat. Aktivasi pertama telah ditutup."},409);
       const email="platform-"+username+"@platform.bmt-nu-jatim.org";
       const password=await hmacPin(username,pin);
       const {data:created,error:createError}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{account_type:"platform"},user_metadata:{display_name:displayName}});
