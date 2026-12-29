@@ -45,3 +45,14 @@ The initial migration is additive. It creates private role, assignment, permissi
 - The following existing relationships already cascade and remain unchanged: member-group tables, payment snapshots, reminder history, Fonnte request children, branch settings/configuration, and reminder schedule state.
 - This is only committed to the preview Git branch. It has not been applied to the production database.
 - Platform audit logs intentionally remain outside branch cascade relationships, preserving the minimal deletion audit.
+
+
+## Platform preview implementation
+- The existing login.html keeps its current username/PIN controls. Successful platform login redirects by the server-returned account role; branch accounts continue to the existing dashboard.
+- admin.html and super-admin.html are separate role-guarded views. platform.js calls the Edge Function with the authenticated session; it does not accept browser-supplied role or branch scope.
+- Super Admin can create Admin identities, assign multiple branches, and update the six granular permission flags. Admin branch context is limited to the assigned branch IDs.
+- Branch profile changes and permanent deletion are exposed only through server-side RPCs. Deletion requires typing the exact branch name. The database function checks the caller's platform role, assignment, and delete_branch permission before deleting. The cascade migration must be installed first; if a restrictive foreign key remains, PostgreSQL rejects the delete and the branch transaction rolls back.
+- The branch Auth user is deleted after the relational transaction. If Auth cleanup fails, the API returns a partial-cleanup warning and preserves an audit record with cleanup state; it does not claim full success.
+- Private tables are not queried directly by browser clients or the Edge Function through PostgREST. Restricted service_role-only public RPCs perform the private-schema reads/writes.
+- No platform account has been provisioned yet. A first Super Admin bootstrap procedure is still required before the platform login can be used.
+- The new migration and Edge Function changes are committed to this preview branch only. Neither the migration nor the Edge Function has been deployed to the production Supabase project.
