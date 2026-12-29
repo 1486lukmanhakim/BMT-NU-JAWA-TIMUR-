@@ -35,6 +35,84 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply({error:"Method tidak diizinkan."},405);
   try {
     const body=await req.json(); const action=String(body.action||"");
+
+    const platformAuth = async () => {
+      const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+      if(!token)throw Object.assign(new Error("Sesi login tidak ditemukan."),{status:401});
+      const {data,error}=await authClient.auth.getUser(token);
+      if(error||!data.user)throw Object.assign(new Error("Sesi login tidak valid."),{status:401});
+      const {data:account,error:accountError}=await admin.schema("private").from("platform_accounts").select("user_id,username,display_name,role,is_active").eq("user_id",data.user.id).maybeSingle();
+      if(accountError)throw accountError;
+      if(!account||!account.is_active)throw Object.assign(new Error("Akses platform tidak aktif."),{status:403});
+      return {user:data.user,account};
+    };
+    if(action==="platform_context"){
+      const {account}=await platformAuth();
+      const {data:permissions}=await admin.schema("private").from("admin_permissions").select("*").eq("admin_user_id",account.user_id).maybeSingle();
+      let query=admin.from("cabang").select("id,kode,nama,aktif").order("nama");
+      if(account.role==="admin"){
+        const {data:assignments,error}=await admin.schema("private").from("admin_cabang_access").select("cabang_id").eq("admin_user_id",account.user_id);
+        if(error)throw error;
+        const ids=(assignments||[]).map((x:any)=>x.cabang_id);
+        if(!ids.length)return reply({account,permissions:permissions||{},branches:[],admins:[]});
+        query=query.in("id",ids);
+      }
+      const {data:branches,error:branchError}=await query;
+      if(branchError)throw branchError;
+      let admins:any[]=[];
+      if(account.role==="super_admin"){
+        const {data:rows,error:adminError}=await admin.schema("private").from("platform_accounts").select("user_id,username,display_name,is_active,created_at").eq("role","admin").order("display_name");
+        if(adminError)throw adminError;
+        admins=rows||[];
+      }
+      return reply({account,permissions:permissions||{},branches:branches||[],admins});
+    }
+    if(action==="platform_create_admin"){
+      const {user,account}=await platformAuth();
+      if(account.role!=="super_admin")return reply({error:"Hanya Super Admin yang dapat membuat Admin."},403);
+      const username=String(body.username||"").trim().toLowerCase();
+      const displayName=String(body.display_name||"").trim();
+      const pin=String(body.pin||"");
+      const branchIds=Array.isArray(body.branch_ids)?[...new Set(body.branch_ids.map(String))]:[];
+      if(!/^[a-z0-9._-]{3,64}$/.test(username)||displayName.length<2||displayName.length>80||!/^[0-9]{6,12}$/.test(pin))return reply({error:"Username, nama, atau PIN tidak memenuhi ketentuan."},400);
+      const {data:validBranches,error:validError}=await admin.from("cabang").select("id").in("id",branchIds);
+      if(validError)throw validError;
+      if((validBranches||[]).length!==branchIds.length)return reply({error:"Ada cabang yang tidak ditemukan."},400);
+      const email="platform-"+username+"@platform.bmt-nu-jatim.org";
+      const password=await hmacPin(username,pin);
+      const {data:created,error:createError}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{account_type:"platform"},user_metadata:{display_name:displayName}});
+      if(createError||!created.user)return reply({error:createError?.message||"Gagal membuat akun."},409);
+      const {error:insertError}=await admin.schema("private").from("platform_accounts").insert({user_id:created.user.id,username,display_name:displayName,role:"admin",is_active:true,created_by:user.id});
+      if(insertError){await admin.auth.admin.deleteUser(created.user.id);if(insertError.code==="23505")return reply({error:"Username sudah digunakan."},409);throw insertError;}
+      const {error:permissionError}=await admin.schema("private").from("admin_permissions").insert({admin_user_id:created.user.id,updated_by:user.id});
+      if(permissionError){await admin.schema("private").from("platform_accounts").delete().eq("user_id",created.user.id);await admin.auth.admin.deleteUser(created.user.id);throw permissionError;}
+      if(branchIds.length){const rows=branchIds.map((cabang_id:string)=>({admin_user_id:created.user.id,cabang_id,assigned_by:user.id}));const {error:assignmentError}=await admin.schema("private").from("admin_cabang_access").insert(rows);if(assignmentError){await admin.schema("private").from("platform_accounts").delete().eq("user_id",created.user.id);await admin.auth.admin.deleteUser(created.user.id);throw assignmentError;}}
+      await admin.schema("private").from("platform_activity_logs").insert({actor_user_id:user.id,actor_role:"super_admin",action:"create_admin",details:{username,branch_count:branchIds.length}});
+      return reply({success:true,message:"Akun Admin berhasil dibuat."},201);
+    }
+    if(action==="platform_update_admin"){
+      const {user,account}=await platformAuth();
+      if(account.role!=="super_admin")return reply({error:"Hanya Super Admin yang dapat mengubah Admin."},403);
+      const adminId=String(body.admin_user_id||"");
+      const {data:target,error:targetError}=await admin.schema("private").from("platform_accounts").select("user_id,username").eq("user_id",adminId).eq("role","admin").maybeSingle();
+      if(targetError)throw targetError;
+      if(!target)return reply({error:"Akun Admin tidak ditemukan."},404);
+      const branchIds=Array.isArray(body.branch_ids)?[...new Set(body.branch_ids.map(String))]:[];
+      const {data:validBranches,error:validError}=await admin.from("cabang").select("id").in("id",branchIds);
+      if(validError)throw validError;
+      if((validBranches||[]).length!==branchIds.length)return reply({error:"Ada cabang yang tidak ditemukan."},400);
+      const p=body.permissions||{};
+      const allowed=["view_reports","manage_branch_profile","manage_branch_account","manage_branch_settings","manage_whatsapp","delete_branch"];
+      const permissionUpdate:any={updated_by:user.id,updated_at:new Date().toISOString()};
+      for(const key of allowed)if(typeof p[key]==="boolean")permissionUpdate[key]=p[key];
+      const {error:permissionError}=await admin.schema("private").from("admin_permissions").update(permissionUpdate).eq("admin_user_id",adminId);
+      if(permissionError)throw permissionError;
+      const {error:deleteError}=await admin.schema("private").from("admin_cabang_access").delete().eq("admin_user_id",adminId);
+      if(deleteError)throw deleteError;
+      if(branchIds.length){const rows=branchIds.map((cabang_id:string)=>({admin_user_id:adminId,cabang_id,assigned_by:user.id}));const {error:insertError}=await admin.schema("private").from("admin_cabang_access").insert(rows);if(insertError)throw insertError;}
+      await admin.schema("private").from("platform_activity_logs").insert({actor_user_id:user.id,actor_role:"super_admin",action:"update_admin_access",details:{username:target.username,branch_count:branchIds.length}});
+      return reply({success:true,message:"Penugasan cabang dan izin Admin berhasil diperbarui."});
+    }
     if(action==="update_credentials"){
       const authorization=req.headers.get("Authorization")||"";
       const token=authorization.replace(/^Bearer\s+/i,"").trim();
@@ -123,7 +201,7 @@ Deno.serve(async (req: Request) => {
       if(platformLookupError && platformLookupError.code!=="42883")throw platformLookupError;
       const platformAccount=Array.isArray(platformRows)?platformRows[0]:null;
       if(platformAccount){
-        if(!platformAccount.is_active || !/^\\d{6,12}$/.test(pin))return reply({error:"Username atau PIN salah."},401);
+        if(!platformAccount.is_active || !/^[0-9]{6,12}$/.test(pin))return reply({error:"Username atau PIN salah."},401);
         const {data:platformUser,error:platformUserError}=await admin.auth.admin.getUserById(platformAccount.user_id);
         if(platformUserError||!platformUser.user?.email)return reply({error:"Akun tidak aktif atau tidak tersedia."},401);
         const platformPassword=await hmacPin(normalizedUsername,pin);
