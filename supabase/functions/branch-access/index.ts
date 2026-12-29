@@ -85,6 +85,7 @@ Deno.serve(async (req: Request) => {
       const displayName=String(body.display_name||"").trim();
       const pin=String(body.pin||"");
       const branchIds=Array.isArray(body.branch_ids)?[...new Set(body.branch_ids.map(String))]:[];
+      if(!branchIds.length)return reply({error:"Pilih minimal satu cabang untuk Admin."},400);
       if(!/^[a-z0-9._-]{3,64}$/.test(username)||displayName.length<2||displayName.length>80||!/^[0-9]{6,12}$/.test(pin))return reply({error:"Username, nama, atau PIN tidak memenuhi ketentuan."},400);
       const email="platform-"+username+"@platform.bmt-nu-jatim.org";
       const password=await hmacPin(username,pin);
@@ -219,5 +220,5 @@ Deno.serve(async (req: Request) => {
       return reply({success:true,branch:{id:branch.id,kode:branch.kode,nama:branch.nama},session:{access_token:authResult.data.session.access_token,refresh_token:authResult.data.session.refresh_token}});
     }
     return reply({error:"Aksi tidak dikenal."},400);
-  }catch(err){console.error("branch-access:",err);return reply({error:"Terjadi kesalahan server. Silakan coba lagi."},500);}
+  }catch(err){console.error("branch-access:",err);const status=Number((err as any)?.status)||500;return reply({error:status===401||status===403?(err as Error).message:"Terjadi kesalahan server. Silakan coba lagi."},status);}
 });
