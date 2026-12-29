@@ -31,7 +31,7 @@ The final deletion endpoint must:
 1. Validate the caller's Supabase session and platform role.
 2. For Admin, validate both `delete_branch` and the explicit branch assignment.
 3. For Super Admin, allow any existing branch.
-4. Explicitly remove branch-linked Janji Bayar and payment snapshots that use `ON DELETE SET NULL`.
+4. Delete the branch through the database cascade after the cascade migration is installed; Janji Bayar and payment snapshots are tied to the branch directly, while member references may use `ON DELETE SET NULL` without leaving branch records behind.
 5. Use a server-side transactional database function to remove the branch and all relational descendants.
 6. Coordinate deletion of the branch Auth user through the trusted Edge Function. PostgreSQL and Supabase Auth do not share a transaction, so implement a retryable cleanup/saga and never report full success if Auth cleanup is incomplete.
 7. Keep a minimal audit event in `private.platform_activity_logs` with a branch-name snapshot and no operational/member/WhatsApp payload.
