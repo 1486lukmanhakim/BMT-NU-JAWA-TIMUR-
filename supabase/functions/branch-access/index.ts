@@ -117,6 +117,20 @@ Deno.serve(async (req: Request) => {
     if(action==="login"){
       const nama=String(body.nama||"").trim().replace(/\s+/g," "); const pin=String(body.pin||"");
       if(!nama||!/^\d{6,12}$/.test(pin))return reply({error:"Username atau PIN tidak valid."},400);
+      // Platform accounts are checked before branch accounts; public login UI remains unchanged.
+      const normalizedUsername=nama.toLowerCase();
+      const {data:platformAccount,error:platformLookupError}=await admin.schema("private").from("platform_accounts").select("user_id,username,display_name,role,is_active").eq("username",normalizedUsername).maybeSingle();
+      if(platformLookupError && platformLookupError.code!=="42P01" && platformLookupError.code!=="PGRST106")throw platformLookupError;
+      if(platformAccount){
+        if(!platformAccount.is_active || !/^\\d{6,12}$/.test(pin))return reply({error:"Username atau PIN salah."},401);
+        const {data:platformUser,error:platformUserError}=await admin.auth.admin.getUserById(platformAccount.user_id);
+        if(platformUserError||!platformUser.user?.email)return reply({error:"Akun tidak aktif atau tidak tersedia."},401);
+        const platformPassword=await hmacPin(normalizedUsername,pin);
+        const platformAuth=await authClient.auth.signInWithPassword({email:platformUser.user.email,password:platformPassword});
+        if(platformAuth.error||!platformAuth.data.session)return reply({error:"Username atau PIN salah."},401);
+        const session=platformAuth.data.session;
+        return reply({success:true,account:{role:platformAccount.role,display_name:platformAccount.display_name},session:{access_token:session.access_token,refresh_token:session.refresh_token}});
+      }
       const {data:branch,error:branchError}=await admin.from("cabang").select("id,kode,nama,aktif,auth_user_id,gagal_login,terkunci_sampai").ilike("nama",nama).maybeSingle();
       if(branchError)throw branchError;
       if(!branch||!branch.aktif||!branch.auth_user_id)return reply({error:"Username atau PIN salah, atau akun cabang belum diaktifkan."},401);
