@@ -119,8 +119,9 @@ Deno.serve(async (req: Request) => {
       if(!nama||!/^\d{6,12}$/.test(pin))return reply({error:"Username atau PIN tidak valid."},400);
       // Platform accounts are checked before branch accounts; public login UI remains unchanged.
       const normalizedUsername=nama.toLowerCase();
-      const {data:platformAccount,error:platformLookupError}=await admin.schema("private").from("platform_accounts").select("user_id,username,display_name,role,is_active").eq("username",normalizedUsername).maybeSingle();
-      if(platformLookupError && platformLookupError.code!=="42P01" && platformLookupError.code!=="PGRST106")throw platformLookupError;
+      const {data:platformRows,error:platformLookupError}=await admin.rpc("platform_account_for_login",{p_username:normalizedUsername});
+      if(platformLookupError && platformLookupError.code!=="42883")throw platformLookupError;
+      const platformAccount=Array.isArray(platformRows)?platformRows[0]:null;
       if(platformAccount){
         if(!platformAccount.is_active || !/^\\d{6,12}$/.test(pin))return reply({error:"Username atau PIN salah."},401);
         const {data:platformUser,error:platformUserError}=await admin.auth.admin.getUserById(platformAccount.user_id);
