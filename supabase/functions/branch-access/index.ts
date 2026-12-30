@@ -86,10 +86,10 @@ Deno.serve(async (req: Request) => {
       const members:any[]=[];
       if(isSuper||permissions.view_reports){
         const memberQueries=await Promise.all([
-          admin.from("pembiayaan_personal").select("no_rekening,nama,nomor_hp,tanggal_jatuh_tempo,jumlah_tunggakan").eq("cabang_id",branchId).order("nama").limit(100),
-          admin.from("pembiayaan_lasisma").select("no_rekening,nama,nomor_hp,tanggal_jatuh_tempo,jumlah_tunggakan").eq("cabang_id",branchId).order("nama").limit(100),
-          admin.from("pembiayaan_mgb").select("no_rekening,nama,nomor_hp,tanggal_jatuh_tempo,jumlah_tunggakan").eq("cabang_id",branchId).order("nama").limit(100),
-          admin.from("kolektibilitas_anggota").select("no_rekening,nama,kolektibilitas,aktif").eq("cabang_id",branchId).order("nama").limit(100)
+          admin.from("pembiayaan_personal").select("id,no_rekening,nama,nomor_hp,tanggal_jatuh_tempo,jumlah_tunggakan").eq("cabang_id",branchId).order("nama").limit(100),
+          admin.from("pembiayaan_lasisma").select("id,no_rekening,nama,nomor_hp,tanggal_jatuh_tempo,jumlah_tunggakan").eq("cabang_id",branchId).order("nama").limit(100),
+          admin.from("pembiayaan_mgb").select("id,no_rekening,nama,nomor_hp,tanggal_jatuh_tempo,jumlah_tunggakan").eq("cabang_id",branchId).order("nama").limit(100),
+          admin.from("kolektibilitas_anggota").select("id,no_rekening,nama,kolektibilitas,aktif").eq("cabang_id",branchId).order("nama").limit(100)
         ]);
         const groups=["Personal","LASISMA","MGB","Kolektibilitas"];
         memberQueries.forEach((result,index)=>{
@@ -97,18 +97,27 @@ Deno.serve(async (req: Request) => {
           (result.data||[]).forEach((x:any)=>members.push({...x,kelompok:groups[index]}));
         });
       }
-      const [waResult,janjiResult]=await Promise.all([
+      const [waResult,janjiResult,activePromiseResult]=await Promise.all([
         (isSuper||permissions.view_reports||permissions.manage_whatsapp)
           ?admin.from("pengingat_excel_riwayat").select("nama,nomor_hp,jenis,produk,status,detail,failed_reason,created_at").eq("cabang_id",branchId).order("created_at",{ascending:false}).limit(20)
           :Promise.resolve({data:[],error:null}),
         (isSuper||permissions.view_reports)
           ?admin.from("pengingat_excel_janji_bayar").select("nama,nomor_hp,tanggal_janji,status,catatan").eq("cabang_id",branchId).order("created_at",{ascending:false}).limit(20)
+          :Promise.resolve({data:[],error:null}),
+        (isSuper||permissions.view_reports)
+          ?admin.from("pengingat_excel_janji_bayar").select("anggota_personal_id,anggota_lasisma_id,anggota_mgb_id,anggota_kolektibilitas_id").eq("cabang_id",branchId).eq("status","aktif").limit(500)
           :Promise.resolve({data:[],error:null})
       ]);
       if(waResult.error)throw waResult.error;
       if(janjiResult.error)throw janjiResult.error;
+      if(activePromiseResult.error)throw activePromiseResult.error;
       const wa:any[]=waResult.data||[];
       const janji:any[]=janjiResult.data||[];
+      const promiseIds=new Set<string>();
+      (activePromiseResult.data||[]).forEach((x:any)=>{
+        for(const id of [x.anggota_personal_id,x.anggota_lasisma_id,x.anggota_mgb_id,x.anggota_kolektibilitas_id])if(id)promiseIds.add(String(id));
+      });
+      members.forEach((x:any)=>{x.sudah_janji_bayar=!!x.id&&promiseIds.has(String(x.id))});
       const rekeningNumbers=[...new Set(members.map((x:any)=>String(x.no_rekening||"").trim()).filter(Boolean))];
       let paidRows:any[]=[];
       if(rekeningNumbers.length){
