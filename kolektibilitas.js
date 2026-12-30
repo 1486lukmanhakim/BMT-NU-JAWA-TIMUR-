@@ -481,8 +481,8 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       d.no_rekening = String(d.no_rekening ?? '').trim(); d.nama = String(d.nama ?? '').trim();
       // Format baku Kolektibilitas perjenis 25: B=No Rekening, C=Nama Nasabah.
       // Abaikan judul kolom berulang dan angka urut pada kolom A yang bukan nomor rekening.
-      const headerValue = value => String(value ?? '').trim().toLocaleLowerCase('id-ID').replace(/[._-]+/g, ' ').replace(/\\s+/g, ' ');
-      if (/^(no|no rekening|nomor rekening)$/.test(headerValue(d.no_rekening)) || /^(no|nama|nama nasabah)$/.test(headerValue(d.nama)) || /^\\d{1,5}$/.test(d.no_rekening)) continue;
+      const headerValue = value => String(value ?? '').trim().toLocaleLowerCase('id-ID').replace(/[._-]+/g, ' ').replace(/\s+/g, ' ');
+      if (/^(no|no rekening|nomor rekening)$/.test(headerValue(d.no_rekening)) || /^(no|nama|nama nasabah)$/.test(headerValue(d.nama)) || /^\d{1,5}$/.test(d.no_rekening)) continue;
       if (!d.no_rekening || !d.nama) continue;
       const accountKey = normalizeAccount(d.no_rekening);
       if (!accountKey) throw new Error('Nomor rekening tidak valid pada baris ' + (i + 1) + '.');
