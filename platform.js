@@ -28,19 +28,11 @@ function renderBranchData(d){
  $('#configData').innerHTML='<h3>Pengaturan cabang</h3><p>Konfigurasi pengingat: <b>'+fmt(d.counts.config)+'</b> · Template pesan: <b>'+fmt(d.counts.templates)+'</b> · Notifikasi cabang: <b>'+(d.notification?'Terdaftar':'Belum diatur')+'</b></p><p class="muted">Informasi token Fonnte tidak ditampilkan untuk menjaga keamanan.</p>';
  p.hidden=false;
 }
-async function loadBranchData(autoSelect=false){
+async function loadBranchData(){
  const select=$('#branchSelect'),id=select?.value;if(!id)return;
  $('#dataLoading').hidden=false;$('#dataPanel').hidden=true;
  try{
-  let d=await call('platform_branch_data',{branch_id:id});
-  const total=x=>Object.values(x.counts||{}).reduce((n,v)=>n+(Number(v)||0),0);
-  if(autoSelect&&total(d)===0){
-   for(const option of [...select.options]){
-    if(option.value===id)continue;
-    const candidate=await call('platform_branch_data',{branch_id:option.value});
-    if(total(candidate)>0){select.value=option.value;d=candidate;break}
-   }
-  }
+  const d=await call('platform_branch_data',{branch_id:id});
   renderBranchData(d)
  }catch(e){notice(e.message,true)}finally{$('#dataLoading').hidden=true}
 }
@@ -56,7 +48,7 @@ function setupSectionMenu(){
 
 async function refresh(){
  setupSectionMenu();const list=$('#branches');if(list&&!context)list.innerHTML='<p class="muted loading">Memuat data cabang…</p>';context=await call('platform_context');$('#heading').textContent=context.account.role==='super_admin'?'Super Admin':'Admin';$('#welcome').textContent='Selamat datang, '+context.account.display_name;$('#branchCount').textContent=context.branches.length;$('#branches').innerHTML=context.branches.map(b=>'<article class="branch"><div><b>'+esc(b.nama)+'</b><small>Kode '+esc(b.kode)+' · '+(b.aktif?'Aktif':'Tidak aktif')+'</small></div><div class="branch-actions">'+((context.account.role==='super_admin'||context.permissions.manage_branch_profile)?'<button class="secondary" data-edit-branch="'+esc(b.id)+'">Ubah</button>':'')+((context.account.role==='super_admin'||context.permissions.delete_branch)?'<button class="danger" data-delete-branch="'+esc(b.id)+'">Hapus</button>':'')+'</div></article>').join('')||'<p class="muted">Belum ada cabang yang ditugaskan.</p>';
-if($('#branchSelect')){$('#branchSelect').innerHTML=context.branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.nama)+' · Kode '+esc(b.kode)+'</option>').join('');if(context.branches.length)await loadBranchData(true);$('#branchSelect').onchange=loadBranchData;$('#reloadBranchData').onclick=loadBranchData}
+if($('#branchSelect')){$('#branchSelect').innerHTML=context.branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.nama)+' · Kode '+esc(b.kode)+'</option>').join('');if(context.branches.length)await loadBranchData();$('#branchSelect').onchange=loadBranchData;$('#reloadBranchData').onclick=loadBranchData}
 $('#branches').querySelectorAll('[data-edit-branch]').forEach(x=>x.onclick=()=>editBranch(x.dataset.editBranch));
 $('#branches').querySelectorAll('[data-delete-branch]').forEach(x=>x.onclick=()=>deleteBranch(x.dataset.deleteBranch));const isSuper=context.account.role==='super_admin';if(isSuper){$('#admins').innerHTML=context.admins.map(a=>'<button class="admin-row" data-id="'+esc(a.user_id)+'"><span><b>'+esc(a.display_name)+'</b><small>@'+esc(a.username)+'</small></span><span>Atur akses →</span></button>').join('')||'<p class="muted">Belum ada akun Admin.</p>';$('#admins').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>editAdmin(b.dataset.id));$('#newBranches').innerHTML=context.branches.map(b=>'<label class="check"><input type="checkbox" value="'+esc(b.id)+'"> '+esc(b.nama)+'</label>').join('')}}
 async function editAdmin(id){const a=context.admins.find(x=>x.user_id===id);selectedAdmin=id;const r=await call('platform_admin_details',{admin_user_id:id});const assigned=new Set(r.branch_ids||[]);$('#editName').textContent=a.display_name+' (@'+a.username+')';$('#editBranches').innerHTML=context.branches.map(b=>'<label class="check"><input type="checkbox" value="'+esc(b.id)+'" '+(assigned.has(b.id)?'checked':'')+'> '+esc(b.nama)+'</label>').join('');const p=r.permissions||{};const items=[['view_reports','Melihat laporan'],['manage_branch_profile','Mengelola profil cabang'],['manage_branch_account','Mengelola akun cabang'],['manage_branch_settings','Mengelola pengaturan cabang'],['manage_whatsapp','Mengelola WhatsApp'],['delete_branch','Menghapus cabang']];$('#editPermissions').innerHTML=items.map(x=>'<label class="check"><input type="checkbox" data-permission="'+x[0]+'" '+(p[x[0]]?'checked':'')+'> '+x[1]+'</label>').join('');$('#editPanel').hidden=false}
