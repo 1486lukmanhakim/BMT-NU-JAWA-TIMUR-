@@ -35,6 +35,127 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply({error:"Method tidak diizinkan."},405);
   try {
     const body=await req.json(); const action=String(body.action||"");
+    const platformAuth = async () => {
+      const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+      if(!token)throw Object.assign(new Error("Sesi login tidak ditemukan."),{status:401});
+      const {data,error}=await authClient.auth.getUser(token);
+      if(error||!data.user)throw Object.assign(new Error("Sesi login tidak valid."),{status:401});
+      const {data:account,error:accountError}=await admin.rpc("platform_account_by_user",{p_user_id:data.user.id});
+      if(accountError)throw accountError;
+      if(!account||!account.is_active)throw Object.assign(new Error("Akses platform tidak aktif."),{status:403});
+      return {user:data.user,account};
+    };
+    if(action==="platform_bootstrap_super_admin"){
+      const username=String(body.username||"").trim().toLowerCase();
+      const displayName=String(body.display_name||username).trim();
+      const pin=String(body.pin||"");
+      if(!/^[a-z0-9._-]{3,64}$/.test(username)||displayName.length<2||displayName.length>80||!/^[0-9]{6,12}$/.test(pin))
+        return reply({error:"Username, nama, atau PIN tidak memenuhi ketentuan."},400);
+      const {data:allowed,error:guardError}=await admin.rpc("platform_check_bootstrap_pin",{p_username:username,p_pin:pin});
+      if(guardError)throw guardError;
+      if(allowed!==true)return reply({error:"Aktivasi pertama tidak valid, sudah ditutup, atau sementara dikunci."},403);
+      const email="platform-"+username+"@platform.bmt-nu-jatim.org";
+      const password=await hmacPin(username,pin);
+      const {data:created,error:createError}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{account_type:"platform"},user_metadata:{display_name:displayName}});
+      if(createError||!created.user)return reply({error:createError?.message||"Gagal membuat akun Super Admin."},409);
+      const {error:recordError}=await admin.rpc("platform_bootstrap_super_admin_record",{p_user_id:created.user.id,p_username:username,p_display_name:displayName,p_pin:pin});
+      if(recordError){
+        await admin.auth.admin.deleteUser(created.user.id);
+        if(recordError.message?.includes("sudah dibuat"))return reply({error:"Akun platform sudah pernah dibuat. Aktivasi pertama telah ditutup."},409);
+        throw recordError;
+      }
+      return reply({success:true,message:"Akun Super Admin pertama berhasil dibuat. Silakan login melalui halaman login yang sama."},201);
+    }
+    if(action==="platform_branch_data"){
+      const {user,account}=await platformAuth();
+      const {data:ctx,error:ctxError}=await admin.rpc("platform_context_for_user",{p_user_id:user.id});
+      if(ctxError)throw ctxError;
+      const branchId=String(body.branch_id||"");
+      const branch=(ctx?.branches||[]).find((x:any)=>x.id===branchId);
+      if(!branch)return reply({error:"Cabang tidak termasuk dalam penugasan akun ini."},403);
+      const isSuper=account.role==="super_admin";
+      const permissions=ctx?.permissions||{};
+      if(!isSuper&&!permissions.view_reports&&!permissions.manage_whatsapp&&!permissions.manage_branch_settings)
+        return reply({error:"Akun ini tidak memiliki izin melihat data cabang."},403);
+      const count=async(table:string)=>{const {count,error}=await admin.from(table).select("id",{count:"exact",head:true}).eq("cabang_id",branchId);if(error)throw error;return count||0};
+      const [personal,lasisma,mgb,kolektibilitas,whatsapp,promises,config,templates,notification]=await Promise.all([
+        count("pembiayaan_personal"),count("pembiayaan_lasisma"),count("pembiayaan_mgb"),count("kolektibilitas_anggota"),
+        count("pengingat_excel_riwayat"),count("pengingat_excel_janji_bayar"),count("pengingat_excel_konfigurasi"),count("pengingat_template_pesan"),
+        admin.from("cabang_notifikasi").select("cabang_id").eq("cabang_id",branchId).maybeSingle()
+      ]);
+      const members:any[]=[];
+      if(isSuper||permissions.view_reports){
+        for(const [table,kelompok] of [["pembiayaan_personal","Personal"],["pembiayaan_lasisma","LASISMA"],["pembiayaan_mgb","MGB"]] as const){
+          const {data,error}=await admin.from(table).select("no_rekening,nama,nomor_hp,tanggal_jatuh_tempo,jumlah_tunggakan").eq("cabang_id",branchId).order("nama").limit(100);
+          if(error)throw error;(data||[]).forEach((x:any)=>members.push({...x,kelompok}));
+        }
+        const {data,error}=await admin.from("kolektibilitas_anggota").select("no_rekening,nama,kolektibilitas,aktif").eq("cabang_id",branchId).order("nama").limit(100);
+        if(error)throw error;(data||[]).forEach((x:any)=>members.push({...x,kelompok:"Kolektibilitas"}));
+      }
+      let wa:any[]=[];if(isSuper||permissions.view_reports||permissions.manage_whatsapp){const {data,error}=await admin.from("pengingat_excel_riwayat").select("nama,nomor_hp,jenis,produk,status,detail,failed_reason,created_at").eq("cabang_id",branchId).order("created_at",{ascending:false}).limit(20);if(error)throw error;wa=data||[]}
+      let janji:any[]=[];if(isSuper||permissions.view_reports){const {data,error}=await admin.from("pengingat_excel_janji_bayar").select("nama,nomor_hp,tanggal_janji,status,catatan").eq("cabang_id",branchId).order("created_at",{ascending:false}).limit(20);if(error)throw error;janji=data||[]}
+      const {data:paidRows,error:paidError}=await admin.from("pengingat_excel_pembayaran").select("produk,no_rekening,status").eq("cabang_id",branchId).eq("status","sudah_bayar");
+      if(paidError)throw paidError;
+      const paidSet=new Set((paidRows||[]).map((x:any)=>String(x.produk||"").toLowerCase()+"|"+String(x.no_rekening||"").trim()));
+      members.forEach((x:any)=>{const group=String(x.kelompok||"").toLowerCase();const product=group==="personal"?"personal":group==="lasisma"?"lasisma":group==="mgb"?"mgb":"kolektibilitas";x.sudah_bayar=paidSet.has(product+"|"+String(x.no_rekening||"").trim())});
+      return reply({branch:{id:branch.id,nama:branch.nama,kode:branch.kode},counts:{personal,lasisma,mgb,kolektibilitas,whatsapp,promises,config,templates},notification:!!notification.data,members,whatsapp:wa,promises:janji});
+    }
+    if(action==="platform_context"){
+      const {user}=await platformAuth();
+      const {data,error}=await admin.rpc("platform_context_for_user",{p_user_id:user.id});
+      if(error)throw error;
+      return reply(data||{});
+    }
+    if(action==="platform_admin_details"){
+      const {account}=await platformAuth();
+      if(account.role!=="super_admin")return reply({error:"Hanya Super Admin yang dapat melihat rincian Admin."},403);
+      const {data,error}=await admin.rpc("platform_admin_details",{p_admin_user_id:String(body.admin_user_id||"")});
+      if(error)throw error;
+      return reply(data||{});
+    }
+    if(action==="platform_update_branch"){
+      const {user}=await platformAuth();
+      const {data,error}=await admin.rpc("platform_update_branch_profile",{p_actor_id:user.id,p_branch_id:String(body.branch_id||""),p_nama:String(body.nama||""),p_pengelola_nama:String(body.pengelola_nama||""),p_pengelola_nip:String(body.pengelola_nip||"")});
+      if(error)throw error;
+      return reply({success:true,branch:data});
+    }
+    if(action==="platform_delete_branch"){
+      const {user}=await platformAuth();
+      const {data,error}=await admin.rpc("platform_delete_branch",{p_actor_id:user.id,p_branch_id:String(body.branch_id||""),p_confirm_name:String(body.confirm_name||"")});
+      if(error)throw error;
+      const authId=data?.auth_user_id;
+      if(authId){
+        const {error:authDeleteError}=await admin.auth.admin.deleteUser(authId);
+        const {error:markError}=await admin.rpc("platform_mark_auth_cleanup",{p_auth_user_id:authId,p_success:!authDeleteError,p_error:authDeleteError?.message||null});
+        if(markError)console.error("Audit status cleanup gagal:",markError.message);
+        if(authDeleteError)return reply({success:false,branch_deleted:true,auth_cleanup_pending:true,message:"Data cabang sudah terhapus, tetapi pembersihan akun login belum selesai. Perlu percobaan ulang oleh pengelola."},207);
+      }
+      return reply({success:true,branch_deleted:true,message:"Cabang dan data turunannya berhasil dihapus."});
+    }
+    if(action==="platform_create_admin"){
+      const {user,account}=await platformAuth();
+      if(account.role!=="super_admin")return reply({error:"Hanya Super Admin yang dapat membuat Admin."},403);
+      const username=String(body.username||"").trim().toLowerCase();
+      const displayName=String(body.display_name||"").trim();
+      const pin=String(body.pin||"");
+      const branchIds=Array.isArray(body.branch_ids)?[...new Set(body.branch_ids.map(String))]:[];
+      if(!branchIds.length)return reply({error:"Pilih minimal satu cabang untuk Admin."},400);
+      if(!/^[a-z0-9._-]{3,64}$/.test(username)||displayName.length<2||displayName.length>80||!/^[0-9]{6,12}$/.test(pin))return reply({error:"Username, nama, atau PIN tidak memenuhi ketentuan."},400);
+      const email="platform-"+username+"@platform.bmt-nu-jatim.org";
+      const password=await hmacPin(username,pin);
+      const {data:created,error:createError}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{account_type:"platform"},user_metadata:{display_name:displayName}});
+      if(createError||!created.user)return reply({error:createError?.message||"Gagal membuat akun."},409);
+      const {error:recordError}=await admin.rpc("platform_create_admin_record",{p_user_id:created.user.id,p_username:username,p_display_name:displayName,p_created_by:user.id,p_branch_ids:branchIds});
+      if(recordError){await admin.auth.admin.deleteUser(created.user.id);if(recordError.message?.includes("Username sudah digunakan"))return reply({error:"Username sudah digunakan."},409);throw recordError;}
+      return reply({success:true,message:"Akun Admin berhasil dibuat."},201);
+    }
+    if(action==="platform_update_admin"){
+      const {user,account}=await platformAuth();
+      if(account.role!=="super_admin")return reply({error:"Hanya Super Admin yang dapat mengubah Admin."},403);
+      const {error}=await admin.rpc("platform_update_admin_access",{p_actor_id:user.id,p_admin_user_id:String(body.admin_user_id||""),p_branch_ids:Array.isArray(body.branch_ids)?[...new Set(body.branch_ids.map(String))]:[],p_permissions:body.permissions||{}});
+      if(error)throw error;
+      return reply({success:true,message:"Penugasan cabang dan izin Admin berhasil diperbarui."});
+    }
     if(action==="update_credentials"){
       const authorization=req.headers.get("Authorization")||"";
       const token=authorization.replace(/^Bearer\s+/i,"").trim();
@@ -117,6 +238,21 @@ Deno.serve(async (req: Request) => {
     if(action==="login"){
       const nama=String(body.nama||"").trim().replace(/\s+/g," "); const pin=String(body.pin||"");
       if(!nama||!/^\d{6,12}$/.test(pin))return reply({error:"Username atau PIN tidak valid."},400);
+      // Platform accounts are checked before branch accounts; public login UI remains unchanged.
+      const normalizedUsername=nama.toLowerCase();
+      const {data:platformRows,error:platformLookupError}=await admin.rpc("platform_account_for_login",{p_username:normalizedUsername});
+      if(platformLookupError && platformLookupError.code!=="42883")throw platformLookupError;
+      const platformAccount=Array.isArray(platformRows)?platformRows[0]:null;
+      if(platformAccount){
+        if(!platformAccount.is_active || !/^[0-9]{6,12}$/.test(pin))return reply({error:"Username atau PIN salah."},401);
+        const {data:platformUser,error:platformUserError}=await admin.auth.admin.getUserById(platformAccount.user_id);
+        if(platformUserError||!platformUser.user?.email)return reply({error:"Akun tidak aktif atau tidak tersedia."},401);
+        const platformPassword=await hmacPin(normalizedUsername,pin);
+        const platformAuth=await authClient.auth.signInWithPassword({email:platformUser.user.email,password:platformPassword});
+        if(platformAuth.error||!platformAuth.data.session)return reply({error:"Username atau PIN salah."},401);
+        const session=platformAuth.data.session;
+        return reply({success:true,account:{role:platformAccount.role,display_name:platformAccount.display_name},session:{access_token:session.access_token,refresh_token:session.refresh_token}});
+      }
       const {data:branch,error:branchError}=await admin.from("cabang").select("id,kode,nama,aktif,auth_user_id,gagal_login,terkunci_sampai").ilike("nama",nama).maybeSingle();
       if(branchError)throw branchError;
       if(!branch||!branch.aktif||!branch.auth_user_id)return reply({error:"Username atau PIN salah, atau akun cabang belum diaktifkan."},401);
@@ -138,5 +274,5 @@ Deno.serve(async (req: Request) => {
       return reply({success:true,branch:{id:branch.id,kode:branch.kode,nama:branch.nama},session:{access_token:authResult.data.session.access_token,refresh_token:authResult.data.session.refresh_token}});
     }
     return reply({error:"Aksi tidak dikenal."},400);
-  }catch(err){console.error("branch-access:",err);return reply({error:"Terjadi kesalahan server. Silakan coba lagi."},500);}
+  }catch(err){console.error("branch-access:",err);const status=Number((err as any)?.status)||500;return reply({error:status===401||status===403?(err as Error).message:"Terjadi kesalahan server. Silakan coba lagi."},status);}
 });
