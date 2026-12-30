@@ -457,8 +457,8 @@ export async function renderFinancing(db,root,user,branch,members,branches=[],pa
  const allowed=(branches||[]).filter(b=>!fixedBranch||b.id===fixedBranch);
  let active=allowed.find(b=>b.id===branch?.id)||allowed[0];
  if(!active){root.innerHTML=cardStyle+'<section class="reminder-home-card"><h2>Pembiayaan</h2></section>';showAlert('Tidak ada cabang yang dapat diakses oleh akun ini.',{title:'Akses Cabang Tidak Tersedia',kind:'error'});return}
- let category=['mgb','personal','lasisma'].includes(page)?page:'personal',kind='jatuh_tempo',pending=null,records=[],activeConfig=null,latestHistory=new Map(),paymentMap=new Map(),promiseMap=new Map(),deleteMode=false,selectedDeleteIds=new Set(),deleteTarget=null,importMode='add';
- const categoryLabel=category==='mgb'?'MGB':category==='lasisma'?'LASISMA':'PERSONAL';
+ let category=['mgb','personal','lasisma','kolektibilitas'].includes(page)?page:'personal',kind='jatuh_tempo',pending=null,records=[],activeConfig=null,latestHistory=new Map(),paymentMap=new Map(),promiseMap=new Map(),deleteMode=false,selectedDeleteIds=new Set(),deleteTarget=null,importMode='add';
+ const categoryLabel=category==='mgb'?'MGB':category==='lasisma'?'LASISMA':category==='kolektibilitas'?'KOLEKTIBILITAS':'PERSONAL';
  const isCurrentCategory=x=>{const p=x?.data?._produk||'lainnya';return category==='personal'?(p==='personal'||p==='lainnya'):p===category};
  root.innerHTML=cardStyle+`
  <style>
