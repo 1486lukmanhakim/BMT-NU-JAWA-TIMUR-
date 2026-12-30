@@ -114,7 +114,7 @@ Deno.serve(async (req: Request) => {
           ?admin.from("pengingat_excel_janji_bayar").select("nama,nomor_hp,tanggal_janji,status,catatan").eq("cabang_id",branchId).order("created_at",{ascending:false}).limit(20)
           :Promise.resolve({data:[],error:null}),
         (isSuper||permissions.view_reports)
-          ?admin.from("pengingat_excel_janji_bayar").select("anggota_personal_id,anggota_lasisma_id,anggota_mgb_id,anggota_kolektibilitas_id,tanggal_janji,status").eq("cabang_id",branchId).order("tanggal_janji",{ascending:false}).limit(2000)
+          ?admin.from("pengingat_excel_janji_bayar").select("anggota_personal_id,anggota_lasisma_id,anggota_mgb_id,anggota_kolektibilitas_id,tanggal_janji,status,data_snapshot").eq("cabang_id",branchId).order("tanggal_janji",{ascending:false}).limit(2000)
           :Promise.resolve({data:[],error:null}),
         (isSuper||permissions.view_reports)
           ?admin.from("pengingat_excel_pembayaran").select("anggota_personal_id,anggota_lasisma_id,anggota_mgb_id,anggota_kolektibilitas_id,nominal,status").eq("cabang_id",branchId).limit(5000)
@@ -128,15 +128,29 @@ Deno.serve(async (req: Request) => {
       const janji:any[]=janjiResult.data||[];
       const promiseIds=new Set<string>();
       const latestPromise=new Map<string,string>();
+      const promiseAccountKeys=new Set<string>();
+      const latestPromiseByAccount=new Map<string,string>();
       const paymentTotals=new Map<string,{total:number,count:number}>();
       const fkByGroup:any={Personal:"anggota_personal_id",LASISMA:"anggota_lasisma_id",MGB:"anggota_mgb_id",Kolektibilitas:"anggota_kolektibilitas_id"};
       (promiseHistoryResult.data||[]).forEach((x:any)=>{
         for(const group of Object.keys(fkByGroup)){
-          const id=x[fkByGroup[group]];if(!id)continue;
-          const key=group+"|"+String(id);
-          if(x.status==="aktif")promiseIds.add(key);
-          const current=latestPromise.get(key);
-          if(!current||String(x.tanggal_janji||"")>current)latestPromise.set(key,String(x.tanggal_janji||""));
+          const id=x[fkByGroup[group]];
+          if(id){
+            const key=group+"|"+String(id);
+            if(x.status==="aktif")promiseIds.add(key);
+            const current=latestPromise.get(key);
+            if(!current||String(x.tanggal_janji||"")>current)latestPromise.set(key,String(x.tanggal_janji||""));
+          }
+        }
+        const snap=x.data_snapshot||{};
+        const product=String(snap._produk||snap.produk||"").toLowerCase();
+        const group=product.includes("kolekt")?"Kolektibilitas":product.includes("lasisma")?"LASISMA":product.includes("mgb")?"MGB":product.includes("personal")?"Personal":null;
+        const rekening=String(snap.no_rekening||snap.nomor_rekening||"").trim();
+        if(group&&rekening){
+          const accountKey=group+"|"+rekening;
+          if(x.status==="aktif")promiseAccountKeys.add(accountKey);
+          const current=latestPromiseByAccount.get(accountKey);
+          if(!current||String(x.tanggal_janji||"")>current)latestPromiseByAccount.set(accountKey,String(x.tanggal_janji||""));
         }
       });
       (paymentResult.data||[]).forEach((x:any)=>{
@@ -149,9 +163,10 @@ Deno.serve(async (req: Request) => {
       });
       members.forEach((x:any)=>{
         const key=String(x.kelompok||"")+"|"+String(x.id||"");
+        const accountKey=String(x.kelompok||"")+"|"+String(x.no_rekening||"").trim();
         const paid=paymentTotals.get(key)||{total:0,count:0};
-        x.sudah_janji_bayar=promiseIds.has(key);
-        x.janji_bayar_terakhir=latestPromise.get(key)||null;
+        x.sudah_janji_bayar=promiseIds.has(key)||promiseAccountKeys.has(accountKey);
+        x.janji_bayar_terakhir=latestPromise.get(key)||latestPromiseByAccount.get(accountKey)||null;
         x.total_pembayaran=paid.total;
         x.jumlah_transaksi=paid.count;
       });
