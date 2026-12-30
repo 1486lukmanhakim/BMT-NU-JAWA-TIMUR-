@@ -50,8 +50,8 @@ const classify = data => {
   return 4;
 };
 const defaultConfig = () => ({
-  headerRow: 1, startRow: 2,
-  columns: { no_rekening: 'A', nama: 'B', alamat: 'C', nomor_hp: 'D', tanggal_jatuh_tempo: 'E', jumlah_tunggakan: 'F' }
+  headerRow: 7, startRow: 9,
+  columns: { no_rekening: 'B', nama: 'C', alamat: 'I', nomor_hp: 'H', tanggal_jatuh_tempo: 'G', jumlah_tunggakan: 'L' }
 });
 const configFields = [
   ['no_rekening', 'Nomor rekening'],
@@ -479,6 +479,10 @@ export async function renderKolektibilitas(db, root, user, branch, branches = []
       const row = matrix[i]; if (!row || row.every(v => String(v ?? '').trim() === '')) continue;
       const d = {}; for (const [key, col] of Object.entries(map)) { const ix = columnIndex(col); if (ix >= 0) d[key] = row[ix] ?? ''; }
       d.no_rekening = String(d.no_rekening ?? '').trim(); d.nama = String(d.nama ?? '').trim();
+      // Format baku Kolektibilitas perjenis 25: B=No Rekening, C=Nama Nasabah.
+      // Abaikan judul kolom berulang dan angka urut pada kolom A yang bukan nomor rekening.
+      const headerValue = value => String(value ?? '').trim().toLocaleLowerCase('id-ID').replace(/[._-]+/g, ' ').replace(/\\s+/g, ' ');
+      if (/^(no|no rekening|nomor rekening)$/.test(headerValue(d.no_rekening)) || /^(no|nama|nama nasabah)$/.test(headerValue(d.nama)) || /^\\d{1,5}$/.test(d.no_rekening)) continue;
       if (!d.no_rekening || !d.nama) continue;
       const accountKey = normalizeAccount(d.no_rekening);
       if (!accountKey) throw new Error('Nomor rekening tidak valid pada baris ' + (i + 1) + '.');
