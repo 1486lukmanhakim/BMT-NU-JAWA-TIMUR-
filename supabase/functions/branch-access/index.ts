@@ -125,7 +125,8 @@ Deno.serve(async (req: Request) => {
       if(promiseHistoryResult.error)throw promiseHistoryResult.error;
       if(paymentResult.error)throw paymentResult.error;
       const wa:any[]=waResult.data||[];
-      const janji:any[]=janjiResult.daconst promiseIds=new Set<string>();
+      const janji:any[]=janjiResult.data||[];
+      const promiseIds=new Set<string>();
       const latestPromise=new Map<string,string>();
       const promiseAccountKeys=new Set<string>();
       const latestPromiseByAccount=new Map<string,string>();
@@ -152,7 +153,6 @@ Deno.serve(async (req: Request) => {
           if(!current||String(x.tanggal_janji||"")>current)latestPromiseByAccount.set(accountKey,String(x.tanggal_janji||""));
         }
       });
-          });
       (paymentResult.data||[]).forEach((x:any)=>{
         for(const group of Object.keys(fkByGroup)){
           const id=x[fkByGroup[group]];if(!id)continue;
@@ -163,9 +163,10 @@ Deno.serve(async (req: Request) => {
       });
       members.forEach((x:any)=>{
         const key=String(x.kelompok||"")+"|"+String(x.id||"");
+        const accountKey=String(x.kelompok||"")+"|"+String(x.no_rekening||"").trim();
         const paid=paymentTotals.get(key)||{total:0,count:0};
-        x.sudah_janji_bayar=promiseIds.has(key);
-        x.janji_bayar_terakhir=latestPromise.get(key)||null;
+        x.sudah_janji_bayar=promiseIds.has(key)||promiseAccountKeys.has(accountKey);
+        x.janji_bayar_terakhir=latestPromise.get(key)||latestPromiseByAccount.get(accountKey)||null;
         x.total_pembayaran=paid.total;
         x.jumlah_transaksi=paid.count;
       });
