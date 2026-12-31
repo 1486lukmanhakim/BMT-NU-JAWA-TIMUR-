@@ -11,6 +11,8 @@ const fmt=v=>Number(v||0).toLocaleString('id-ID');
 function fullDate(value){if(!value)return '—';const s=String(value);const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return s;const dt=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return dt.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});}
 function renderBranchData(d){
  branchData=d;const p=$('#dataPanel');if(!p)return;
+ const required=['dataStats','memberData','kolektibilitasData','waData','promiseData','configData'];const missing=required.filter(id=>!document.getElementById(id));if(missing.length){console.error('Struktur halaman pengelola tidak lengkap:',missing);notice('Bagian halaman tidak lengkap. Muat ulang halaman.',true);return;}
+ d=d||{};d.counts=d.counts||{};d.members=Array.isArray(d.members)?d.members:[];d.whatsapp=Array.isArray(d.whatsapp)?d.whatsapp:[];d.promises=Array.isArray(d.promises)?d.promises:[];
  const cards=[['Personal',d.counts.personal],['LASISMA',d.counts.lasisma],['MGB',d.counts.mgb],['Kolektibilitas',d.counts.kolektibilitas],['Riwayat WhatsApp',d.counts.whatsapp],['Janji Bayar',d.counts.promises]];
  $('#dataStats').innerHTML=cards.map(x=>'<div class="stat"><b>'+fmt(x[1])+'</b>'+x[0]+'</div>').join('');
  const rows=(items,cols)=>items.length?'<div class="data-table"><table><thead><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+items.map(x=>'<tr>'+cols.map(c=>'<td>'+esc(c[1](x)??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">Belum ada data.</p>';
