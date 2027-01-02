@@ -185,7 +185,15 @@ Deno.serve(async (req: Request) => {
       const {user}=await platformAuth();
       const {data,error}=await admin.rpc("platform_context_for_user",{p_user_id:user.id});
       if(error)throw error;
-      return reply(data||{});
+      const ctx=data||{};
+      const branchIds=(ctx.branches||[]).map((b:any)=>String(b.id));
+      if(branchIds.length){
+        const {data:settings,error:settingsError}=await admin.from("cabang").select("id,tampilkan_no_rekening").in("id",branchIds);
+        if(settingsError)throw settingsError;
+        const byId=new Map((settings||[]).map((b:any)=>[String(b.id),b.tampilkan_no_rekening]));
+        ctx.branches=(ctx.branches||[]).map((b:any)=>({...b,tampilkan_no_rekening:byId.get(String(b.id))!==false}));
+      }
+      return reply(ctx);
     }
     if(action==="platform_admin_details"){
       const {account}=await platformAuth();
@@ -193,6 +201,20 @@ Deno.serve(async (req: Request) => {
       const {data,error}=await admin.rpc("platform_admin_details",{p_admin_user_id:String(body.admin_user_id||"")});
       if(error)throw error;
       return reply(data||{});
+    }
+    if(action==="platform_update_branch_rekening"){
+      const {user,account}=await platformAuth();
+      const {data:ctx,error:ctxError}=await admin.rpc("platform_context_for_user",{p_user_id:user.id});
+      if(ctxError)throw ctxError;
+      const branchId=String(body.branch_id||"");
+      const assigned=(ctx?.branches||[]).some((b:any)=>String(b.id)===branchId);
+      const permissions=ctx?.permissions||{};
+      if(!assigned)return reply({error:"Cabang tidak termasuk dalam penugasan akun ini."},403);
+      if(account.role!=="super_admin"&&!permissions.manage_branch_settings)return reply({error:"Akun ini tidak memiliki izin mengubah pengaturan cabang."},403);
+      if(typeof body.enabled!=="boolean")return reply({error:"Status No. Rekening tidak valid."},400);
+      const {data,error}=await admin.from("cabang").update({tampilkan_no_rekening:body.enabled}).eq("id",branchId).select("id,tampilkan_no_rekening").single();
+      if(error)throw error;
+      return reply({success:true,enabled:data.tampilkan_no_rekening,message:"Pengaturan No. Rekening cabang berhasil disimpan secara permanen."});
     }
     if(action==="platform_update_branch"){
       const {user}=await platformAuth();
