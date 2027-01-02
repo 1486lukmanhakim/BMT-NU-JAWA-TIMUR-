@@ -12,3 +12,5 @@ select{font:inherit;padding:11px;border:1px solid #d7e4da;border-radius:9px;back
 .promise-row td{background:#d9ebff!important;color:#173e67}.promise-swatch{display:inline-block;width:13px;height:13px;border-radius:3px;background:#b9d9ff;border:1px solid #7fb4ec;vertical-align:-2px;margin:0 5px 0 10px}
 
 .collection-panel{margin-top:28px;padding:16px;border:1px solid #d9e8df;border-radius:14px;background:#fbfdfb}.collection-panel h3{margin-top:0!important}.collection-panel label{max-width:420px}.collection-panel .data-table{margin-bottom:8px}
+
+.status-pill{display:inline-block;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:800;white-space:nowrap}.status-on{background:#e5f6eb;color:#17643c}.status-off{background:#fff0ed;color:#a43b32}.branch-actions{display:flex;gap:6px;flex-wrap:wrap}.branch-actions button{min-height:34px}
