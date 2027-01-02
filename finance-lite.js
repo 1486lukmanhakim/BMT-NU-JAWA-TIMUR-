@@ -1,5 +1,5 @@
 import { showAlert, showWhatsAppPreview, showPrompt } from './dialogs.js';
-import { renderBranchSettings } from './finance.js';
+import { renderBranchSettings } from './finance.js?v=20270102-rekening';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const integerNominal = value => {
