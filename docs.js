@@ -295,7 +295,7 @@ function fillPermohonanFixed(doc,d){
  const marker='NAMACABANG,TGL BULANLATIN TAHUN',dateText=sentenceCase(d.nama_cabang)+', '+sentenceCase(d.tanggal_lengkap);
  const dateMarkers=ps.filter(q=>txt(q).includes(marker));need(dateMarkers.length>=2,'penanda nama cabang dan tanggal');
  dateMarkers.forEach(q=>putBold(q,new RegExp(marker),dateText,'penanda nama cabang dan tanggal'));
- field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);field('No. Rekening',d.rekening);field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
+ field('No. KTP/SIM/KARTANU',nik);field('No. KTA KSPPS. BMT NU JATIM',d.no);if(d.tampilkan_no_rekening===false){const rekeningLine=ps.find(q=>txt(q).replace(/\\s+/g,'').startsWith('No.Rekening:'));if(rekeningLine?.parentNode)rekeningLine.parentNode.removeChild(rekeningLine)}else{field('No. Rekening',d.rekening)}field('Nama',nama);field('Alamat',alamat);field('NO. HP./Telp',d.hp);field('Pekerjaan',d.pekerjaan);field('Bidang Usaha',d.bidangusaha);
  let p=find(/^Mengajukan Permohonan Pembiayaan dengan Akad/);need(p,'kalimat akad');
  // Pastikan kapitalisasi mata uang tepat: Rp (bukan rp atau RP).
  need(at(p,/sebesar\s*rp\s*\.{3,}/i,'sebesar Rp ..... '+String(d.plafond||'').trim()+' ..... '),'nominal pembiayaan');
